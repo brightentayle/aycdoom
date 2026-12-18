@@ -1,0 +1,183 @@
+# AYCDoom: Crispy Doom for RetroArch
+
+AYCDoom is a libretro core, a port of [Crispy Doom](https://github.com/fabiangreffrath/crispy-doom)
+7.2 to RetroArch and other libretro frontends. Only the Doom game is ported;
+Heretic, Hexen and Strife are not part of the core. The core boots straight
+to the title screen of the game. Multiplayer is not implemented.
+
+The port lives in `libretro/` and `Makefile.libretro`. The changes it needs in
+the Crispy Doom sources are marked `__LIBRETRO__` and leave the regular Crispy
+Doom builds unchanged.
+
+## Building
+
+Only a C compiler and `make` are needed: the core does not use SDL.
+
+```bash
+make -f Makefile.libretro
+```
+
+This makes `aycdoom_libretro.so` on Linux and `aycdoom_libretro.dylib` on
+macOS (`arch=arm64` builds for Apple Silicon). For Windows, build from an
+MSYS2 MinGW64 shell with the same command, or cross-compile from Linux:
+
+```bash
+make -f Makefile.libretro platform=win CC=x86_64-w64-mingw32-gcc
+```
+
+Options: `DEBUG=1` for a debug build, `TRUECOLOR=1` for Crispy Doom's
+true-color renderer instead of the default 8-bit one. `make -f
+Makefile.libretro clean` removes the build.
+
+To install, copy the core to RetroArch's `cores` folder and
+`libretro/aycdoom_libretro.info` to its `info` folder (see Settings >
+Directory, "Cores" and "Core Info").
+
+## Loading games
+
+Load a `.wad` file with the core:
+
+* An **IWAD** (a WAD whose header says `IWAD`: `doom.wad`, `doom2.wad`,
+  `plutonia.wad`, `tnt.wad`, `freedoom1.wad`, `freedoom2.wad`, ...) runs on
+  its own.
+* A **PWAD** (a mod or map set) needs a compatible IWAD, which the core looks
+  for in the PWAD's own folder, in the folder above it and in the one above
+  that. It picks the IWAD that suits the maps of the PWAD: `MAPxx` maps need a
+  Doom II type IWAD, `ExMy` maps a Doom / Ultimate Doom type IWAD (episode 4
+  needs Ultimate Doom). The commercial IWADs are preferred over Freedoom, and
+  an IWAD in a nearer folder over one further up. For example:
+
+  ```
+  Doom/
+    doom2.wad
+    doom.wad
+    mods/
+      scythe.wad      -> runs on doom2.wad
+      eviternity.wad  -> runs on doom2.wad
+  ```
+
+* A DEHACKED patch with the same name as the PWAD (`scythe.deh` or
+  `scythe.bex`, any letter case) is loaded with it. DEHACKED lumps inside the
+  WADs are loaded as in Crispy Doom.
+* Zipped WADs work: RetroArch unpacks them, and the IWAD of a zipped PWAD is
+  looked for next to the zip.
+* Renamed Final Doom IWADs are recognized when the name still contains
+  `plutonia` or `tnt`.
+
+To play several PWADs together, or to always load a WAD with an IWAD, use
+Crispy Doom's autoload folders: `<savefiles>/AYCDoom/autoload/<iwad name>/`
+(for example `autoload/doom2.wad/`) and `autoload/doom-all/`. Their WAD and
+DEH files are loaded with every game on that IWAD.
+
+Quick Menu > Restart goes back to the title screen. Loading a different game
+needs a fresh start of the core, as Crispy Doom keeps its state in global
+variables: RetroArch reloads the core when it loads other content, and a
+frontend that does not gets a message asking for a restart.
+
+## Where files go
+
+Everything goes to RetroArch's "savefiles" folder (Settings > Directory >
+Save Files), in a folder named `AYCDoom`. If RetroArch already sorts saves
+into folders named after the core, that folder is used as it is.
+
+| File | Contents |
+| --- | --- |
+| `AYCDoom/default.cfg`, `AYCDoom/crispy-doom.cfg` | Crispy Doom's configuration: key bindings, menu settings, volumes... |
+| `AYCDoom/savegames/<iwad>/` | Savegames of an IWAD on its own |
+| `AYCDoom/savegames/<iwad>/<pwad>/` | Savegames of a PWAD, kept apart for each PWAD |
+| `AYCDoom/autoload/` | Autoload folders (see above) |
+
+The core options override the matching settings of the configuration files.
+The game's own screenshot key, if you bind one, saves PCX files in
+`AYCDoom/`; RetroArch's screenshot hotkey works as with any core.
+
+## Controls
+
+Player 1 has two device types, chosen in Quick Menu > Controls > Port 1
+Controls > Device Type:
+
+### Gamepad (default)
+
+| RetroPad | Xbox / PlayStation | Action |
+| --- | --- | --- |
+| Left stick | | Move and strafe |
+| Right stick | | Turn; up/down: look (with Free Look) |
+| D-Pad | | Up/down: move, left/right: turn; menu navigation |
+| R2 | RT / R2 | Fire |
+| B | A / Cross | Use, open doors; in menus: select |
+| A | B / Circle | Jump (with Jumping allowed); in menus: back |
+| Y | X / Square | Strafe while held |
+| X | Y / Triangle | Center view (with Free Look) |
+| L2 | LT / L2 | Run while held |
+| L1 / R1 | LB / RB, L1 / R1 | Previous / next weapon |
+| L3 | Left stick click | Toggle always run |
+| Select | View / Share | Automap |
+| Start | Menu / Options | Game menu |
+
+All of these can be reassigned in Quick Menu > Controls > Port 1 Controls,
+which lists them by name. Jumping and free look are off by default, as in
+Crispy Doom: turn on "Allow Jumping" and "Allow Free Look" in the game's
+Options > Crispness menu.
+
+### Keyboard + Mouse
+
+The keyboard and mouse controls of Crispy Doom: arrow keys or WASD to move,
+Ctrl or left mouse button to fire, Space to use, Alt or right mouse button to
+strafe, Shift to run, Caps Lock to toggle always run, 1-7 or the mouse wheel
+to pick weapons, Tab for the automap, Esc for the menu. Double-clicking the
+right or middle mouse button is "use" (core option "Double Click Acts as
+Use", which also covers double-tapping the gamepad's Strafe button).
+
+Turn on RetroArch's **Game Focus** (Scroll Lock by default) while playing with
+the keyboard: otherwise RetroArch's own hotkeys (Esc, F1, F2, Space, P...)
+take those keys. Game Focus also captures the mouse.
+
+RetroArch cannot reassign the keys of a keyboard-driven core. The keyboard
+and mouse bindings are those of Crispy Doom's configuration: edit the `key_*`
+and `mouseb_*` lines of `AYCDoom/default.cfg` and `AYCDoom/crispy-doom.cfg`
+(keys are written as scan codes, as by `crispy-doom-setup`).
+
+## Core options
+
+Quick Menu > Core Options holds the settings that `crispy-doom-setup` and the
+system-related entries of the Crispness menu handle in Crispy Doom. All of
+them apply immediately.
+
+| Category | Option | Values (default first) |
+| --- | --- | --- |
+| Video | Resolution | High (640x400), Original (320x200) |
+| | Widescreen | 16:9, Off (4:3), 16:10, 21:9 |
+| | Aspect Ratio Correction | Enabled, Disabled |
+| | Framerate | 60 fps, 35 fps (original), 70 to 240 fps |
+| Audio | Sound Effects | Digital, PC Speaker, Disabled |
+| | Pitch-Shifted Sounds | Disabled, Enabled |
+| | Music | OPL3, OPL2, Disabled |
+| | Sample Rate | 44100 Hz, 11025 to 48000 Hz |
+| Input | Always Run | Disabled, Enabled |
+| | Run Centers View | Enabled, Disabled |
+| | Gamepad Stick Dead Zone | 15%, 0% to 30% |
+| | Gamepad Movement / Turn / Look Sensitivity | 10, 0 to 20 |
+| | Gamepad Invert Look | Disabled, Enabled |
+| | Vertical Mouse Movement | Disabled, Enabled |
+| | Double Click Acts as Use | Enabled, Disabled |
+| | Mouse Acceleration and Threshold (Horizontal / Vertical) | 2.0 and 10 / 1.0 and 0 |
+| Compatibility | Vanilla Savegame Limit | Enabled, Disabled |
+| | Vanilla Demo Limit | Enabled, Disabled |
+
+The game logic always runs at Doom's 35 tics per second; framerates above 35
+show interpolated frames in between (Crispy Doom's uncapped framerate). Set
+the framerate to your display's refresh rate for smooth motion. In the
+game's Crispness menu, the entries the core options own (resolution,
+widescreen, framerate) point to Core Options; scaling, VSync and full screen
+are RetroArch's video settings. Everything else in the game's menus (Crispness
+gameplay settings, mouse sensitivity, volumes, screen size...) works as in
+Crispy Doom and is saved in its configuration files.
+
+## Not supported (yet)
+
+* Multiplayer.
+* Save states, rewind and run-ahead: use the game's own savegames.
+* Music other than OPL (FM synthesis) emulation: no MIDI, FluidSynth, GUS or
+  music packs.
+* Reassigning keyboard keys from RetroArch (see above).
+* The ENDOOM screen on exit.

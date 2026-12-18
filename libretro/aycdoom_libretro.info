@@ -1,0 +1,34 @@
+# Software Information
+display_name = "Doom (AYCDoom)"
+authors = "id Software|Fabian Greffrath (Crispy Doom)|Chocolate Doom authors"
+supported_extensions = "wad|iwad|pwad"
+corename = "AYCDoom"
+license = "GPLv2+"
+permissions = ""
+display_version = "0.1.0 (Crispy Doom 7.2.0)"
+categories = "Game"
+
+# Hardware Information
+manufacturer = "id Software"
+systemname = "DOOM"
+systemid = "doom"
+
+# Libretro Features
+database = "DOOM"
+supports_no_game = "false"
+savestate = "false"
+cheats = "false"
+input_descriptors = "true"
+memory_descriptors = "false"
+libretro_saves = "false"
+core_options = "true"
+core_options_version = "2.0"
+load_subsystem = "false"
+hw_render = "false"
+needs_fullpath = "true"
+disk_control = "false"
+is_experimental = "true"
+
+notes = "(!) Load an IWAD (doom.wad, doom2.wad, freedoom1.wad...) to play it. A PWAD needs a compatible IWAD in its own folder, the folder above or the one above that.|(!) A .deh/.bex patch with the same name as the PWAD is loaded with it.|(!) Configuration and savegames: <savefiles>/AYCDoom/.|(!) Port 1 device types: Gamepad, Keyboard + Mouse. Turn on Game Focus (Scroll Lock) to play with the keyboard."
+
+description = "AYCDoom is a port of Crispy Doom to libretro. Crispy Doom is a limit-removing enhanced fork of Chocolate Doom that keeps the original look and feel of Doom while adding higher resolution, widescreen, uncapped framerate and other quality-of-life features."

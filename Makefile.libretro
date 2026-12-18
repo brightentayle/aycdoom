@@ -1,0 +1,184 @@
+# AYCDoom - libretro port of Crispy Doom
+#
+# Build:   make -f Makefile.libretro
+# Windows: make -f Makefile.libretro platform=win  (MSYS2/MinGW, or cross:
+#          make -f Makefile.libretro platform=win CC=x86_64-w64-mingw32-gcc)
+# macOS:   make -f Makefile.libretro platform=osx
+# Debug:   make -f Makefile.libretro DEBUG=1
+# Options: TRUECOLOR=1 (Crispy Doom's true-color renderer)
+
+TARGET_NAME := aycdoom
+
+ifeq ($(platform),)
+   platform = unix
+   UNAME := $(shell uname -s 2>/dev/null)
+   ifeq ($(UNAME),)
+      platform = win
+   else ifneq ($(findstring MINGW,$(UNAME)),)
+      platform = win
+   else ifneq ($(findstring MSYS,$(UNAME)),)
+      platform = win
+   else ifneq ($(findstring Darwin,$(UNAME)),)
+      platform = osx
+   endif
+endif
+
+LIBS := -lm
+
+ifeq ($(platform), unix)
+   TARGET := $(TARGET_NAME)_libretro.so
+   FPIC := -fPIC
+   SHARED := -shared -Wl,--version-script=libretro/link.T -Wl,--no-undefined
+else ifeq ($(platform), osx)
+   TARGET := $(TARGET_NAME)_libretro.dylib
+   FPIC := -fPIC
+   SHARED := -dynamiclib
+   ifeq ($(arch),arm64)
+      CFLAGS += -target arm64-apple-macos11
+      LDFLAGS += -target arm64-apple-macos11
+   endif
+else ifeq ($(platform), win)
+   TARGET := $(TARGET_NAME)_libretro.dll
+   FPIC :=
+   SHARED := -shared -static-libgcc -Wl,--version-script=libretro/link.T -Wl,--no-undefined
+   # C99 printf formats (%zu) with the MinGW runtime
+   CFLAGS += -D__USE_MINGW_ANSI_STDIO=1
+   # PathIsRelativeW() in win32/win_opendir.c
+   LIBS += -lshlwapi
+else
+   $(error Unknown platform: $(platform))
+endif
+
+ifeq ($(DEBUG), 1)
+   CFLAGS += -O0 -g
+else
+   CFLAGS += -O2 -DNDEBUG
+endif
+
+GIT_VERSION := $(shell git rev-parse --short HEAD 2>/dev/null)
+ifneq ($(GIT_VERSION),)
+   CFLAGS += -DGIT_VERSION=\"$(GIT_VERSION)\"
+endif
+
+# Crispy Doom renders with the 8-bit palette by default; TRUECOLOR=1
+# builds its optional true-color renderer instead.
+ifeq ($(TRUECOLOR), 1)
+   CFLAGS += -DCRISPY_TRUECOLOR
+endif
+
+CFLAGS += -std=gnu11 $(FPIC) -D__LIBRETRO__ \
+          -fno-strict-aliasing -Wall -Wno-unused-parameter \
+          -Wno-unused-but-set-variable -Wno-format-truncation
+
+INCFLAGS := -Ilibretro -Isrc -Isrc/doom -Iopl -Ipcsound
+ifeq ($(platform), win)
+   INCFLAGS += -Iwin32
+endif
+
+# libretro glue
+SOURCES_C := \
+   libretro/libretro.c \
+   libretro/lr_content.c \
+   libretro/lr_input.c \
+   libretro/lr_opl.c \
+   libretro/lr_sound.c \
+   libretro/lr_timer.c \
+   libretro/lr_video.c
+
+# Crispy Doom common code (src/Makefile.am), without the SDL platform
+# layer (i_main, i_video, i_input, i_joystick, i_timer, i_endoom, the SDL
+# sound and music modules) and without the network GUI.
+SOURCES_C += \
+   src/crispy.c \
+   src/i_system.c \
+   src/m_argv.c \
+   src/m_misc.c \
+   src/a11y.c \
+   src/aes_prng.c \
+   src/d_event.c \
+   src/d_iwad.c \
+   src/d_loop.c \
+   src/d_mode.c \
+   src/deh_str.c \
+   src/gusconf.c \
+   src/i_glob.c \
+   src/i_oplmusic.c \
+   src/i_pcsound.c \
+   src/i_sound.c \
+   src/i_truecolor.c \
+   src/midifallback.c \
+   src/midifile.c \
+   src/mus2mid.c \
+   src/m_bbox.c \
+   src/m_cheat.c \
+   src/m_config.c \
+   src/m_controls.c \
+   src/m_fixed.c \
+   src/net_client.c \
+   src/net_common.c \
+   src/net_dedicated.c \
+   src/net_io.c \
+   src/net_loop.c \
+   src/net_packet.c \
+   src/net_petname.c \
+   src/net_query.c \
+   src/net_sdl.c \
+   src/net_server.c \
+   src/net_structrw.c \
+   src/p_mapformat.c \
+   src/p_rejectpad.c \
+   src/sha1.c \
+   src/memio.c \
+   src/tables.c \
+   src/v_diskicon.c \
+   src/v_video.c \
+   src/v_trans.c \
+   src/w_checksum.c \
+   src/w_main.c \
+   src/w_wad.c \
+   src/w_file.c \
+   src/w_file_stdc.c \
+   src/w_file_posix.c \
+   src/w_file_win32.c \
+   src/w_merge.c \
+   src/z_zone.c \
+   src/deh_io.c \
+   src/deh_main.c \
+   src/deh_mapping.c \
+   src/deh_text.c
+
+# opendir() for src/i_glob.c on Windows
+ifeq ($(platform), win)
+   SOURCES_C += win32/win_opendir.c
+endif
+
+# Doom (doom_icon.c is included by d_main.c)
+SOURCES_C += $(filter-out src/doom/doom_icon.c,$(wildcard src/doom/*.c))
+
+# OPL emulation (music) and PC speaker
+SOURCES_C += \
+   opl/opl.c \
+   opl/opl3.c \
+   opl/opl_queue.c \
+   pcsound/pcsound.c
+
+# Separate objects for each kind of build, so that they never mix.
+OBJDIR := obj-libretro/$(platform)$(if $(filter 1,$(TRUECOLOR)),-truecolor)$(if $(filter 1,$(DEBUG)),-debug)
+OBJECTS := $(addprefix $(OBJDIR)/,$(SOURCES_C:.c=.o))
+DEPS := $(OBJECTS:.o=.d)
+
+all: $(TARGET)
+
+$(TARGET): $(OBJECTS)
+	$(CC) $(LDFLAGS) $(SHARED) -o $@ $(OBJECTS) $(LIBS)
+
+$(OBJDIR)/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(INCFLAGS) -MMD -MP -c -o $@ $<
+
+clean:
+	rm -rf obj-libretro $(TARGET)
+
+.PHONY: all clean
+
+-include $(DEPS)
