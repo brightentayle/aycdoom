@@ -520,7 +520,16 @@ void TXT_SetWindowHelpURL(txt_window_t *window, const char *help_url)
     window->help_url = help_url;
 }
 
-#ifdef _WIN32
+#if defined(__LIBRETRO__)
+
+// [AYCDoom] a libretro core does not start other programs: show the
+// address of the help page instead.
+void TXT_OpenURL(const char *url)
+{
+    TXT_MessageBox("Help", "The help for this page is at:\n\n%s", url);
+}
+
+#elif defined(_WIN32)
 
 void TXT_OpenURL(const char *url)
 {

@@ -45,6 +45,7 @@
 #include "m_misc.h"
 
 #include "lr_private.h"
+#include "lr_txt.h"
 
 // From src/doom/g_game.c: a joyb_speed value at or above this means
 // "always run" is enabled.
@@ -661,6 +662,9 @@ typedef struct
 static padstate_t pad;
 static uint32_t pad_prev_buttons;
 
+// Buttons held when the game started after setup: ignored until released.
+static uint32_t pad_ignored_buttons;
+
 // Presses of "one-shot" buttons are latched until the game has seen
 // them, since the joystick is only polled when joywait has expired.
 static unsigned int latched_vbuttons;
@@ -702,6 +706,9 @@ static void PollGamepad(void)
             }
         }
     }
+
+    pad_ignored_buttons &= pad.buttons;
+    pad.buttons &= ~pad_ignored_buttons;
 
     pad.lx = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
                             RETRO_DEVICE_ID_ANALOG_X);
@@ -1139,6 +1146,293 @@ void LR_InputPoll(void)
 void LR_InputReset(void)
 {
     ReleaseAll();
+}
+
+// ---------------------------------------------------------------------
+// Setup (crispy-doom-setup's text screen, see lr_setup.c)
+// ---------------------------------------------------------------------
+//
+// Setup reads the keyboard, the mouse and the gamepad whatever the device
+// type of port 1: the keyboard and mouse to set up their controls, the
+// gamepad to find one's way around.
+//
+// Gamepad: D-pad or left stick to move, B to select, A to go back,
+// X to clear a control, L and R to scroll a page.
+
+static const struct
+{
+    unsigned id;
+    int key;
+} setup_pad_keys[] =
+{
+    { RETRO_DEVICE_ID_JOYPAD_UP,    KEY_UPARROW },
+    { RETRO_DEVICE_ID_JOYPAD_DOWN,  KEY_DOWNARROW },
+    { RETRO_DEVICE_ID_JOYPAD_LEFT,  KEY_LEFTARROW },
+    { RETRO_DEVICE_ID_JOYPAD_RIGHT, KEY_RIGHTARROW },
+    { RETRO_DEVICE_ID_JOYPAD_B,     KEY_ENTER },
+    { RETRO_DEVICE_ID_JOYPAD_START, KEY_ENTER },
+    { RETRO_DEVICE_ID_JOYPAD_A,     KEY_ESCAPE },
+    { RETRO_DEVICE_ID_JOYPAD_X,     KEY_BACKSPACE },
+    { RETRO_DEVICE_ID_JOYPAD_L,     KEY_PGUP },
+    { RETRO_DEVICE_ID_JOYPAD_R,     KEY_PGDN },
+};
+
+#define SETUP_STICK_THRESHOLD 0x4000
+
+static boolean setup_keydown[NUM_DOOM_KEYS];
+static int setup_repeat_key = 0;
+static unsigned int setup_repeat_next_ms;
+
+// Mouse position on the text screen image, in pixels.
+static int setup_mouse_x = TXT_LR_SCREEN_WIDTH / 2;
+static int setup_mouse_y = TXT_LR_SCREEN_HEIGHT / 2;
+static unsigned int setup_mouse_buttons = 0;
+static boolean setup_have_pointer = false;
+static int setup_pointer_x, setup_pointer_y;
+
+static boolean IsModifier(int key)
+{
+    return key == KEY_RSHIFT || key == KEY_RCTRL
+        || key == KEY_LALT || key == KEY_RALT;
+}
+
+// The character typed by a key: a US keyboard, like in the game.
+static int SetupTypedChar(int key)
+{
+    if (key < ' ' || key >= 0x7f)
+    {
+        return 0;
+    }
+
+    if (setup_keydown[KEY_RSHIFT] && key < (int) arrlen(shiftxform))
+    {
+        return shiftxform[key];
+    }
+
+    return key;
+}
+
+static void SetupKeyPressed(int key)
+{
+    TXT_LR_PushEvent(key, SetupTypedChar(key));
+    TXT_LR_ShowMouse(0);
+}
+
+static void PollSetupKeys(unsigned int now_ms)
+{
+    boolean now[NUM_DOOM_KEYS];
+    boolean any_key = false;
+    size_t i;
+    int key;
+
+    memset(now, 0, sizeof(now));
+
+    for (i = 0; i < arrlen(keymap); ++i)
+    {
+        if (input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, keymap[i].retrok))
+        {
+            now[keymap[i].key] = true;
+            any_key = true;
+        }
+    }
+
+    // The frontend also turns some keys into gamepad buttons (arrows,
+    // Enter, X, Z...): the gamepad is ignored while a key is held, so
+    // that one press does not count twice.
+    if (!any_key)
+    {
+        PollGamepad();
+
+        for (i = 0; i < arrlen(setup_pad_keys); ++i)
+        {
+            if (PadPressed(setup_pad_keys[i].id))
+            {
+                now[setup_pad_keys[i].key] = true;
+            }
+        }
+
+        if (pad.ly < -SETUP_STICK_THRESHOLD)
+            now[KEY_UPARROW] = true;
+        if (pad.ly > SETUP_STICK_THRESHOLD)
+            now[KEY_DOWNARROW] = true;
+        if (pad.lx < -SETUP_STICK_THRESHOLD)
+            now[KEY_LEFTARROW] = true;
+        if (pad.lx > SETUP_STICK_THRESHOLD)
+            now[KEY_RIGHTARROW] = true;
+    }
+
+    // Modifiers first, so that the shift state is known for typed chars.
+    for (key = 1; key < NUM_DOOM_KEYS; ++key)
+    {
+        if (IsModifier(key))
+        {
+            setup_keydown[key] = now[key];
+        }
+    }
+
+    TXT_LR_SetModifiers(setup_keydown[KEY_RSHIFT], setup_keydown[KEY_RCTRL],
+                        setup_keydown[KEY_LALT] || setup_keydown[KEY_RALT]);
+
+    for (key = 1; key < NUM_DOOM_KEYS; ++key)
+    {
+        if (now[key] == setup_keydown[key])
+        {
+            continue;
+        }
+
+        setup_keydown[key] = now[key];
+
+        if (now[key])
+        {
+            SetupKeyPressed(key);
+            setup_repeat_key = key;
+            setup_repeat_next_ms = now_ms + KEY_REPEAT_DELAY_MS;
+        }
+        else if (setup_repeat_key == key)
+        {
+            setup_repeat_key = 0;
+        }
+    }
+
+    if (setup_repeat_key != 0 && setup_keydown[setup_repeat_key]
+     && !IsModifier(setup_repeat_key)
+     && (int) (now_ms - setup_repeat_next_ms) >= 0)
+    {
+        SetupKeyPressed(setup_repeat_key);
+        setup_repeat_next_ms = now_ms + KEY_REPEAT_RATE_MS;
+    }
+}
+
+static void PollSetupMouse(void)
+{
+    static const unsigned buttons[] =
+    {
+        RETRO_DEVICE_ID_MOUSE_LEFT,
+        RETRO_DEVICE_ID_MOUSE_RIGHT,
+        RETRO_DEVICE_ID_MOUSE_MIDDLE,
+    };
+    int dx, dy, px, py;
+    size_t i;
+
+    // Relative motion (also works while the frontend grabs the mouse).
+    dx = input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X);
+    dy = input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_Y);
+
+    if (dx != 0 || dy != 0)
+    {
+        setup_mouse_x = BETWEEN(0, TXT_LR_SCREEN_WIDTH - 1, setup_mouse_x + dx);
+        setup_mouse_y = BETWEEN(0, TXT_LR_SCREEN_HEIGHT - 1, setup_mouse_y + dy);
+        TXT_LR_ShowMouse(1);
+    }
+
+    // Absolute position (the pointer, where the frontend offers it):
+    // follows the system cursor or a touch screen exactly.
+    px = input_state_cb(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_X);
+    py = input_state_cb(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_Y);
+
+    if (px > -0x8000 && py > -0x8000
+     && (!setup_have_pointer || px != setup_pointer_x || py != setup_pointer_y))
+    {
+        if (setup_have_pointer)
+        {
+            setup_mouse_x = (px + 0x7fff) * TXT_LR_SCREEN_WIDTH / 0x10000;
+            setup_mouse_y = (py + 0x7fff) * TXT_LR_SCREEN_HEIGHT / 0x10000;
+            TXT_LR_ShowMouse(1);
+        }
+
+        setup_have_pointer = true;
+        setup_pointer_x = px;
+        setup_pointer_y = py;
+    }
+
+    TXT_LR_SetMousePosition(setup_mouse_x / (TXT_LR_SCREEN_WIDTH / 80),
+                            setup_mouse_y / (TXT_LR_SCREEN_HEIGHT / 25));
+
+    for (i = 0; i < arrlen(buttons); ++i)
+    {
+        boolean pressed = input_state_cb(0, RETRO_DEVICE_MOUSE, 0,
+                                         buttons[i]) != 0;
+
+        if (pressed && (setup_mouse_buttons & (1u << i)) == 0)
+        {
+            TXT_LR_PushMouseButton((int) i);
+            TXT_LR_ShowMouse(1);
+        }
+
+        if (pressed)
+            setup_mouse_buttons |= 1u << i;
+        else
+            setup_mouse_buttons &= ~(1u << i);
+    }
+
+    // The wheel scrolls what is under the mouse cursor.
+    if (input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_WHEELUP))
+    {
+        TXT_LR_ShowMouse(1);
+        TXT_LR_PushMouseButton(TXT_LR_WHEEL_UP);
+    }
+
+    if (input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_WHEELDOWN))
+    {
+        TXT_LR_ShowMouse(1);
+        TXT_LR_PushMouseButton(TXT_LR_WHEEL_DOWN);
+    }
+}
+
+// Called once per retro_run() while setup is shown.
+void LR_InputPollSetup(unsigned int now_ms)
+{
+    if (input_poll_cb == NULL || input_state_cb == NULL)
+    {
+        return;
+    }
+
+    input_poll_cb();
+
+    PollSetupKeys(now_ms);
+    PollSetupMouse();
+}
+
+// Called when the game starts after setup: what is still held from
+// setup (the key or button that launched the game) must not reach the
+// game as a new press.
+void LR_InputTakeHeldState(void)
+{
+    size_t i;
+
+    if (input_poll_cb == NULL || input_state_cb == NULL)
+    {
+        return;
+    }
+
+    memset(keydown, 0, sizeof(keydown));
+
+    for (i = 0; i < arrlen(keymap); ++i)
+    {
+        if (input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, keymap[i].retrok))
+        {
+            keydown[keymap[i].key] = true;
+        }
+    }
+
+    repeat_key = 0;
+
+    mouse_button_state = 0;
+
+    if (input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_LEFT))
+        mouse_button_state |= 1u << 0;
+    if (input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_RIGHT))
+        mouse_button_state |= 1u << 1;
+    if (input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_MIDDLE))
+        mouse_button_state |= 1u << 2;
+
+    pending_mouse_x = pending_mouse_y = 0;
+
+    pad_ignored_buttons = 0;
+    PollGamepad();
+    pad_ignored_buttons = pad.buttons;
+    pad_prev_buttons = 0;
+    pad.buttons = 0;
 }
 
 // Applies the input core options that map to Crispy Doom variables.

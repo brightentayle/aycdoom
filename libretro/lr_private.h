@@ -94,6 +94,26 @@ unsigned LR_TimerGetFPS(void);
 void LR_TimerAdvanceFrame(void);
 
 // ---------------------------------------------------------------------
+// lr_setup.c - crispy-doom-setup ("Boot into Setup" core option)
+// ---------------------------------------------------------------------
+
+#define LR_SETUP_RUNNING 0
+#define LR_SETUP_LAUNCH  1   // start the game
+#define LR_SETUP_QUIT    2   // close the content
+
+void LR_SetupStart(void);
+int LR_SetupRunFrame(void);
+void LR_SetupShutdown(void);
+
+// ---------------------------------------------------------------------
+// lr_limiter.c - holds the framerate when the frontend does not
+// ---------------------------------------------------------------------
+
+void LR_LimiterFrame(void);
+void LR_LimiterReset(void);
+void LR_LimiterShutdown(void);
+
+// ---------------------------------------------------------------------
 // lr_video.c
 // ---------------------------------------------------------------------
 
@@ -135,6 +155,12 @@ void LR_InputSetDevice(unsigned port, unsigned device);
 void LR_InputRegisterControls(void);
 void LR_InputPoll(void);
 void LR_InputReset(void);
+
+// Setup: reads the keyboard, mouse and gamepad for the text screen.
+void LR_InputPollSetup(unsigned int now_ms);
+
+// The game starts after setup: input still held is not a new press.
+void LR_InputTakeHeldState(void);
 
 // Gamepad settings that live in the core options (filled in by libretro.c).
 typedef struct

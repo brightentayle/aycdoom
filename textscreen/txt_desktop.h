@@ -59,6 +59,11 @@ void TXT_ExitMainLoop(void);
 
 void TXT_GUIMainLoop(void);
 
+#ifdef __LIBRETRO__
+// [AYCDoom] one iteration of TXT_GUIMainLoop(); 0 when it would end
+int TXT_LR_MainLoopIteration(void);
+#endif
+
 /**
  * Get the top window on the desktop that is currently receiving
  * inputs.

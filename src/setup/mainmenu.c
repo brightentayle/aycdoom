@@ -22,12 +22,17 @@
 #include "execute.h"
 
 #include "m_argv.h"
+#ifdef __LIBRETRO__
+#include "i_system.h"
+#endif
 #include "m_config.h"
 #include "m_controls.h"
 #include "m_misc.h"
 #include "z_zone.h"
 
+#ifndef __LIBRETRO__
 #include "setup_icon.c"
+#endif
 #include "mode.h"
 
 #include "accessibility.h"
@@ -49,6 +54,11 @@ static const int cheat_sequence[] =
 };
 
 static unsigned int cheat_sequence_index = 0;
+
+#ifdef __LIBRETRO__
+// [AYCDoom] what the user chose: the core starts the game, or closes.
+static setup_status_t setup_status = SETUP_RUNNING;
+#endif
 
 // I think these are good "sensible" defaults:
 
@@ -129,6 +139,12 @@ static void DoQuit(void *widget, void *dosave)
         M_SaveDefaults();
     }
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] the core closes the content
+    setup_status = SETUP_QUIT;
+    return;
+#endif
+
     TXT_Shutdown();
 
     exit(0);
@@ -163,11 +179,20 @@ static void QuitConfirm(void *unused1, void *unused2)
 
 static void LaunchDoom(void *unused1, void *unused2)
 {
+#ifndef __LIBRETRO__
     execute_context_t *exec;
+#endif
     
     // Save configuration first
 
     M_SaveDefaults();
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the core starts the game itself, with the configuration
+    // that was just saved
+    setup_status = SETUP_LAUNCH;
+    return;
+#else
 
     // Shut down textscreen GUI
 
@@ -180,6 +205,7 @@ static void LaunchDoom(void *unused1, void *unused2)
     ExecuteDoom(exec);
 
     exit(0);
+#endif
 }
 
 static txt_button_t *GetLaunchButton(void)
@@ -212,12 +238,45 @@ void MainMenu(void)
 {
     txt_window_t *window;
     txt_window_action_t *quit_action;
+#ifndef __LIBRETRO__
     txt_window_action_t *warp_action;
+#endif
 
     window = TXT_NewWindow("Main Menu");
 
     TXT_SetWindowHelpURL(window, WINDOW_HELP_URL);
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Display and sound settings are core options, the gamepad
+    // is set up in the frontend's Controls menu and network games are not
+    // available: only the keyboard, mouse and accessibility settings are
+    // left here.
+    TXT_AddWidgets(window,
+        TXT_NewButton2("Configure Keyboard",
+                       (TxtWidgetSignalFunc) ConfigKeyboard, NULL),
+        TXT_NewButton2("Configure Mouse",
+                       (TxtWidgetSignalFunc) ConfigMouse, NULL),
+        TXT_NewButton2("Accessibility",
+                       (TxtWidgetSignalFunc) AccessibilitySettings, NULL),
+        TXT_NewStrut(0, 1),
+        GetLaunchButton(),
+        TXT_NewStrut(0, 1),
+        NULL);
+
+    {
+        txt_label_t *label;
+
+        TXT_AddWidget(window, label = TXT_NewLabel(
+            "Video and sound: Quick Menu > Core Options\n"
+            "Gamepad: Quick Menu > Controls"));
+        TXT_SetFGColor(label, TXT_COLOR_GREY);
+    }
+
+    quit_action = TXT_NewWindowAction(KEY_ESCAPE, "Quit");
+    TXT_SignalConnect(quit_action, "pressed", QuitConfirm, NULL);
+    TXT_SetWindowAction(window, TXT_HORIZ_LEFT, quit_action);
+    TXT_SetWindowAction(window, TXT_HORIZ_CENTER, NULL);
+#else
     TXT_AddWidgets(window,
         TXT_NewButton2("Configure Display",
                        (TxtWidgetSignalFunc) ConfigDisplay, NULL),
@@ -258,6 +317,7 @@ void MainMenu(void)
                       (TxtWidgetSignalFunc) WarpMenu, NULL);
     TXT_SetWindowAction(window, TXT_HORIZ_LEFT, quit_action);
     TXT_SetWindowAction(window, TXT_HORIZ_CENTER, warp_action);
+#endif
 
     TXT_SetKeyListener(window, MainMenuKeyPress, NULL);
 }
@@ -285,6 +345,7 @@ static void InitConfig(void)
 // Application icon
 //
 
+#ifndef __LIBRETRO__
 static void SetIcon(void)
 {
     SDL_Surface *surface;
@@ -297,6 +358,7 @@ static void SetIcon(void)
     SDL_SetWindowIcon(TXT_SDLWindow, surface);
     SDL_FreeSurface(surface);
 }
+#endif
 
 static void SetWindowTitle(void)
 {
@@ -316,10 +378,15 @@ static void SetWindowTitle(void)
 
 static void InitTextscreen(void)
 {
+#ifndef __LIBRETRO__
     SetDisplayDriver();
+#endif
 
     if (!TXT_Init())
     {
+#ifdef __LIBRETRO__
+        I_Error("Failed to initialize the setup screen.");
+#endif
         fprintf(stderr, "Failed to initialize GUI\n");
         exit(-1);
     }
@@ -333,7 +400,9 @@ static void InitTextscreen(void)
     TXT_SetColor(TXT_COLOR_CYAN, 220, 153, 0);          // 0xDC, 0x99, 0x00
     TXT_SetColor(TXT_COLOR_BRIGHT_CYAN, 76, 160, 223);  // 0x4C, 0xA0, 0xDF
 
+#ifndef __LIBRETRO__
     SetIcon();
+#endif
     SetWindowTitle();
 }
 
@@ -356,9 +425,42 @@ static void MissionSet(void)
     MainMenu();
 }
 
+#ifdef __LIBRETRO__
+
+// [AYCDoom] The libretro core runs setup one frame at a time, instead of
+// D_DoomMain() and its main loop.
+
+void SETUP_Start(void)
+{
+    setup_status = SETUP_RUNNING;
+    SetupMission(MissionSet);
+    InitTextscreen();
+    (void) RunGUI;
+}
+
+setup_status_t SETUP_RunFrame(void)
+{
+    if (setup_status == SETUP_RUNNING && !TXT_LR_MainLoopIteration())
+    {
+        // All windows were closed.
+        setup_status = SETUP_QUIT;
+    }
+
+    return setup_status;
+}
+
+void SETUP_Shutdown(void)
+{
+    TXT_Shutdown();
+}
+
+#else
+
 void D_DoomMain(void)
 {
     SetupMission(MissionSet);
 
     RunGUI();
 }
+
+#endif

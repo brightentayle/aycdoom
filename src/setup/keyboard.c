@@ -475,6 +475,20 @@ void ConfigKeyboard(TXT_UNCAST_ARG(widget), void *user_data)
     TXT_AddWidget(window, TXT_TABLE_EMPTY);
     AddKeyControl(window, "Use", &key_use);
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] "Always run" is a core option, the keyboard mapping is
+    // always that of a US keyboard, and the game cannot be started from
+    // here to test the controls.
+    TXT_AddWidgets(window,
+                   TXT_NewButton2("More controls...", ConfigExtraKeys, NULL),
+                   TXT_TABLE_OVERFLOW_RIGHT,
+                   TXT_TABLE_EMPTY,
+                   TXT_NewButton2("Other keys...", OtherKeysDialog, NULL),
+                   TXT_TABLE_OVERFLOW_RIGHT,
+                   NULL);
+    (void) run_control;
+    (void) UpdateJoybSpeed;
+#else
     TXT_AddWidgets(window,
                    TXT_NewButton2("More controls...", ConfigExtraKeys, NULL),
                    TXT_TABLE_OVERFLOW_RIGHT,
@@ -504,6 +518,7 @@ void ConfigKeyboard(TXT_UNCAST_ARG(widget), void *user_data)
 
     TXT_SignalConnect(run_control, "changed", UpdateJoybSpeed, NULL);
     TXT_SetWindowAction(window, TXT_HORIZ_CENTER, TestConfigAction());
+#endif
 }
 
 void BindKeyboardVariables(void)

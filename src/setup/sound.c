@@ -31,7 +31,7 @@
 #include "mode.h"
 #include "sound.h"
 
-#ifndef DISABLE_SDL2MIXER
+#if !defined(DISABLE_SDL2MIXER) && !defined(__LIBRETRO__)
 
 #include "SDL_mixer.h"
 

@@ -41,7 +41,7 @@ struct txt_fileselect_s {
 
 const char *TXT_DIRECTORY[] = { "__directory__", NULL };
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__LIBRETRO__)
 
 #include <fcntl.h>
 #include <unistd.h>
@@ -149,7 +149,7 @@ static char *ExecReadOutput(char **argv)
 //     TXT_UpdateScreen can be run in the background).
 //   * On Windows XP the program exits/crashes when the dialog is
 //     closed.
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(__LIBRETRO__)
 
 int TXT_CanSelectFiles(void)
 {

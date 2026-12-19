@@ -6,7 +6,8 @@
 // These hold the baseline settings of crispy-doom-setup (video mode,
 // sound devices, analog/mouse tuning, compatibility). Game controls are
 // not here: the gamepad is rebound in Quick Menu > Controls, and the
-// keyboard and mouse bindings are Crispy Doom's own.
+// keyboard and mouse bindings are Crispy Doom's own, set in its setup
+// program (General > Boot into Setup).
 //
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -30,6 +31,11 @@
 static struct retro_core_option_v2_category option_cats_us[] =
 {
     {
+        "general",
+        "General",
+        "What the core starts with."
+    },
+    {
         "video",
         "Video",
         "Rendering resolution, widescreen, aspect ratio and framerate."
@@ -44,7 +50,7 @@ static struct retro_core_option_v2_category option_cats_us[] =
         "Input Settings",
         "Running, gamepad stick tuning and mouse acceleration. Game "
         "controls are bound in Quick Menu > Controls (gamepad) or in "
-        "default.cfg (keyboard and mouse)."
+        "Setup (keyboard and mouse, see General > Boot into Setup)."
     },
     {
         "compat",
@@ -65,6 +71,14 @@ static struct retro_core_option_v2_category option_cats_us[] =
     { \
         { "disabled", "Disabled" }, \
         { "enabled",  "Enabled" }, \
+        { NULL, NULL }, \
+    }
+
+// Plain ON/OFF toggles: RetroArch shows these labels as a switch.
+#define OPT_OFF_ON \
+    { \
+        { "disabled", "OFF" }, \
+        { "enabled",  "ON" }, \
         { NULL, NULL }, \
     }
 
@@ -104,22 +118,37 @@ static struct retro_core_option_v2_category option_cats_us[] =
 static struct retro_core_option_v2_definition option_defs_us[] =
 {
     // -----------------------------------------------------------------
+    // General
+    // -----------------------------------------------------------------
+    {
+        "aycdoom_boot_setup",
+        "General > Boot into Setup",
+        "Boot into Setup",
+        "ON starts with crispy-doom-setup, to set up the keyboard and "
+        "mouse controls and the accessibility options; its \"Save "
+        "parameters and launch DOOM\" button then starts the game. OFF "
+        "starts the game directly. Takes effect when content is loaded.",
+        NULL,
+        "general",
+        OPT_OFF_ON,
+        "disabled"
+    },
+
+    // -----------------------------------------------------------------
     // Video
     // -----------------------------------------------------------------
     {
-        "aycdoom_resolution",
-        "Video > Resolution",
-        "Resolution",
-        "Render at twice the original resolution (Crispy Doom's high "
-        "resolution mode) or at the original 320x200.",
+        "aycdoom_hires",
+        "Video > Hi-Res Rendering",
+        "Hi-Res Rendering",
+        "Crispy Doom's high resolution rendering. OFF renders the "
+        "original 320x200 picture, shown as 320x240 with aspect ratio "
+        "correction. ON renders twice as many pixels each way: 640x400, "
+        "shown as 640x480. Widescreen widens either one.",
         NULL,
         "video",
-        {
-            { "high", "High (640x400)" },
-            { "low",  "Original (320x200)" },
-            { NULL, NULL },
-        },
-        "high"
+        OPT_OFF_ON,
+        "enabled"
     },
     {
         "aycdoom_widescreen",

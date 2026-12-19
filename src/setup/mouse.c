@@ -209,6 +209,26 @@ void ConfigMouse(TXT_UNCAST_ARG(widget), void *user_data)
 
     TXT_SetTableColumns(window, 2);
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] vertical movement, double click, acceleration and its
+    // threshold are core options; RetroArch grabs the mouse; the game
+    // cannot be started from here to test the controls.
+    TXT_SetWindowHelpURL(window, WINDOW_HELP_URL);
+
+    TXT_AddWidgets(window,
+                   TXT_NewCheckBox("Enable mouse", &usemouse),
+                   TXT_TABLE_OVERFLOW_RIGHT,
+                   TXT_NewSeparator("Mouse motion"),
+                   TXT_NewLabel("Speed (h/turn)"),
+                   TXT_NewSpinControl(&mouseSensitivity, 0, 255), // [crispy] extended range
+                   TXT_NewLabel("Speed (h/strafe)"),
+                   TXT_NewSpinControl(&mouseSensitivity_x2, 0, 255), // [crispy] extended range
+                   TXT_NewLabel("Speed (v)"),
+                   TXT_NewSpinControl(&mouseSensitivity_y, 0, 255), // [crispy] extended range
+                   TXT_NewSeparator("Buttons"),
+                   NULL);
+#else
+
     TXT_SetWindowAction(window, TXT_HORIZ_CENTER, TestConfigAction());
     TXT_SetWindowHelpURL(window, WINDOW_HELP_URL);
 
@@ -243,6 +263,7 @@ void ConfigMouse(TXT_UNCAST_ARG(widget), void *user_data)
 
                    TXT_NewSeparator("Buttons"),
                    NULL);
+#endif
 
     AddMouseControl(window, "Fire/Attack", &mousebfire);
     AddMouseControl(window, "Use", &mousebuse);

@@ -27,5 +27,25 @@ const char *GetExecutableName(void);
 const char *GetGameTitle(void);
 const iwad_t **GetIwads(void);
 
+#ifdef __LIBRETRO__
+// [AYCDoom] crispy-doom-setup inside the libretro core (mainmenu.c)
+
+typedef enum
+{
+    SETUP_RUNNING,    // setup is shown
+    SETUP_LAUNCH,     // "Save parameters and launch DOOM" was chosen
+    SETUP_QUIT,       // setup was quit
+} setup_status_t;
+
+// Opens the setup main menu.
+void SETUP_Start(void);
+
+// Handles the queued input and draws the screen: one frame.
+setup_status_t SETUP_RunFrame(void);
+
+// Shuts down the setup screen once setup has ended.
+void SETUP_Shutdown(void);
+#endif
+
 #endif /* #ifndef SETUP_MODE_H */
 

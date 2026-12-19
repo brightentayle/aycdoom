@@ -44,6 +44,7 @@
 #include "m_misc.h"
 
 #include "lr_private.h"
+#include "lr_txt.h"
 #include "libretro_core_options.h"
 
 // Defined in src/doom/d_main.c
@@ -64,6 +65,10 @@ static unsigned message_interface_version = 0;
 
 // The game was started and has not ended (quit or error) since.
 static boolean game_running = false;
+
+// crispy-doom-setup is shown ("Boot into Setup"); the game starts after.
+static boolean setup_running = false;
+static unsigned setup_frame_count = 0;
 
 // retro_load_game() may only run once per process: Doom's state is
 // global and is not reset.
@@ -332,7 +337,7 @@ static void ReadCoreOptions(core_options_t *o)
     const char *value;
 
     // Video
-    o->hires = strcmp(OptionValue("aycdoom_resolution"), "low") != 0;
+    o->hires = strcmp(OptionValue("aycdoom_hires"), "disabled") != 0;
 
     value = OptionValue("aycdoom_widescreen");
     if (!strcmp(value, "16:10"))
@@ -464,11 +469,33 @@ void LR_ApplyCoreOptions(void)
     ApplySimpleOptions(o);
 }
 
+// Setup's text screen: 640x400, shown at 4:3 like a VGA text mode.
+static void GetSetupGeometry(struct retro_game_geometry *geometry)
+{
+    unsigned max_w, max_h;
+
+    LR_VideoGetMaxSize(&max_w, &max_h);
+
+    geometry->base_width = TXT_LR_SCREEN_WIDTH;
+    geometry->base_height = TXT_LR_SCREEN_HEIGHT;
+    geometry->max_width = max_w > TXT_LR_SCREEN_WIDTH ? max_w : TXT_LR_SCREEN_WIDTH;
+    geometry->max_height = max_h > TXT_LR_SCREEN_HEIGHT ? max_h : TXT_LR_SCREEN_HEIGHT;
+    geometry->aspect_ratio = 4.0f / 3.0f;
+}
+
 static void GetAVInfo(struct retro_system_av_info *info)
 {
     memset(info, 0, sizeof(*info));
 
-    LR_VideoGetGeometry(&info->geometry);
+    if (setup_running)
+    {
+        GetSetupGeometry(&info->geometry);
+    }
+    else
+    {
+        LR_VideoGetGeometry(&info->geometry);
+    }
+
     info->timing.fps = (double) LR_TimerGetFPS();
     info->timing.sample_rate = (double) LR_SoundGetSampleRate();
 }
@@ -491,6 +518,7 @@ static void ApplyOptionChanges(void)
     if (o.fps != options.fps)
     {
         LR_TimerSetFPS(o.fps);
+        LR_LimiterReset();
         ApplyFramerate(&o);
         av_changed = true;
     }
@@ -564,6 +592,9 @@ static char *GetSaveRoot(void)
     {
         base = StripTrailingSeparators(dir);
     }
+
+    // The frontend normally creates its save directory; just in case.
+    M_MakeDirectory(base);
 
     if (!strcasecmp(M_BaseName(base), "AYCDoom"))
     {
@@ -762,6 +793,7 @@ void retro_init(void)
 
 void retro_deinit(void)
 {
+    LR_LimiterShutdown();
     LR_FreeContent(&content);
     free(save_root);
     save_root = NULL;
@@ -865,6 +897,24 @@ bool retro_load_game(const struct retro_game_info *game)
     error_occurred = false;
     quit_requested = false;
 
+    // "Boot into Setup": crispy-doom-setup first, the game after it.
+    if (OptionEnabled("aycdoom_boot_setup"))
+    {
+        if (!RunGuarded(LR_SetupStart))
+        {
+            LR_ShowMessage(error_occurred ? error_message
+                                          : "Setup could not start.", 600);
+            return false;
+        }
+
+        setup_running = true;
+        setup_frame_count = 0;
+
+        LR_ShowMessage("Setup: the keyboard needs Game Focus (Scroll Lock). "
+                       "Gamepad: D-pad, B select, A back.", 480);
+        return true;
+    }
+
     if (!RunGuarded(StartGame))
     {
         if (!error_occurred)
@@ -899,6 +949,12 @@ static void RunExitFunctions(void)
 
 void retro_unload_game(void)
 {
+    if (setup_running)
+    {
+        LR_SetupShutdown();
+        setup_running = false;
+    }
+
     if (game_running)
     {
         // Saves the configuration, among other things.
@@ -919,7 +975,7 @@ static void RestartGame(void)
 
 void retro_reset(void)
 {
-    if (!game_running || quit_scheduled)
+    if (setup_running || !game_running || quit_scheduled)
     {
         return;
     }
@@ -1037,6 +1093,132 @@ static void OutputAudio(boolean silent)
     }
 }
 
+// ---------------------------------------------------------------------
+// Setup ("Boot into Setup")
+// ---------------------------------------------------------------------
+
+// Options changed while setup is shown: the game has not started, only
+// the framerate and the sample rate matter now (the others are applied
+// when the game starts).
+static void SetupOptionChanges(void)
+{
+    core_options_t o;
+    boolean av_changed = false;
+
+    ReadCoreOptions(&o);
+
+    if (o.fps != options.fps)
+    {
+        LR_TimerInit(o.fps);
+        LR_LimiterReset();
+        av_changed = true;
+    }
+
+    if (o.sample_rate != options.sample_rate)
+    {
+        LR_SoundSetSampleRate(o.sample_rate);
+        av_changed = true;
+    }
+
+    options = o;
+
+    if (av_changed)
+    {
+        struct retro_system_av_info info;
+
+        GetAVInfo(&info);
+        lr_environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &info);
+        audio_frame_count = 0;
+    }
+}
+
+static int setup_status;
+
+static void RunSetupGUI(void)
+{
+    setup_status = LR_SetupRunFrame();
+}
+
+// The user chose "Save parameters and launch DOOM": start the game with
+// the configuration that setup saved.
+static void LaunchGameAfterSetup(void)
+{
+    struct retro_system_av_info info;
+
+    LR_SetupShutdown();
+    setup_running = false;
+
+    // The game starts at the time it would have started without setup.
+    LR_TimerInit(options.fps);
+    LR_InputTakeHeldState();
+
+    error_occurred = false;
+    quit_requested = false;
+
+    if (!RunGuarded(StartGame))
+    {
+        if (!error_occurred)
+        {
+            M_StringCopy(error_message, "The game quit while starting.",
+                         sizeof(error_message));
+        }
+
+        LR_ShowMessage(error_message, 600);
+        lr_environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
+        return;
+    }
+
+    game_running = true;
+
+    // The picture size of the game is not that of setup.
+    GetAVInfo(&info);
+    lr_environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info.geometry);
+    LR_VideoGeometryChanged();
+}
+
+static void RunSetupFrame(void)
+{
+    unsigned ms = (unsigned) ((uint64_t) setup_frame_count * 1000
+                              / LR_TimerGetFPS());
+    boolean ok;
+
+    ++setup_frame_count;
+
+    if (options_changed)
+    {
+        options_changed = false;
+        SetupOptionChanges();
+    }
+
+    LR_InputPollSetup(ms);
+    TXT_LR_SetTime(ms);
+
+    setup_status = LR_SETUP_RUNNING;
+    ok = RunGuarded(RunSetupGUI);
+
+    video_cb(TXT_LR_GetFramebuffer(), TXT_LR_SCREEN_WIDTH,
+             TXT_LR_SCREEN_HEIGHT, TXT_LR_SCREEN_WIDTH * sizeof(uint32_t));
+    OutputAudio(true);
+
+    if (!ok)
+    {
+        // I_Error() in setup.
+        setup_running = false;
+        LR_ShowMessage(error_occurred ? error_message : "Setup ended.", 600);
+        lr_environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
+    }
+    else if (setup_status == LR_SETUP_LAUNCH)
+    {
+        LaunchGameAfterSetup();
+    }
+    else if (setup_status == LR_SETUP_QUIT)
+    {
+        LR_SetupShutdown();
+        setup_running = false;
+        lr_environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
+    }
+}
+
 void retro_run(void)
 {
     bool updated = false;
@@ -1045,6 +1227,16 @@ void retro_run(void)
      && updated)
     {
         options_changed = true;
+    }
+
+    // Hold the framerate if the frontend does not (before reading input,
+    // so that the input is as fresh as possible).
+    LR_LimiterFrame();
+
+    if (setup_running)
+    {
+        RunSetupFrame();
+        return;
     }
 
     if (!game_running)

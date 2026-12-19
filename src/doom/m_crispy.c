@@ -445,8 +445,8 @@ void M_CrispyToggleHires(int choice)
     choice = 0;
 
 #ifdef __LIBRETRO__
-    // [AYCDoom] set by the "Resolution" core option
-    LR_CoreOptionHint("Resolution");
+    // [AYCDoom] set by the "Hi-Res Rendering" core option
+    LR_CoreOptionHint("Hi-Res Rendering");
     return;
 #endif
 

@@ -219,7 +219,10 @@ static void SetExecutable(mission_config_t *config)
 
 static void SetMission(mission_config_t *config)
 {
+#ifndef __LIBRETRO__
+    // [AYCDoom] the list is only used to start network games
     iwads = D_FindAllIWADs(config->mask);
+#endif
     gamemission = config->mission;
     SetExecutable(config);
     game_title = config->label;
@@ -339,6 +342,13 @@ void SetupMission(GameSelectCallback callback)
     mission_config_t *config;
     const char *mission_name;
     int p;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the core runs Doom only
+    SetMission(GetMissionForName("doom"));
+    callback();
+    return;
+#endif
 
     //!
     // @arg <game>

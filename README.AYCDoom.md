@@ -3,7 +3,8 @@
 AYCDoom is a libretro core, a port of [Crispy Doom](https://github.com/fabiangreffrath/crispy-doom)
 7.2 to RetroArch and other libretro frontends. Only the Doom game is ported;
 Heretic, Hexen and Strife are not part of the core. The core boots straight
-to the title screen of the game. Multiplayer is not implemented.
+to the title screen of the game, or into `crispy-doom-setup` first (core
+option "Boot into Setup"). Multiplayer is not implemented.
 
 The port lives in `libretro/` and `Makefile.libretro`. The changes it needs in
 the Crispy Doom sources are marked `__LIBRETRO__` and leave the regular Crispy
@@ -133,19 +134,44 @@ the keyboard: otherwise RetroArch's own hotkeys (Esc, F1, F2, Space, P...)
 take those keys. Game Focus also captures the mouse.
 
 RetroArch cannot reassign the keys of a keyboard-driven core. The keyboard
-and mouse bindings are those of Crispy Doom's configuration: edit the `key_*`
-and `mouseb_*` lines of `AYCDoom/default.cfg` and `AYCDoom/crispy-doom.cfg`
-(keys are written as scan codes, as by `crispy-doom-setup`).
+and mouse bindings are those of Crispy Doom's configuration: change them in
+Setup (below), or edit the `key_*` and `mouseb_*` lines of
+`AYCDoom/default.cfg` and `AYCDoom/crispy-doom.cfg` (keys are written as scan
+codes).
+
+## Setup
+
+With the core option General > **Boot into Setup** turned on, loading a game
+starts `crispy-doom-setup` instead of the game. It is the setup program of
+Crispy Doom, built into the core, with what still applies in RetroArch:
+
+* **Configure Keyboard**: all key bindings (movement, actions, weapons, menu
+  and automap keys...).
+* **Configure Mouse**: mouse on/off, speeds and button bindings.
+* **Accessibility**: the accessibility options of Crispy Doom.
+
+"Save parameters and launch DOOM" saves the configuration and starts the
+game; Esc > Quit closes the content (asking whether to save). The display and
+sound pages of the program are left out, as those settings are core options,
+and so are the gamepad page (RetroArch's Controls menu does it) and the
+network game pages.
+
+Setup reads the keyboard, the mouse and the gamepad whatever the port's
+device type. With a gamepad: D-Pad or left stick to move, B to select, A to
+go back, X to clear a binding, L1 / R1 to scroll a page. Use Game Focus to
+bind keys that RetroArch uses as hotkeys. A change of "Boot into Setup"
+takes effect the next time content is loaded.
 
 ## Core options
 
 Quick Menu > Core Options holds the settings that `crispy-doom-setup` and the
 system-related entries of the Crispness menu handle in Crispy Doom. All of
-them apply immediately.
+them but "Boot into Setup" apply immediately.
 
 | Category | Option | Values (default first) |
 | --- | --- | --- |
-| Video | Resolution | High (640x400), Original (320x200) |
+| General | Boot into Setup | OFF, ON |
+| Video | Hi-Res Rendering | ON (640x400, shown as 640x480), OFF (320x200, shown as 320x240) |
 | | Widescreen | 16:9, Off (4:3), 16:10, 21:9 |
 | | Aspect Ratio Correction | Enabled, Disabled |
 | | Framerate | 60 fps, 35 fps (original), 70 to 240 fps |
@@ -166,8 +192,10 @@ them apply immediately.
 
 The game logic always runs at Doom's 35 tics per second; framerates above 35
 show interpolated frames in between (Crispy Doom's uncapped framerate). Set
-the framerate to your display's refresh rate for smooth motion. In the
-game's Crispness menu, the entries the core options own (resolution,
+the framerate to your display's refresh rate for smooth motion. The core
+holds the selected framerate itself when RetroArch does not (VSync and Audio
+Sync both off), and never slows down fast-forward. In the game's Crispness
+menu, the entries the core options own (high resolution rendering,
 widescreen, framerate) point to Core Options; scaling, VSync and full screen
 are RetroArch's video settings. Everything else in the game's menus (Crispness
 gameplay settings, mouse sensitivity, volumes, screen size...) works as in

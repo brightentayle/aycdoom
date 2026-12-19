@@ -21,7 +21,13 @@
 // For the moment, txt_sdl.c is the only implementation of the base 
 // text mode screen API:
 
+#ifdef __LIBRETRO__
+// [AYCDoom] libretro/lr_txt.c implements it for the libretro core.
+#include <stdarg.h>
+#include <stddef.h>
+#else
 #include "txt_sdl.h"
+#endif
 
 // textscreen key values:
 // Key values are difficult because we have to support multiple conflicting

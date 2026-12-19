@@ -44,7 +44,7 @@ else ifeq ($(platform), win)
    # C99 printf formats (%zu) with the MinGW runtime
    CFLAGS += -D__USE_MINGW_ANSI_STDIO=1
    # PathIsRelativeW() in win32/win_opendir.c
-   LIBS += -lshlwapi
+   LIBS += -lshlwapi -lwinmm
 else
    $(error Unknown platform: $(platform))
 endif
@@ -82,6 +82,7 @@ SOURCES_C := \
    libretro/lr_input.c \
    libretro/lr_opl.c \
    libretro/lr_sound.c \
+   libretro/lr_limiter.c \
    libretro/lr_timer.c \
    libretro/lr_video.c
 
@@ -162,10 +163,38 @@ SOURCES_C += \
    opl/opl_queue.c \
    pcsound/pcsound.c
 
+# crispy-doom-setup (src/setup) with its text mode GUI library
+# (textscreen), shown by the "Boot into Setup" core option. Left out: the
+# gamepad settings (done in the frontend's Controls menu), network games,
+# and the program launcher (libretro/lr_setup.c stands in for these), and
+# the SDL text screen (replaced by libretro/lr_txt.c).
+SETUP_SOURCES_C := \
+   src/setup/accessibility.c \
+   src/setup/compatibility.c \
+   src/setup/display.c \
+   src/setup/keyboard.c \
+   src/setup/mainmenu.c \
+   src/setup/mode.c \
+   src/setup/mouse.c \
+   src/setup/sound.c \
+   src/setup/txt_keyinput.c \
+   src/setup/txt_mouseinput.c \
+   $(filter-out textscreen/txt_sdl.c,$(wildcard textscreen/txt_*.c)) \
+   libretro/lr_setup.c \
+   libretro/lr_txt.c
+
+SOURCES_C += $(SETUP_SOURCES_C)
+
 # Separate objects for each kind of build, so that they never mix.
 OBJDIR := obj-libretro/$(platform)$(if $(filter 1,$(TRUECOLOR)),-truecolor)$(if $(filter 1,$(DEBUG)),-debug)
 OBJECTS := $(addprefix $(OBJDIR)/,$(SOURCES_C:.c=.o))
 DEPS := $(OBJECTS:.o=.d)
+
+# The setup sources define some of the same global names as the game:
+# lr_setup_names.h renames them.
+SETUP_OBJECTS := $(addprefix $(OBJDIR)/,$(SETUP_SOURCES_C:.c=.o))
+$(SETUP_OBJECTS): EXTRA_FLAGS := -include libretro/lr_setup_names.h \
+                                 -Isrc/setup -Itextscreen
 
 all: $(TARGET)
 
@@ -174,7 +203,7 @@ $(TARGET): $(OBJECTS)
 
 $(OBJDIR)/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(INCFLAGS) -MMD -MP -c -o $@ $<
+	$(CC) $(CFLAGS) $(EXTRA_FLAGS) $(INCFLAGS) -MMD -MP -c -o $@ $<
 
 clean:
 	rm -rf obj-libretro $(TARGET)
