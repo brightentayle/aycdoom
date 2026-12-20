@@ -41,6 +41,7 @@
 #include "m_argv.h"
 #include "m_config.h"
 #include "m_controls.h"
+#include "m_menu.h"
 #include "m_misc.h"
 
 #include "lr_private.h"
@@ -53,6 +54,7 @@ void D_RunFrame(void);
 
 // Defined in src/m_config.c: configuration directory of the libretro build.
 extern const char *lr_config_dir;
+extern const char *lr_autoload_dir;
 
 retro_environment_t lr_environ_cb;
 static retro_video_refresh_t video_cb;
@@ -76,6 +78,7 @@ static boolean game_ever_loaded = false;
 
 static lr_content_t content;
 static char *save_root = NULL;
+static char *autoload_root = NULL;
 
 // Error handling: jump_target is set while game code runs.
 static jmp_buf *jump_target = NULL;
@@ -263,6 +266,7 @@ typedef struct
     // Input settings
     int keyboard_mouse;
     int always_run;
+    int menu_layout_doom2;
     int run_centers_view;
     int pad_deadzone;
     int pad_move_speed;
@@ -416,6 +420,9 @@ static void ReadCoreOptions(core_options_t *o)
         o->mouse_accel_y = 1.0f;
     }
 
+    // HUD/Menus
+    o->menu_layout_doom2 = !strcmp(OptionValue("aycdoom_menulayout"), "doom2");
+
     // Compatibility
     o->vanilla_savegame_limit = OptionEnabled("aycdoom_vanilla_savegame_limit");
     o->vanilla_demo_limit = OptionEnabled("aycdoom_vanilla_demo_limit");
@@ -462,6 +469,8 @@ static void ApplySimpleOptions(const core_options_t *o)
 
     vanilla_savegame_limit = o->vanilla_savegame_limit;
     vanilla_demo_limit = o->vanilla_demo_limit;
+
+    M_SetMainMenuLayout(o->menu_layout_doom2);
 
     LR_InputApplyOptions();
 }
@@ -627,6 +636,46 @@ static char *GetSaveRoot(void)
     return root;
 }
 
+// <frontend system directory>/aycdoom/autoload, made if missing: Crispy
+// Doom's autoload folders (doom-all, one per IWAD, one per PWAD...) go in
+// there. Without a system directory, <save root>/autoload.
+static char *GetAutoloadRoot(void)
+{
+    const char *dir = NULL;
+    char *base;
+    char *aycdoom;
+    char *root;
+
+    if (!lr_environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &dir)
+     || dir == NULL || dir[0] == '\0')
+    {
+        LR_Log(RETRO_LOG_WARN, "No system directory from the frontend, "
+                               "autoload folders go in the save folder.\n");
+        root = M_StringJoin(save_root, "autoload", NULL);
+        M_MakeDirectory(root);
+        return root;
+    }
+
+    base = StripTrailingSeparators(dir);
+    M_MakeDirectory(base);
+
+    aycdoom = M_StringJoin(base, DIR_SEPARATOR_S, "aycdoom", NULL);
+    M_MakeDirectory(aycdoom);
+
+    root = M_StringJoin(aycdoom, DIR_SEPARATOR_S, "autoload", NULL);
+    M_MakeDirectory(root);
+
+    free(aycdoom);
+    free(base);
+
+    return root;
+}
+
+const char *LR_GetContentDeh(void)
+{
+    return content.deh;
+}
+
 // Called by D_DoomMain(): savegames go to
 // <save root>/savegames/<iwad>/ and, for a PWAD, to a subfolder named
 // after it (so that the games of different PWADs are kept apart).
@@ -686,11 +735,8 @@ static void BuildCommandLine(void)
         AddArg(content.pwad);
     }
 
-    if (content.deh != NULL)
-    {
-        AddArg("-deh");
-        AddArg(content.deh);
-    }
+    // The DEHACKED patch next to the WAD is no -deh: D_DoomMain() loads
+    // it after the DEHACKED lumps (LR_GetContentDeh).
 }
 
 static const char *PlatformName(void)
@@ -811,6 +857,9 @@ void retro_deinit(void)
     LR_FreeContent(&content);
     free(save_root);
     save_root = NULL;
+    free(autoload_root);
+    autoload_root = NULL;
+    lr_autoload_dir = NULL;
 }
 
 void retro_set_controller_port_device(unsigned port, unsigned device)
@@ -897,6 +946,10 @@ bool retro_load_game(const struct retro_game_info *game)
     save_root = GetSaveRoot();
     lr_config_dir = save_root;
     LR_Log(RETRO_LOG_INFO, "Configuration: %s\n", save_root);
+
+    autoload_root = GetAutoloadRoot();
+    lr_autoload_dir = autoload_root;
+    LR_Log(RETRO_LOG_INFO, "Autoload: %s\n", autoload_root);
 
     ReadCoreOptions(&options);
     LR_TimerInit(options.fps);

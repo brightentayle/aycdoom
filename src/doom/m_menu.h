@@ -54,6 +54,12 @@ void M_StartControlPanel (void);
 // [crispy] Propagate default difficulty setting change
 void M_SetDefaultDifficulty (void);
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Main Menu Layout core option: "Read This!" (DOOM) or not
+// (DOOM II)
+void M_SetMainMenuLayout (boolean doom2);
+#endif
+
 extern int detailLevel;
 extern int screenblocks;
 

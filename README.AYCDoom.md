@@ -57,18 +57,25 @@ Load a `.wad` file with the core:
       eviternity.wad  -> runs on doom2.wad
   ```
 
-* A DEHACKED patch with the same name as the PWAD (`scythe.deh` or
-  `scythe.bex`, any letter case) is loaded with it. DEHACKED lumps inside the
-  WADs are loaded as in Crispy Doom.
+* A DEHACKED patch with the same name as the loaded WAD, IWAD or PWAD, in
+  the same folder (`scythe.deh` or `scythe.bex`, any letter case) is loaded
+  with it. DEHACKED lumps inside the WADs are loaded as in Crispy Doom; when
+  the WAD has one too, the separate patch is loaded after it, so that its
+  changes win.
 * Zipped WADs work: RetroArch unpacks them, and the IWAD of a zipped PWAD is
   looked for next to the zip.
 * Renamed Final Doom IWADs are recognized when the name still contains
   `plutonia` or `tnt`.
 
 To play several PWADs together, or to always load a WAD with an IWAD, use
-Crispy Doom's autoload folders: `<savefiles>/AYCDoom/autoload/<iwad name>/`
-(for example `autoload/doom2.wad/`) and `autoload/doom-all/`. Their WAD and
-DEH files are loaded with every game on that IWAD.
+Crispy Doom's autoload folders, in RetroArch's "system" folder (Settings >
+Directory > System/BIOS): the core makes `<system>/aycdoom/autoload/` and
+in it, as Crispy Doom does, a folder for the IWAD it runs (for example
+`autoload/doom2.wad/`) and `autoload/doom-all/` (all Doom IWADs but
+Freedoom). The WAD and DEH files of those folders are loaded with every game
+on that IWAD. A folder named after a PWAD (`autoload/scythe.wad/`, made by
+hand) is loaded with that PWAD. Without a system folder from the frontend,
+the autoload folders go in `<savefiles>/AYCDoom/autoload/`.
 
 Quick Menu > Restart goes back to the title screen. Loading a different game
 needs a fresh start of the core, as Crispy Doom keeps its state in global
@@ -86,7 +93,9 @@ into folders named after the core, that folder is used as it is.
 | `AYCDoom/default.cfg`, `AYCDoom/crispy-doom.cfg` | Crispy Doom's configuration: key bindings, menu settings, volumes... |
 | `AYCDoom/savegames/<iwad>/` | Savegames of an IWAD on its own |
 | `AYCDoom/savegames/<iwad>/<pwad>/` | Savegames of a PWAD, kept apart for each PWAD |
-| `AYCDoom/autoload/` | Autoload folders (see above) |
+
+The autoload folders are in RetroArch's "system" folder instead:
+`<system>/aycdoom/autoload/` (see above).
 
 The core options override the matching settings of the configuration files.
 The game's own screenshot key, if you bind one, saves PCX files in
@@ -159,15 +168,17 @@ Crispy Doom, built into the core, with what still applies in RetroArch:
   and automap keys...).
 * **Configure Mouse**: mouse on/off, speeds and button bindings.
 * **Accessibility**: the accessibility options of Crispy Doom.
-* **Warp** (F2, as in Chocolate Doom and Crispy Doom, where F1 is Help):
-  the Level Warp window. Pick the skill, the level (a grid of the levels
-  that the IWAD and PWAD hold) and the monster options (No Monsters, Fast
-  Monsters, Respawning Monsters), then Start (F10) runs the game at that
-  level. The skill starts at the core option HUD/Menus > "Default
-  Difficulty".
+* **Save parameters and launch DOOM**: saves the configuration and starts
+  the game.
+* **Warp to level** (F2 in Chocolate Doom and Crispy Doom; a menu item here,
+  so that a gamepad reaches it): the Level Warp window. Pick the skill, the
+  level (a grid of the levels that the IWAD and PWAD hold, MAP33 included)
+  and the monster options, then **Launch DOOM** saves the configuration and
+  runs the game at that level. The skill starts at the core option
+  HUD/Menus > "Default Difficulty". Esc (A on a gamepad) closes the window.
 
-"Save parameters and launch DOOM" saves the configuration and starts the
-game; Esc > Quit closes the content (asking whether to save). The display and
+Esc > Quit closes the content (asking whether to save). Setup has no help
+pages (F1 in Crispy Doom, which opens a web page). The display and
 sound pages of the program are left out, as those settings are core options,
 and so are the gamepad page (RetroArch's Controls menu does it) and the
 network game pages.
@@ -175,8 +186,7 @@ network game pages.
 Setup reads the keyboard, the mouse and the gamepad whatever the port's
 device type and the "Keyboard and Mouse Controls" option (it binds their
 controls). With a gamepad: D-Pad or left stick to move, B to select, A to go
-back, X to clear a binding, L1 / R1 to scroll a page, Y for Warp, Select for
-Start in the Level Warp window. Use Game Focus to bind keys that RetroArch
+back, X to clear a binding, L1 / R1 to scroll a page. Use Game Focus to bind keys that RetroArch
 uses as hotkeys. A change of "Boot Into Setup" takes effect the next time
 content is loaded.
 
@@ -184,22 +194,38 @@ content is loaded.
 
 Quick Menu > Core Options holds the settings that `crispy-doom-setup` and
 the Crispness menu of the game handle in Crispy Doom: the core leaves the
-Crispness menu out of the game's Options menu, whose Graphic Detail shows
-HIGH / LOW again, as in Doom (with the BFG Edition IWADs, whose HIGH / LOW
-graphics are something else, it writes the words). All options but "Boot Into
-Setup" apply immediately. RetroArch shows one level of categories, so
-Automap and Demos follow General, and HUD/Menus follows Gameplay.
+Crispness menu out of the game's Options menu. That menu draws Graphic
+Detail's HIGH / LOW and the "Screen Size" label from the IWAD's own graphics
+(M_GDHIGH, M_GDLOW, M_SCRNSZ) as in Doom, also with the BFG Edition IWADs,
+for which Crispy Doom shows ON / OFF and "Display" instead. With those IWADs
+M_GDHIGH is not a "HIGH" graphic, so the menu writes HIGH / LOW, and
+M_SCRNSZ shows what the IWAD has there. All options but "Boot Into Setup"
+apply immediately.
 
 | Category | Option | Values (default first) |
 | --- | --- | --- |
 | General | Boot Into Setup | OFF, ON |
+| Gameplay | Player View/Weapon Bobbing | Full, 75%, OFF |
+| | Weapon Attack Alignment | OFF, Centered, Bobbing |
+| | Weapon Recoil Pitch | OFF, ON |
+| | Vertical Aiming | Autoaim, Direct, Both |
+| | Allow Jumping | OFF, Low, High |
+| | Walk Over/Under Monsters | OFF, ON |
+| HUD/Menus | Colorize HUD Elements | OFF, Status Bar, HUD Texts, Both |
+| | Negative Player Health | OFF, ON |
+| | Draw Crosshair | OFF, Static, Projected |
+| | Crosshair Shape | Cross, Chevron, Dot |
+| | Color Indicates Health | OFF, ON |
+| | Highlight on Target | OFF, ON |
+| | Show Level Stats | Never, In Automap, Always, Status Bar |
+| | Level Stats Format | Ratio, Remaining, Percent, Boolean |
+| | Show Level Time | Never, In Automap, Always |
+| | Report Revealed Secrets | OFF, ON, Count |
+| | Default Difficulty | Hurt Me Plenty, the other four skills |
+| | Main Menu Layout | DOOM ("Read This!" item), DOOM II (none) |
 | Automap | Extended Automap Colors | ON, OFF |
 | | Smooth Automap Lines | OFF, ON |
 | | Show Player Coords | Never, In Automap |
-| Demos | Show Demo Timer | OFF, Recording, Playback, Both |
-| | Playback Timer Direction | Forward, Backward |
-| | Show Demo Progress Bar | OFF, ON |
-| | "Use" Button Timer | OFF, ON |
 | Video | Hi-Res Rendering | ON (640x400, shown as 640x480), OFF (320x200, shown as 320x240) |
 | | Aspect Ratio | 16:9, 4:3, 16:10, 21:9 |
 | | Aspect Ratio Correction | Enabled, Disabled |
@@ -228,23 +254,10 @@ Automap and Demos follow General, and HUD/Menus follows Gameplay.
 | | Vertical Mouse Movement | Disabled, Enabled |
 | | Double Click Acts as Use | Enabled, Disabled |
 | | Mouse Acceleration and Threshold (Horizontal / Vertical) | 2.0 and 10 / 1.0 and 0 |
-| Gameplay | Player View/Weapon Bobbing | Full, 75%, OFF |
-| | Weapon Attack Alignment | OFF, Centered, Bobbing |
-| | Weapon Recoil Pitch | OFF, ON |
-| | Vertical Aiming | Autoaim, Direct, Both |
-| | Allow Jumping | OFF, Low, High |
-| | Walk Over/Under Monsters | OFF, ON |
-| HUD/Menus | Colorize HUD Elements | OFF, Status Bar, HUD Texts, Both |
-| | Negative Player Health | OFF, ON |
-| | Draw Crosshair | OFF, Static, Projected |
-| | Crosshair Shape | Cross, Chevron, Dot |
-| | Color Indicates Health | OFF, ON |
-| | Highlight on Target | OFF, ON |
-| | Show Level Stats | Never, In Automap, Always, Status Bar |
-| | Level Stats Format | Ratio, Remaining, Percent, Boolean |
-| | Show Level Time | Never, In Automap, Always |
-| | Report Revealed Secrets | OFF, ON, Count |
-| | Default Difficulty | Hurt Me Plenty, the other four skills |
+| Demos | Show Demo Timer | OFF, Recording, Playback, Both |
+| | Playback Timer Direction | Forward, Backward |
+| | Show Demo Progress Bar | OFF, ON |
+| | "Use" Button Timer | OFF, ON |
 | Compatibility | Vanilla Savegame Limit | Enabled, Disabled |
 | | Vanilla Demo Limit | Enabled, Disabled |
 

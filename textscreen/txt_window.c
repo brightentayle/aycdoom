@@ -517,16 +517,21 @@ void TXT_SetWindowFocus(txt_window_t *window, int focused)
 
 void TXT_SetWindowHelpURL(txt_window_t *window, const char *help_url)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] no help pages: a libretro core does not open web pages,
+    // so windows show no "F1=Help" and F1 does nothing.
+    (void) window;
+    (void) help_url;
+#else
     window->help_url = help_url;
+#endif
 }
 
 #if defined(__LIBRETRO__)
 
-// [AYCDoom] a libretro core does not start other programs: show the
-// address of the help page instead.
 void TXT_OpenURL(const char *url)
 {
-    TXT_MessageBox("Help", "The help for this page is at:\n\n%s", url);
+    (void) url;
 }
 
 #elif defined(_WIN32)

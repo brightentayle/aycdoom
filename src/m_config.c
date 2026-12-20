@@ -3214,6 +3214,10 @@ float M_GetFloatVariable(const char *name)
 // [AYCDoom] Directory chosen by the libretro frontend glue (a folder
 // inside RetroArch's "savefiles" directory). Set before D_DoomMain().
 const char *lr_config_dir = NULL;
+
+// [AYCDoom] Autoload folder chosen by the libretro frontend glue
+// (aycdoom/autoload inside RetroArch's "system" directory).
+const char *lr_autoload_dir = NULL;
 #endif
 
 static char *GetDefaultConfigDir(void)
@@ -3401,6 +3405,16 @@ char *M_GetSaveGameDir(const char *iwadname)
 char *M_GetAutoloadDir(const char *iwadname, boolean makedir)
 {
     char *result;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] always the folder of the core, whatever the configuration
+    // file says (it then shows that folder)
+    if (lr_autoload_dir != NULL
+     && (autoload_path == NULL || strcmp(autoload_path, lr_autoload_dir)))
+    {
+        autoload_path = M_StringDuplicate(lr_autoload_dir);
+    }
+#endif
 
     if (autoload_path == NULL || strlen(autoload_path) == 0)
     {

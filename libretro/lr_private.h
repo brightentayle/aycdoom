@@ -55,6 +55,10 @@ void I_RunExitFuncs(boolean on_error);
 void LR_ApplyCoreOptions(void);
 char *LR_GetSaveGameDir(const char *iwadname);
 
+// The DEHACKED patch next to the loaded WAD (or NULL): D_DoomMain() loads
+// it after the DEHACKED lumps of the WADs.
+const char *LR_GetContentDeh(void);
+
 // The value of a core option (its default if the frontend has none), and
 // its default value.
 const char *LR_CoreOptionValue(const char *key);
@@ -90,7 +94,7 @@ typedef struct
 {
     char *iwad;         // IWAD to run
     char *pwad;         // PWAD loaded on top of it (or NULL)
-    char *deh;          // DEHACKED patch next to the PWAD (or NULL)
+    char *deh;          // DEHACKED patch next to the WAD (or NULL)
     const char *pack;   // "-pack" for renamed Final Doom IWADs (or NULL)
 } lr_content_t;
 

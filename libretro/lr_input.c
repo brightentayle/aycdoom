@@ -1185,8 +1185,7 @@ void LR_InputReset(void)
 // gamepad to find one's way around.
 //
 // Gamepad: D-pad or left stick to move, B to select, A to go back,
-// X to clear a control, L and R to scroll a page, Y for the Level Warp
-// window (F2) and Select to start its game (F10).
+// X to clear a control, L and R to scroll a page.
 
 static const struct
 {
@@ -1204,8 +1203,6 @@ static const struct
     { RETRO_DEVICE_ID_JOYPAD_X,     KEY_BACKSPACE },
     { RETRO_DEVICE_ID_JOYPAD_L,     KEY_PGUP },
     { RETRO_DEVICE_ID_JOYPAD_R,     KEY_PGDN },
-    { RETRO_DEVICE_ID_JOYPAD_Y,     KEY_F2 },       // main menu: Warp
-    { RETRO_DEVICE_ID_JOYPAD_SELECT, KEY_F10 },     // Level Warp: Start
 };
 
 #define SETUP_STICK_THRESHOLD 0x4000

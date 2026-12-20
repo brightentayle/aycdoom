@@ -3401,6 +3401,76 @@ void M_SetDefaultDifficulty (void)
     NewDef.lastOn = ((crispy->defaultskill) + SKILL_HMP ) % NUM_SKILLS;
 }
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Main Menu Layout core option: the DOOM layout has "Read
+// This!", the DOOM II layout has not, whichever game runs. M_Init() first
+// sets up the game's own layout, as the original executables did.
+static menuitem_t readthis_item;
+static boolean main_menu_ready;
+static int main_menu_layout = -1; // -1: the game's own, 0: DOOM, 1: DOOM II
+
+static void M_ApplyMainMenuLayout (void)
+{
+    const boolean has_readthis = MainDef.numitems == main_end;
+    boolean want_readthis;
+
+    if (!main_menu_ready || main_menu_layout < 0)
+    {
+        return;
+    }
+
+    // An IWAD without the "Read This!" graphic keeps the DOOM II layout.
+    want_readthis = main_menu_layout == 0
+                 && W_CheckNumForName(DEH_String(readthis_item.name)) >= 0;
+
+    if (want_readthis == has_readthis)
+    {
+        return;
+    }
+
+    if (want_readthis)
+    {
+        MainMenu[readthis] = readthis_item;
+        MainDef.numitems = main_end;
+        MainDef.y -= 8;
+
+        // the skull stays on "Quit Game"
+        if (currentMenu == &MainDef && itemOn == readthis)
+        {
+            itemOn = quitdoom;
+        }
+        if (MainDef.lastOn == readthis)
+        {
+            MainDef.lastOn = quitdoom;
+        }
+    }
+    else
+    {
+        MainMenu[readthis] = MainMenu[quitdoom];
+        MainDef.numitems = main_end - 1;
+        MainDef.y += 8;
+
+        if (currentMenu == &MainDef && itemOn > readthis)
+        {
+            itemOn = readthis;
+        }
+        if (MainDef.lastOn > readthis)
+        {
+            MainDef.lastOn = readthis;
+        }
+    }
+
+    // check the graphics of the items again
+    MainDef.lumps_missing = 0;
+}
+
+void M_SetMainMenuLayout (boolean doom2)
+{
+    main_menu_layout = doom2 ? 1 : 0;
+    M_ApplyMainMenuLayout();
+}
+#endif
+
 //
 // M_Init
 //
@@ -3437,6 +3507,10 @@ void M_Init (void)
         ReadDef2.y -= 10;
     }
 
+#ifdef __LIBRETRO__
+    readthis_item = MainMenu[readthis];
+#endif
+
     if (gamemode == commercial)
     {
         MainMenu[readthis] = MainMenu[quitdoom];
@@ -3448,6 +3522,11 @@ void M_Init (void)
         ReadDef1.y = 165;
         ReadMenu1[rdthsempty1].routine = M_FinishReadThis;
     }
+
+#ifdef __LIBRETRO__
+    main_menu_ready = true;
+    M_ApplyMainMenuLayout();
+#endif
 
     // [crispy] Sigil
     if (!crispy->haved1e5 && !crispy->haved1e6)

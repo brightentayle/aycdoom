@@ -246,7 +246,9 @@ void MainMenu(void)
 {
     txt_window_t *window;
     txt_window_action_t *quit_action;
+#ifndef __LIBRETRO__
     txt_window_action_t *warp_action;
+#endif
 
     window = TXT_NewWindow("Main Menu");
 
@@ -257,6 +259,9 @@ void MainMenu(void)
     // is set up in the frontend's Controls menu and network games are not
     // available: only the keyboard, mouse and accessibility settings are
     // left here.
+    //
+    // Level Warp is a menu item rather than F2, so that a gamepad reaches
+    // it.
     TXT_AddWidgets(window,
         TXT_NewButton2("Configure Keyboard",
                        (TxtWidgetSignalFunc) ConfigKeyboard, NULL),
@@ -266,15 +271,14 @@ void MainMenu(void)
                        (TxtWidgetSignalFunc) AccessibilitySettings, NULL),
         TXT_NewStrut(0, 1),
         GetLaunchButton(),
+        TXT_NewStrut(0, 1),
+        TXT_NewButton2("Warp to level",
+                       (TxtWidgetSignalFunc) WarpMenu, NULL),
         NULL);
 
     quit_action = TXT_NewWindowAction(KEY_ESCAPE, "Quit");
-    warp_action = TXT_NewWindowAction(KEY_F2, "Warp");
     TXT_SignalConnect(quit_action, "pressed", QuitConfirm, NULL);
-    TXT_SignalConnect(warp_action, "pressed",
-                      (TxtWidgetSignalFunc) WarpMenu, NULL);
     TXT_SetWindowAction(window, TXT_HORIZ_LEFT, quit_action);
-    TXT_SetWindowAction(window, TXT_HORIZ_CENTER, warp_action);
 #else
     TXT_AddWidgets(window,
         TXT_NewButton2("Configure Display",

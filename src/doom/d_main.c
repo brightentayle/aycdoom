@@ -1832,7 +1832,12 @@ void D_DoomMain (void)
         // to say "Gamepad:". Fortunately, it (along with the original
         // Doom IWADs) has an unused graphic that says "Display". So we
         // can swap this in instead, and it kind of makes sense.
+#ifndef __LIBRETRO__
         DEH_AddStringReplacement("M_SCRNSZ", "M_DISP");
+#else
+        // [AYCDoom] "Screen Size" stays M_SCRNSZ, as in the original
+        // game.
+#endif
     }
 
     //!
@@ -2132,6 +2137,22 @@ void D_DoomMain (void)
 
         printf("  loaded %i DEHACKED lumps from PWAD files.\n", loaded);
     }
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] The DEHACKED patch next to the loaded WAD, named after it,
+    // comes after the DEHACKED lumps, so that it wins over them (chex.deh
+    // of Chex Quest is already loaded with the IWAD).
+    {
+        const char *content_deh = LR_GetContentDeh();
+
+        if (content_deh != NULL
+         && !(gameversion == exe_chex
+              && !strcasecmp(M_BaseName(content_deh), "chex.deh")))
+        {
+            DEH_LoadFile(content_deh);
+        }
+    }
+#endif
 
     // [crispy] process .deh files from PWADs autoload directories
 

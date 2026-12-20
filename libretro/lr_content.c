@@ -427,15 +427,15 @@ static void ScanFolder(const char *dir, const char *pwad_path,
     }
 }
 
-// Looks for "<pwad base name>.deh" or ".bex" next to the PWAD (any
+// Looks for "<wad base name>.deh" or ".bex" next to the WAD (any
 // letter case).
-static char *FindDehackedPatch(const char *pwad_path)
+static char *FindDehackedPatch(const char *wad_path)
 {
-    const char *pwad_name = M_BaseName(pwad_path);
-    const char *dot = strrchr(pwad_name, '.');
-    size_t base_len = dot != NULL ? (size_t) (dot - pwad_name)
-                                  : strlen(pwad_name);
-    char *dir = M_DirName(pwad_path);
+    const char *wad_name = M_BaseName(wad_path);
+    const char *dot = strrchr(wad_name, '.');
+    size_t base_len = dot != NULL ? (size_t) (dot - wad_name)
+                                  : strlen(wad_name);
+    char *dir = M_DirName(wad_path);
     char *result = NULL;
     size_t num_names;
     char **names = ListFolder(dir, &num_names);
@@ -446,7 +446,7 @@ static char *FindDehackedPatch(const char *pwad_path)
         const char *name = names[i];
 
         if (strlen(name) == base_len + 4
-         && !strncasecmp(name, pwad_name, base_len)
+         && !strncasecmp(name, wad_name, base_len)
          && (!strcasecmp(name + base_len, ".deh")
           || !strcasecmp(name + base_len, ".bex")))
         {
@@ -515,6 +515,7 @@ boolean LR_ResolveContent(const char *path, const char *search_dir,
     {
         content->iwad = M_StringDuplicate(path);
         content->pack = PackForIWAD(path);
+        content->deh = FindDehackedPatch(path);
         return true;
     }
 

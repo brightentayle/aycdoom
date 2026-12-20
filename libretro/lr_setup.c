@@ -7,8 +7,8 @@
 // gamepad and network parts: the gamepad is set up in the frontend's
 // Controls menu, and network games are not available. This file provides
 // what those parts and the program launcher (execute.c) offered to the
-// rest of setup, among them the single player Level Warp window (F2 in
-// the main menu), and the interface used by libretro.c.
+// rest of setup, among them the single player Level Warp window ("Warp to
+// level" in the main menu), and the interface used by libretro.c.
 //
 // This file is compiled like the setup sources (see lr_setup_names.h).
 //
@@ -125,8 +125,6 @@ void BindMultiplayerVariables(void)
 // was started with; the window offers the levels found in its WADs (the
 // game warps to any level whose lump exists).
 //
-
-#define LEVEL_WARP_HELP_URL "https://www.chocolate-doom.org/setup-level-warp"
 
 static const char *doom_skills[] =
 {
@@ -405,10 +403,21 @@ static void StartWarpGame(TXT_UNCAST_ARG(widget), TXT_UNCAST_ARG(unused))
     SETUP_Launch();
 }
 
+// No action bar in the Level Warp window: Esc still closes it.
+static int WarpMenuKeyPress(txt_window_t *window, int key, void *user_data)
+{
+    if (key == KEY_ESCAPE)
+    {
+        TXT_CloseWindow(window);
+        return 1;
+    }
+
+    return 0;
+}
+
 void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
 {
     txt_window_t *window;
-    txt_window_action_t *start_action;
     const char *iwad_name = M_BaseName(content_iwad);
     char *game;
 
@@ -432,11 +441,13 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
 
     TXT_SetTableColumns(window, 2);
     TXT_SetColumnWidths(window, 12, 6);
-    TXT_SetWindowHelpURL(window, LEVEL_WARP_HELP_URL);
 
-    start_action = TXT_NewWindowAction(KEY_F10, "Start");
-    TXT_SignalConnect(start_action, "pressed", StartWarpGame, NULL);
-    TXT_SetWindowAction(window, TXT_HORIZ_RIGHT, start_action);
+    // Launch DOOM is an item, so that a gamepad reaches it: no keys to
+    // show at the bottom.
+    TXT_SetWindowAction(window, TXT_HORIZ_LEFT, NULL);
+    TXT_SetWindowAction(window, TXT_HORIZ_CENTER, NULL);
+    TXT_SetWindowAction(window, TXT_HORIZ_RIGHT, NULL);
+    TXT_SetKeyListener(window, WarpMenuKeyPress, NULL);
 
     TXT_AddWidgets(window,
                    TXT_NewLabel("Game"),
@@ -453,6 +464,9 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
                    TXT_NewCheckBox("Fast monsters", &fast),
                    TXT_TABLE_OVERFLOW_RIGHT,
                    TXT_NewCheckBox("Respawning monsters", &respawn),
+                   TXT_TABLE_OVERFLOW_RIGHT,
+                   TXT_NewSeparator(NULL),
+                   TXT_NewButton2("Launch DOOM", StartWarpGame, NULL),
                    TXT_TABLE_OVERFLOW_RIGHT,
                    NULL);
 

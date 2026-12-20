@@ -30,25 +30,31 @@
 #include "libretro.h"
 
 // RetroArch has one level of categories, listed in the order in which
-// their first option appears below: General, Automap, Demos, Video,
-// Audio, Input, Gameplay, HUD/Menus, Compatibility. Automap and Demos
-// belong with General, HUD/Menus with Gameplay.
+// their first option appears below: General, Gameplay, HUD/Menus,
+// Automap, Video, Audio, Input, Demos, Compatibility.
 static struct retro_core_option_v2_category option_cats_us[] =
 {
     {
         "general",
         "General",
-        "How the core starts. The Automap and Demos categories follow."
+        "How the core starts."
+    },
+    {
+        "gameplay",
+        "Gameplay",
+        "Weapon bobbing and recoil, vertical aiming, jumping, walking "
+        "over and under monsters."
+    },
+    {
+        "hud",
+        "HUD/Menus",
+        "HUD colors, crosshair, level stats and time, secret messages, "
+        "the default difficulty and the main menu layout."
     },
     {
         "automap",
         "Automap",
         "Automap colors and lines, player coordinates."
-    },
-    {
-        "demos",
-        "Demos",
-        "Demo timer and progress bar, \"Use\" button timer."
     },
     {
         "video",
@@ -65,22 +71,15 @@ static struct retro_core_option_v2_category option_cats_us[] =
     {
         "input",
         "Input",
-        "Running, free look, mouse look, gamepad stick tuning and mouse "
-        "acceleration. Game controls are bound in Quick Menu > Controls "
+        "Keyboard and mouse on/off, running, free look, mouse look, "
+        "gamepad stick tuning and mouse acceleration. Game controls are bound in Quick Menu > Controls "
         "(gamepad) or in Setup (keyboard and mouse, see General > Boot "
         "Into Setup)."
     },
     {
-        "gameplay",
-        "Gameplay",
-        "Weapon bobbing and recoil, vertical aiming, jumping, walking "
-        "over and under monsters. The HUD/Menus category follows."
-    },
-    {
-        "hud",
-        "HUD/Menus",
-        "HUD colors, crosshair, level stats and time, secret messages "
-        "and the default difficulty."
+        "demos",
+        "Demos",
+        "Demo timer and progress bar, \"Use\" button timer."
     },
     {
         "compat",
@@ -184,6 +183,271 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
 
     // -----------------------------------------------------------------
+    // Gameplay (Crispness: Tactical, Physical)
+    // -----------------------------------------------------------------
+    {
+        "aycdoom_bobfactor",
+        "Gameplay > Player View/Weapon Bobbing",
+        "Player View/Weapon Bobbing",
+        "How much the view and the weapon bob while walking.",
+        NULL,
+        "gameplay",
+        {
+            { "full", "Full" },
+            { "75",   "75%" },
+            { "off",  "OFF" },
+            { NULL, NULL },
+        },
+        "full"
+    },
+    {
+        "aycdoom_centerweapon",
+        "Gameplay > Weapon Attack Alignment",
+        "Weapon Attack Alignment",
+        "Where the weapon is while firing. OFF: where its bobbing left "
+        "it, as in the original. Centered: back in the middle. Bobbing: "
+        "it keeps bobbing. Has no effect with bobbing OFF.",
+        NULL,
+        "gameplay",
+        {
+            { "off",      "OFF" },
+            { "centered", "Centered" },
+            { "bobbing",  "Bobbing" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_pitch",
+        "Gameplay > Weapon Recoil Pitch",
+        "Weapon Recoil Pitch",
+        "The view kicks up a little when firing.",
+        NULL,
+        "gameplay",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_freeaim",
+        "Gameplay > Vertical Aiming",
+        "Vertical Aiming",
+        "Autoaim: the aim assistance of the original. Direct: shots go "
+        "where the player looks. Both: autoaim, or where the player looks "
+        "when no target is lined up. Single player only (not in demos).",
+        NULL,
+        "gameplay",
+        {
+            { "autoaim", "Autoaim" },
+            { "direct",  "Direct" },
+            { "both",    "Both" },
+            { NULL, NULL },
+        },
+        "autoaim"
+    },
+    {
+        "aycdoom_jump",
+        "Gameplay > Allow Jumping",
+        "Allow Jumping",
+        "Jump with the Jump control. Single player only (not in demos).",
+        NULL,
+        "gameplay",
+        {
+            { "off",  "OFF" },
+            { "low",  "Low" },
+            { "high", "High" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_overunder",
+        "Gameplay > Walk Over/Under Monsters",
+        "Walk Over/Under Monsters",
+        "The player can walk over and under monsters and other things "
+        "instead of being blocked as if they reached from floor to "
+        "ceiling. Single player only (not in demos).",
+        NULL,
+        "gameplay",
+        OPT_OFF_ON,
+        "disabled"
+    },
+
+    // -----------------------------------------------------------------
+    // HUD/Menus (Crispness: Crosshair, and some of Visual, Tactical and
+    // Navigational)
+    // -----------------------------------------------------------------
+    {
+        "aycdoom_coloredhud",
+        "HUD/Menus > Colorize HUD Elements",
+        "Colorize HUD Elements",
+        "Color the numbers of the status bar by value (health, armor, "
+        "ammo), the HUD texts, or both.",
+        NULL,
+        "hud",
+        {
+            { "off",       "OFF" },
+            { "statusbar", "Status Bar" },
+            { "texts",     "HUD Texts" },
+            { "both",      "Both" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_neghealth",
+        "HUD/Menus > Negative Player Health",
+        "Negative Player Health",
+        "The status bar shows health below zero when the player dies.",
+        NULL,
+        "hud",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_crosshair",
+        "HUD/Menus > Draw Crosshair",
+        "Draw Crosshair",
+        "Static: in the middle of the screen. Projected: where the shots "
+        "will go, following the vertical aim.",
+        NULL,
+        "hud",
+        {
+            { "off",       "OFF" },
+            { "static",    "Static" },
+            { "projected", "Projected" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_crosshairtype",
+        "HUD/Menus > Crosshair Shape",
+        "Crosshair Shape",
+        "Shape of the crosshair.",
+        NULL,
+        "hud",
+        {
+            { "cross",   "Cross" },
+            { "chevron", "Chevron" },
+            { "dot",     "Dot" },
+            { NULL, NULL },
+        },
+        "cross"
+    },
+    {
+        "aycdoom_crosshairhealth",
+        "HUD/Menus > Color Indicates Health",
+        "Color Indicates Health",
+        "The color of the crosshair shows the player's health.",
+        NULL,
+        "hud",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_crosshairtarget",
+        "HUD/Menus > Highlight on Target",
+        "Highlight on Target",
+        "The crosshair lights up when it is over a monster.",
+        NULL,
+        "hud",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_automapstats",
+        "HUD/Menus > Show Level Stats",
+        "Show Level Stats",
+        "Show the kills, items and secrets of the level. Status Bar: in "
+        "one line above the status bar.",
+        NULL,
+        "hud",
+        {
+            { "off",       "Never" },
+            { "automap",   "In Automap" },
+            { "always",    "Always" },
+            { "statusbar", "Status Bar" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_statsformat",
+        "HUD/Menus > Level Stats Format",
+        "Level Stats Format",
+        "Ratio: found/total. Remaining: how many are left. Percent: the "
+        "percentage found. Boolean: whether all were found.",
+        NULL,
+        "hud",
+        {
+            { "ratio",     "Ratio" },
+            { "remaining", "Remaining" },
+            { "percent",   "Percent" },
+            { "boolean",   "Boolean" },
+            { NULL, NULL },
+        },
+        "ratio"
+    },
+    {
+        "aycdoom_leveltime",
+        "HUD/Menus > Show Level Time",
+        "Show Level Time",
+        "Show the time spent in the level.",
+        NULL,
+        "hud",
+        OPT_WIDGET,
+        "off"
+    },
+    {
+        "aycdoom_secretmessage",
+        "HUD/Menus > Report Revealed Secrets",
+        "Report Revealed Secrets",
+        "Show a message when a secret is found. Count: also how many of "
+        "the level's secrets have been found.",
+        NULL,
+        "hud",
+        {
+            { "off",   "OFF" },
+            { "on",    "ON" },
+            { "count", "Count" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_defaultskill",
+        "HUD/Menus > Default Difficulty",
+        "Default Difficulty",
+        "Difficulty selected first in the New Game menu.",
+        NULL,
+        "hud",
+        {
+            { "itytd",     "I'm Too Young to Die" },
+            { "hntr",      "Hey, Not Too Rough" },
+            { "hmp",       "Hurt Me Plenty" },
+            { "uv",        "Ultra-Violence" },
+            { "nightmare", "Nightmare!" },
+            { NULL, NULL },
+        },
+        "hmp"
+    },
+    {
+        "aycdoom_menulayout",
+        "HUD/Menus > Main Menu Layout",
+        "Main Menu Layout",
+        "DOOM: the main menu has \"Read This!\", as in DOOM. DOOM II: it "
+        "has not, as in DOOM II. F1 shows the help screens either way.",
+        NULL,
+        "hud",
+        {
+            { "doom",  "DOOM" },
+            { "doom2", "DOOM II" },
+            { NULL, NULL },
+        },
+        "doom"
+    },
+
+    // -----------------------------------------------------------------
     // Automap (Crispness: Navigational)
     // -----------------------------------------------------------------
     {
@@ -221,63 +485,6 @@ static struct retro_core_option_v2_definition option_defs_us[] =
             { NULL, NULL },
         },
         "off"
-    },
-
-    // -----------------------------------------------------------------
-    // Demos (Crispness: Demos)
-    // -----------------------------------------------------------------
-    {
-        "aycdoom_demotimer",
-        "Demos > Show Demo Timer",
-        "Show Demo Timer",
-        "Show the time of the demo being recorded, played back, or both.",
-        NULL,
-        "demos",
-        {
-            { "off",      "OFF" },
-            { "record",   "Recording" },
-            { "playback", "Playback" },
-            { "both",     "Both" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    {
-        "aycdoom_demotimerdir",
-        "Demos > Playback Timer Direction",
-        "Playback Timer Direction",
-        "Count the playback timer up from the start of the demo, or down "
-        "to its end. Needs Show Demo Timer set to Playback or Both.",
-        NULL,
-        "demos",
-        {
-            { "forward",  "Forward" },
-            { "backward", "Backward" },
-            { NULL, NULL },
-        },
-        "forward"
-    },
-    {
-        "aycdoom_demobar",
-        "Demos > Show Demo Progress Bar",
-        "Show Demo Progress Bar",
-        "Show how far a demo has played, as a bar at the bottom of the "
-        "screen.",
-        NULL,
-        "demos",
-        OPT_OFF_ON,
-        "disabled"
-    },
-    {
-        "aycdoom_btusetimer",
-        "Demos > \"Use\" Button Timer",
-        "\"Use\" Button Timer",
-        "Pressing Use shows the level time at that moment for 2.5 "
-        "seconds, for timing runs.",
-        NULL,
-        "demos",
-        OPT_OFF_ON,
-        "disabled"
     },
 
     // -----------------------------------------------------------------
@@ -733,253 +940,60 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
 
     // -----------------------------------------------------------------
-    // Gameplay (Crispness: Tactical, Physical)
+    // Demos (Crispness: Demos)
     // -----------------------------------------------------------------
     {
-        "aycdoom_bobfactor",
-        "Gameplay > Player View/Weapon Bobbing",
-        "Player View/Weapon Bobbing",
-        "How much the view and the weapon bob while walking.",
+        "aycdoom_demotimer",
+        "Demos > Show Demo Timer",
+        "Show Demo Timer",
+        "Show the time of the demo being recorded, played back, or both.",
         NULL,
-        "gameplay",
-        {
-            { "full", "Full" },
-            { "75",   "75%" },
-            { "off",  "OFF" },
-            { NULL, NULL },
-        },
-        "full"
-    },
-    {
-        "aycdoom_centerweapon",
-        "Gameplay > Weapon Attack Alignment",
-        "Weapon Attack Alignment",
-        "Where the weapon is while firing. OFF: where its bobbing left "
-        "it, as in the original. Centered: back in the middle. Bobbing: "
-        "it keeps bobbing. Has no effect with bobbing OFF.",
-        NULL,
-        "gameplay",
+        "demos",
         {
             { "off",      "OFF" },
-            { "centered", "Centered" },
-            { "bobbing",  "Bobbing" },
+            { "record",   "Recording" },
+            { "playback", "Playback" },
+            { "both",     "Both" },
             { NULL, NULL },
         },
         "off"
     },
     {
-        "aycdoom_pitch",
-        "Gameplay > Weapon Recoil Pitch",
-        "Weapon Recoil Pitch",
-        "The view kicks up a little when firing.",
+        "aycdoom_demotimerdir",
+        "Demos > Playback Timer Direction",
+        "Playback Timer Direction",
+        "Count the playback timer up from the start of the demo, or down "
+        "to its end. Needs Show Demo Timer set to Playback or Both.",
         NULL,
-        "gameplay",
+        "demos",
+        {
+            { "forward",  "Forward" },
+            { "backward", "Backward" },
+            { NULL, NULL },
+        },
+        "forward"
+    },
+    {
+        "aycdoom_demobar",
+        "Demos > Show Demo Progress Bar",
+        "Show Demo Progress Bar",
+        "Show how far a demo has played, as a bar at the bottom of the "
+        "screen.",
+        NULL,
+        "demos",
         OPT_OFF_ON,
         "disabled"
     },
     {
-        "aycdoom_freeaim",
-        "Gameplay > Vertical Aiming",
-        "Vertical Aiming",
-        "Autoaim: the aim assistance of the original. Direct: shots go "
-        "where the player looks. Both: autoaim, or where the player looks "
-        "when no target is lined up. Single player only (not in demos).",
+        "aycdoom_btusetimer",
+        "Demos > \"Use\" Button Timer",
+        "\"Use\" Button Timer",
+        "Pressing Use shows the level time at that moment for 2.5 "
+        "seconds, for timing runs.",
         NULL,
-        "gameplay",
-        {
-            { "autoaim", "Autoaim" },
-            { "direct",  "Direct" },
-            { "both",    "Both" },
-            { NULL, NULL },
-        },
-        "autoaim"
-    },
-    {
-        "aycdoom_jump",
-        "Gameplay > Allow Jumping",
-        "Allow Jumping",
-        "Jump with the Jump control. Single player only (not in demos).",
-        NULL,
-        "gameplay",
-        {
-            { "off",  "OFF" },
-            { "low",  "Low" },
-            { "high", "High" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    {
-        "aycdoom_overunder",
-        "Gameplay > Walk Over/Under Monsters",
-        "Walk Over/Under Monsters",
-        "The player can walk over and under monsters and other things "
-        "instead of being blocked as if they reached from floor to "
-        "ceiling. Single player only (not in demos).",
-        NULL,
-        "gameplay",
+        "demos",
         OPT_OFF_ON,
         "disabled"
-    },
-
-    // -----------------------------------------------------------------
-    // HUD/Menus (Crispness: Crosshair, and some of Visual, Tactical and
-    // Navigational)
-    // -----------------------------------------------------------------
-    {
-        "aycdoom_coloredhud",
-        "HUD/Menus > Colorize HUD Elements",
-        "Colorize HUD Elements",
-        "Color the numbers of the status bar by value (health, armor, "
-        "ammo), the HUD texts, or both.",
-        NULL,
-        "hud",
-        {
-            { "off",       "OFF" },
-            { "statusbar", "Status Bar" },
-            { "texts",     "HUD Texts" },
-            { "both",      "Both" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    {
-        "aycdoom_neghealth",
-        "HUD/Menus > Negative Player Health",
-        "Negative Player Health",
-        "The status bar shows health below zero when the player dies.",
-        NULL,
-        "hud",
-        OPT_OFF_ON,
-        "disabled"
-    },
-    {
-        "aycdoom_crosshair",
-        "HUD/Menus > Draw Crosshair",
-        "Draw Crosshair",
-        "Static: in the middle of the screen. Projected: where the shots "
-        "will go, following the vertical aim.",
-        NULL,
-        "hud",
-        {
-            { "off",       "OFF" },
-            { "static",    "Static" },
-            { "projected", "Projected" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    {
-        "aycdoom_crosshairtype",
-        "HUD/Menus > Crosshair Shape",
-        "Crosshair Shape",
-        "Shape of the crosshair.",
-        NULL,
-        "hud",
-        {
-            { "cross",   "Cross" },
-            { "chevron", "Chevron" },
-            { "dot",     "Dot" },
-            { NULL, NULL },
-        },
-        "cross"
-    },
-    {
-        "aycdoom_crosshairhealth",
-        "HUD/Menus > Color Indicates Health",
-        "Color Indicates Health",
-        "The color of the crosshair shows the player's health.",
-        NULL,
-        "hud",
-        OPT_OFF_ON,
-        "disabled"
-    },
-    {
-        "aycdoom_crosshairtarget",
-        "HUD/Menus > Highlight on Target",
-        "Highlight on Target",
-        "The crosshair lights up when it is over a monster.",
-        NULL,
-        "hud",
-        OPT_OFF_ON,
-        "disabled"
-    },
-    {
-        "aycdoom_automapstats",
-        "HUD/Menus > Show Level Stats",
-        "Show Level Stats",
-        "Show the kills, items and secrets of the level. Status Bar: in "
-        "one line above the status bar.",
-        NULL,
-        "hud",
-        {
-            { "off",       "Never" },
-            { "automap",   "In Automap" },
-            { "always",    "Always" },
-            { "statusbar", "Status Bar" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    {
-        "aycdoom_statsformat",
-        "HUD/Menus > Level Stats Format",
-        "Level Stats Format",
-        "Ratio: found/total. Remaining: how many are left. Percent: the "
-        "percentage found. Boolean: whether all were found.",
-        NULL,
-        "hud",
-        {
-            { "ratio",     "Ratio" },
-            { "remaining", "Remaining" },
-            { "percent",   "Percent" },
-            { "boolean",   "Boolean" },
-            { NULL, NULL },
-        },
-        "ratio"
-    },
-    {
-        "aycdoom_leveltime",
-        "HUD/Menus > Show Level Time",
-        "Show Level Time",
-        "Show the time spent in the level.",
-        NULL,
-        "hud",
-        OPT_WIDGET,
-        "off"
-    },
-    {
-        "aycdoom_secretmessage",
-        "HUD/Menus > Report Revealed Secrets",
-        "Report Revealed Secrets",
-        "Show a message when a secret is found. Count: also how many of "
-        "the level's secrets have been found.",
-        NULL,
-        "hud",
-        {
-            { "off",   "OFF" },
-            { "on",    "ON" },
-            { "count", "Count" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    {
-        "aycdoom_defaultskill",
-        "HUD/Menus > Default Difficulty",
-        "Default Difficulty",
-        "Difficulty selected first in the New Game menu.",
-        NULL,
-        "hud",
-        {
-            { "itytd",     "I'm Too Young to Die" },
-            { "hntr",      "Hey, Not Too Rough" },
-            { "hmp",       "Hurt Me Plenty" },
-            { "uv",        "Ultra-Violence" },
-            { "nightmare", "Nightmare!" },
-            { NULL, NULL },
-        },
-        "hmp"
     },
 
     // -----------------------------------------------------------------
