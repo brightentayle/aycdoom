@@ -1819,8 +1819,14 @@ void D_DoomMain (void)
         // The end result is that M_GDHIGH is too wide and causes the game
         // to crash. As a workaround to get a minimum level of support for
         // the BFG edition IWADs, use the "ON"/"OFF" graphics instead.
+#ifndef __LIBRETRO__
         DEH_AddStringReplacement("M_GDHIGH", "M_MSGON");
         DEH_AddStringReplacement("M_GDLOW", "M_MSGOFF");
+#else
+        // [AYCDoom] Graphic Detail keeps its "HIGH"/"LOW" graphics; the
+        // options menu checks that they fit and writes the words if
+        // they do not (m_menu.c).
+#endif
 
         // The BFG edition's "Screen Size:" graphic has also been changed
         // to say "Gamepad:". Fortunately, it (along with the original

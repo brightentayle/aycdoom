@@ -3,18 +3,25 @@
 //
 // Input implementation (replaces src/i_input.c and src/i_joystick.c).
 //
-// Player one has two separate input device types, selected in
-// RetroArch's Controls menu ("Port 1 Device Type"):
+// Player one plays with both of these at once:
 //
-//  * Gamepad: the RetroPad. Every game action sits on a RetroPad button
-//    and carries an input descriptor, so actions are rebound in the
-//    frontend's Controls menu. Sticks drive Crispy Doom's analog
-//    joystick code (movement, turning, looking).
+//  * The gamepad: the RetroPad of port 1, the only device type the core
+//    announces ("Port 1 Device Type": Gamepad, or None to leave it out).
+//    Every game action sits on a RetroPad button and carries an input
+//    descriptor, so actions are rebound in the frontend's Controls menu.
+//    Sticks drive Crispy Doom's analog joystick code (movement, turning,
+//    looking).
 //
-//  * Keyboard + Mouse: raw keyboard and mouse, using Crispy Doom's own
-//    key and mouse button bindings (default.cfg / crispy-doom.cfg).
+//  * The keyboard and the mouse, whatever the device type of port 1,
+//    using Crispy Doom's own key and mouse button bindings (default.cfg /
+//    crispy-doom.cfg). The core option Input > Keyboard and Mouse
+//    Controls turns them off. The frontend hands them to a core whatever
+//    device type its port has: the device type only decides how the
+//    frontend remaps a port's controls. Only player one reads them.
 //
-// Only the active device type is read, so the two never interfere.
+// The keys that gamepad buttons press (Run, Center View, Toggle Always
+// Run) are shared with the keyboard: a key is up only when neither holds
+// it.
 //
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -58,9 +65,12 @@ static retro_input_poll_t input_poll_cb;
 static retro_input_state_t input_state_cb;
 static boolean have_bitmasks;
 
-static int input_mode = LR_INPUT_GAMEPAD;
+// The gamepad (port 1 is not "None") and the keyboard and mouse (core
+// option) as last applied.
+static boolean pad_enabled = true;
+static boolean kbm_enabled = true;
 
-lr_input_options_t lr_input_options = { 15, false };
+lr_input_options_t lr_input_options = { 15, false, true };
 
 //
 // Variables of the SDL input module, bound to the configuration file.
@@ -295,6 +305,8 @@ static int TypedChar(int key)
     return key;
 }
 
+static boolean PadHoldsKey(int key);
+
 static void PollKeyboard(void)
 {
     boolean now[NUM_DOOM_KEYS];
@@ -324,13 +336,19 @@ static void PollKeyboard(void)
 
         if (now[key])
         {
-            PostKey(ev_keydown, key, TypedChar(key));
+            if (!PadHoldsKey(key))
+            {
+                PostKey(ev_keydown, key, TypedChar(key));
+            }
             repeat_key = key;
             repeat_next_ms = now_ms + KEY_REPEAT_DELAY_MS;
         }
         else
         {
-            PostKey(ev_keyup, key, 0);
+            if (!PadHoldsKey(key))
+            {
+                PostKey(ev_keyup, key, 0);
+            }
 
             if (repeat_key == key)
             {
@@ -363,7 +381,11 @@ static void ReleaseKeyboard(void)
         if (keydown[key])
         {
             keydown[key] = false;
-            PostKey(ev_keyup, key, 0);
+
+            if (!PadHoldsKey(key))
+            {
+                PostKey(ev_keyup, key, 0);
+            }
         }
     }
 
@@ -731,7 +753,23 @@ static boolean PadJustPressed(unsigned id)
         && (pad_prev_buttons & PAD_BIT(id)) == 0;
 }
 
-// Actions delivered as key events: press and release the bound key.
+static boolean PadHoldsKey(int key)
+{
+    size_t i;
+
+    for (i = 0; i < arrlen(padkeys); ++i)
+    {
+        if (padkeys[i].held_key == key)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Actions delivered as key events: press and release the bound key,
+// unless the keyboard (or another button) holds it too.
 static void UpdatePadKeys(boolean active)
 {
     size_t i;
@@ -747,14 +785,26 @@ static void UpdatePadKeys(boolean active)
 
             if (key > 0 && key < NUM_DOOM_KEYS)
             {
+                boolean held = keydown[key] || PadHoldsKey(key);
+
                 pk->held_key = key;
-                PostKey(ev_keydown, key, 0);
+
+                if (!held)
+                {
+                    PostKey(ev_keydown, key, 0);
+                }
             }
         }
         else if (!pressed && pk->held_key != 0)
         {
-            PostKey(ev_keyup, pk->held_key, 0);
+            int key = pk->held_key;
+
             pk->held_key = 0;
+
+            if (!keydown[key] && !PadHoldsKey(key))
+            {
+                PostKey(ev_keyup, key, 0);
+            }
         }
     }
 }
@@ -913,12 +963,12 @@ static void SetJoystickBindings(void)
 // Called before processing each tic.
 void I_StartTic(void)
 {
-    if (input_mode == LR_INPUT_KEYBOARD_MOUSE && usemouse)
+    if (kbm_enabled && usemouse)
     {
         I_ReadMouse();
     }
 
-    if (input_mode == LR_INPUT_GAMEPAD && joywait < (unsigned int) I_GetTime())
+    if (pad_enabled && joywait < (unsigned int) I_GetTime())
     {
         PostGamepadEvent();
     }
@@ -927,7 +977,7 @@ void I_StartTic(void)
 // [crispy] Called once per rendered frame when running uncapped.
 void I_StartDisplay(void)
 {
-    if (input_mode == LR_INPUT_KEYBOARD_MOUSE && usemouse)
+    if (kbm_enabled && usemouse)
     {
         I_ReadMouseUncapped();
     }
@@ -1012,62 +1062,43 @@ static void ReleaseAll(void)
     ReleaseGamepad();
 }
 
+// Port 1's device type: Gamepad, or None to leave the gamepad out. The
+// keyboard and the mouse do not depend on it (LR_InputApplyOptions).
 void LR_InputSetDevice(unsigned port, unsigned device)
 {
-    int mode;
+    boolean enabled = device != RETRO_DEVICE_NONE;
 
     if (port != 0)
     {
         return;
     }
 
-    switch (device)
+    if (enabled != pad_enabled)
     {
-        case RETRO_DEVICE_NONE:
-            mode = LR_INPUT_NONE;
-            break;
+        LR_Log(RETRO_LOG_INFO, "Player 1 gamepad: %s\n",
+               enabled ? "on" : "off (device type None)");
 
-        case LR_DEVICE_KEYBOARD_MOUSE:
-        case RETRO_DEVICE_KEYBOARD:
-        case RETRO_DEVICE_MOUSE:
-            mode = LR_INPUT_KEYBOARD_MOUSE;
-            break;
-
-        default:
-            mode = LR_INPUT_GAMEPAD;
-            break;
-    }
-
-    if (mode != input_mode)
-    {
-        LR_Log(RETRO_LOG_INFO, "Player 1 input: %s\n",
-               mode == LR_INPUT_GAMEPAD ? "Gamepad" :
-               mode == LR_INPUT_KEYBOARD_MOUSE ? "Keyboard + Mouse" : "None");
-        ReleaseAll();
-        input_mode = mode;
-
-        // RetroArch's hotkeys (Esc, F1, F2, Space, P...) clash with the
-        // keys of the game until Game Focus is on.
-        if (mode == LR_INPUT_KEYBOARD_MOUSE)
+        if (!enabled)
         {
-            LR_ShowMessage("Keyboard + Mouse: turn on Game Focus "
-                           "(Scroll Lock) so that all keys reach the game.",
-                           360);
+            ReleaseGamepad();
         }
+
+        pad_enabled = enabled;
     }
 }
 
 void LR_InputRegisterControls(void)
 {
+    // The keyboard and the mouse are no device type: player one always
+    // has them, next to the gamepad.
     static const struct retro_controller_description port1_types[] =
     {
-        { "Gamepad",          LR_DEVICE_GAMEPAD },
-        { "Keyboard + Mouse", LR_DEVICE_KEYBOARD_MOUSE },
+        { "Gamepad", LR_DEVICE_GAMEPAD },
     };
 
     static const struct retro_controller_info ports[] =
     {
-        { port1_types, 2 },
+        { port1_types, 1 },
         { NULL, 0 },
     };
 
@@ -1120,25 +1151,22 @@ void LR_InputPoll(void)
 
     input_poll_cb();
 
-    switch (input_mode)
+    if (pad_enabled)
     {
-        case LR_INPUT_KEYBOARD_MOUSE:
-            PollKeyboard();
-            if (usemouse)
-            {
-                PollMouse();
-            }
-            break;
+        PollGamepad();
+        LatchPadButtons();
+        UpdatePadKeys(!menuactive);
+        pad_prev_buttons = pad.buttons;
+    }
 
-        case LR_INPUT_GAMEPAD:
-            PollGamepad();
-            LatchPadButtons();
-            UpdatePadKeys(!menuactive);
-            pad_prev_buttons = pad.buttons;
-            break;
+    if (kbm_enabled)
+    {
+        PollKeyboard();
 
-        default:
-            break;
+        if (usemouse)
+        {
+            PollMouse();
+        }
     }
 }
 
@@ -1157,7 +1185,8 @@ void LR_InputReset(void)
 // gamepad to find one's way around.
 //
 // Gamepad: D-pad or left stick to move, B to select, A to go back,
-// X to clear a control, L and R to scroll a page.
+// X to clear a control, L and R to scroll a page, Y for the Level Warp
+// window (F2) and Select to start its game (F10).
 
 static const struct
 {
@@ -1175,6 +1204,8 @@ static const struct
     { RETRO_DEVICE_ID_JOYPAD_X,     KEY_BACKSPACE },
     { RETRO_DEVICE_ID_JOYPAD_L,     KEY_PGUP },
     { RETRO_DEVICE_ID_JOYPAD_R,     KEY_PGDN },
+    { RETRO_DEVICE_ID_JOYPAD_Y,     KEY_F2 },       // main menu: Warp
+    { RETRO_DEVICE_ID_JOYPAD_SELECT, KEY_F10 },     // Level Warp: Start
 };
 
 #define SETUP_STICK_THRESHOLD 0x4000
@@ -1439,4 +1470,18 @@ void LR_InputTakeHeldState(void)
 void LR_InputApplyOptions(void)
 {
     SetJoystickBindings();
+
+    if (lr_input_options.keyboard_mouse != kbm_enabled)
+    {
+        LR_Log(RETRO_LOG_INFO, "Player 1 keyboard and mouse: %s\n",
+               lr_input_options.keyboard_mouse ? "on" : "off");
+
+        if (!lr_input_options.keyboard_mouse)
+        {
+            ReleaseKeyboard();
+            ReleaseMouse();
+        }
+
+        kbm_enabled = lr_input_options.keyboard_mouse;
+    }
 }

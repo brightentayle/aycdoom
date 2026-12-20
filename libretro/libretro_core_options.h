@@ -544,6 +544,19 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     // Input (bindings live in Quick Menu > Controls)
     // -----------------------------------------------------------------
     {
+        "aycdoom_kbm",
+        "Input > Keyboard and Mouse Controls",
+        "Keyboard and Mouse Controls",
+        "Player one plays with the keyboard and the mouse as well as with "
+        "the gamepad, whatever the Device Type of port 1 (even None). "
+        "Turn OFF if they get in the way of the game: the gamepad keeps "
+        "working. Setup always reads them, to set their controls.",
+        NULL,
+        "input",
+        OPT_OFF_ON,
+        "enabled"
+    },
+    {
         "aycdoom_always_run",
         "Input > Always Run",
         "Always Run",

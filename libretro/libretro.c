@@ -261,6 +261,7 @@ typedef struct
     unsigned sample_rate;
 
     // Input settings
+    int keyboard_mouse;
     int always_run;
     int run_centers_view;
     int pad_deadzone;
@@ -388,7 +389,8 @@ static void ReadCoreOptions(core_options_t *o)
         o->sample_rate = LR_SAMPLE_RATE_DEFAULT;
     }
 
-    // Input settings
+    // Input
+    o->keyboard_mouse = OptionEnabled("aycdoom_kbm");
     o->always_run = OptionEnabled("aycdoom_always_run");
     o->run_centers_view = OptionEnabled("aycdoom_run_centers_view");
     o->pad_deadzone = BETWEEN(0, 90, OptionInt("aycdoom_pad_deadzone"));
@@ -449,6 +451,7 @@ static void ApplySimpleOptions(const core_options_t *o)
     joystick_look_sensitivity = o->pad_look_speed;
     lr_input_options.deadzone = o->pad_deadzone;
     lr_input_options.invert_look = o->pad_invert_look;
+    lr_input_options.keyboard_mouse = o->keyboard_mouse;
 
     novert = !o->mouse_vertical;
     dclick_use = o->mouse_dclick_use;
@@ -911,6 +914,8 @@ bool retro_load_game(const struct retro_game_info *game)
     // "Boot Into Setup": crispy-doom-setup first, the game after it.
     if (OptionEnabled("aycdoom_boot_setup"))
     {
+        LR_SetupSetContent(content.iwad, content.pwad);
+
         if (!RunGuarded(LR_SetupStart))
         {
             LR_ShowMessage(error_occurred ? error_message
@@ -920,9 +925,6 @@ bool retro_load_game(const struct retro_game_info *game)
 
         setup_running = true;
         setup_frame_count = 0;
-
-        LR_ShowMessage("Setup: the keyboard needs Game Focus (Scroll Lock). "
-                       "Gamepad: D-pad, B select, A back.", 480);
         return true;
     }
 
@@ -1165,6 +1167,19 @@ static void LaunchGameAfterSetup(void)
     // The game starts at the time it would have started without setup.
     LR_TimerInit(options.fps);
     LR_InputTakeHeldState();
+
+    // Level Warp: -warp, -skill and the monster options.
+    {
+        const int first = myargc;
+        int i;
+
+        LR_SetupAddLaunchArgs(AddArg);
+
+        for (i = first; i < myargc; ++i)
+        {
+            LR_Log(RETRO_LOG_INFO, "Level warp argument: %s\n", myargv[i]);
+        }
+    }
 
     error_occurred = false;
     quit_requested = false;

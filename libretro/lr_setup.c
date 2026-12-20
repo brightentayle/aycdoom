@@ -7,7 +7,8 @@
 // gamepad and network parts: the gamepad is set up in the frontend's
 // Controls menu, and network games are not available. This file provides
 // what those parts and the program launcher (execute.c) offered to the
-// rest of setup, and the interface used by libretro.c.
+// rest of setup, among them the single player Level Warp window (F2 in
+// the main menu), and the interface used by libretro.c.
 //
 // This file is compiled like the setup sources (see lr_setup_names.h).
 //
@@ -22,7 +23,11 @@
 // GNU General Public License for more details.
 //
 
+#include <ctype.h>
+#include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "doomtype.h"
 #include "i_joystick.h"
@@ -116,6 +121,346 @@ void BindMultiplayerVariables(void)
 }
 
 //
+// multiplayer.c: the Level Warp window. The game is the content the core
+// was started with; the window offers the levels found in its WADs (the
+// game warps to any level whose lump exists).
+//
+
+#define LEVEL_WARP_HELP_URL "https://www.chocolate-doom.org/setup-level-warp"
+
+static const char *doom_skills[] =
+{
+    "I'm too young to die.", "Hey, not too rough.", "Hurt me plenty.",
+    "Ultra-Violence.", "NIGHTMARE!",
+};
+
+static const char *chex_skills[] =
+{
+    "Easy does it", "Not so sticky", "Gobs of goo", "Extreme ooze",
+    "SUPER SLIMEY!"
+};
+
+static char *content_iwad, *content_pwad;
+
+// Levels found in the WADs: E1M1-E9M9, or MAP01-MAP99.
+static boolean have_exmy[10][10];
+static boolean have_map[100];
+static boolean levels_scanned;
+static boolean episode_maps;    // ExMy levels (the IWAD has no MAP01)
+
+static int skill = -1;          // -1: from the Default Difficulty option
+static int nomonsters = 0;
+static int fast = 0;
+static int respawn = 0;
+static int warpepisode = 1;
+static int warpmap = 1;
+static boolean warp_requested;  // the game starts from the warp window
+
+static txt_button_t *warpbutton;
+
+static unsigned int ReadLong(const unsigned char *p)
+{
+    return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned int) p[3] << 24);
+}
+
+// Notes the level lumps of a WAD file (E1M1, MAP01...).
+static void ScanWADLevels(const char *path, boolean is_iwad)
+{
+    unsigned char header[12], entry[16];
+    unsigned int numlumps, i;
+    FILE *f;
+
+    if (path == NULL || (f = fopen(path, "rb")) == NULL)
+    {
+        return;
+    }
+
+    if (fread(header, 1, sizeof(header), f) != sizeof(header)
+     || (memcmp(header, "IWAD", 4) && memcmp(header, "PWAD", 4))
+     || fseek(f, (long) ReadLong(header + 8), SEEK_SET) != 0)
+    {
+        fclose(f);
+        return;
+    }
+
+    numlumps = ReadLong(header + 4);
+
+    for (i = 0; i < numlumps && fread(entry, 1, sizeof(entry), f) == sizeof(entry); ++i)
+    {
+        char name[9];
+        int j;
+
+        for (j = 0; j < 8; ++j)
+        {
+            name[j] = (char) toupper(entry[8 + j]);
+        }
+
+        name[8] = '\0';
+
+        if (name[0] == 'E' && isdigit((unsigned char) name[1]) && name[1] != '0'
+         && name[2] == 'M' && isdigit((unsigned char) name[3]) && name[3] != '0'
+         && name[4] == '\0')
+        {
+            have_exmy[name[1] - '0'][name[3] - '0'] = true;
+        }
+        else if (!strncmp(name, "MAP", 3) && isdigit((unsigned char) name[3])
+              && isdigit((unsigned char) name[4]) && name[5] == '\0')
+        {
+            const int map = (name[3] - '0') * 10 + (name[4] - '0');
+
+            if (map > 0)
+            {
+                have_map[map] = true;
+
+                if (is_iwad && map == 1)
+                {
+                    episode_maps = false;
+                }
+            }
+        }
+    }
+
+    fclose(f);
+}
+
+static boolean HaveLevel(int episode, int map)
+{
+    if (episode_maps)
+    {
+        return episode >= 1 && episode <= 9 && map >= 1 && map <= 9
+            && have_exmy[episode][map];
+    }
+
+    return map >= 1 && map <= 99 && have_map[map];
+}
+
+static void ScanLevels(void)
+{
+    int e, m;
+
+    if (levels_scanned)
+    {
+        return;
+    }
+
+    levels_scanned = true;
+    episode_maps = true;
+    ScanWADLevels(content_iwad, true);
+    ScanWADLevels(content_pwad, false);
+
+    // Start on the first level (E1M1 or MAP01 normally).
+    if (!HaveLevel(warpepisode, warpmap))
+    {
+        for (e = 1; e <= (episode_maps ? 9 : 1); ++e)
+        {
+            for (m = 1; m <= (episode_maps ? 9 : 99); ++m)
+            {
+                if (HaveLevel(e, m))
+                {
+                    warpepisode = e;
+                    warpmap = m;
+                    return;
+                }
+            }
+        }
+    }
+}
+
+// Skill from the Default Difficulty core option.
+static int DefaultSkill(void)
+{
+    const char *names[] = { "itytd", "hntr", "hmp", "uv", "nightmare" };
+    const char *value = LR_CoreOptionValue("aycdoom_defaultskill");
+    int i;
+
+    for (i = 0; i < 5; ++i)
+    {
+        if (!strcmp(value, names[i]))
+        {
+            return i;
+        }
+    }
+
+    return 2;
+}
+
+static void UpdateWarpButton(void)
+{
+    char buf[10];
+
+    if (!HaveLevel(warpepisode, warpmap))
+    {
+        M_StringCopy(buf, "-", sizeof(buf));
+    }
+    else if (episode_maps)
+    {
+        M_snprintf(buf, sizeof(buf), "E%iM%i", warpepisode, warpmap);
+    }
+    else
+    {
+        M_snprintf(buf, sizeof(buf), "MAP%02i", warpmap);
+    }
+
+    TXT_SetButtonLabel(warpbutton, buf);
+}
+
+static void SetWarp(TXT_UNCAST_ARG(widget), void *val)
+{
+    const int l = (int) (intptr_t) val;
+
+    warpepisode = l / 100;
+    warpmap = l % 100;
+
+    UpdateWarpButton();
+}
+
+static void CloseLevelSelectDialog(TXT_UNCAST_ARG(button), TXT_UNCAST_ARG(window))
+{
+    TXT_CAST_ARG(txt_window_t, window);
+
+    TXT_CloseWindow(window);
+}
+
+static void AddLevelButton(txt_window_t *window, int episode, int map)
+{
+    txt_button_t *button;
+    char buf[10];
+
+    if (!HaveLevel(episode, map))
+    {
+        TXT_AddWidget(window, NULL);
+        return;
+    }
+
+    if (episode_maps)
+    {
+        M_snprintf(buf, sizeof(buf), " E%dM%d ", episode, map);
+    }
+    else
+    {
+        M_snprintf(buf, sizeof(buf), " MAP%02d ", map);
+    }
+
+    button = TXT_NewButton(buf);
+    TXT_SignalConnect(button, "pressed", SetWarp,
+                      (void *) (intptr_t) (episode * 100 + map));
+    TXT_SignalConnect(button, "pressed", CloseLevelSelectDialog, window);
+    TXT_AddWidget(window, button);
+
+    if (warpepisode == episode && warpmap == map)
+    {
+        TXT_SelectWidget(window, button);
+    }
+}
+
+static void LevelSelectDialog(TXT_UNCAST_ARG(widget), TXT_UNCAST_ARG(user_data))
+{
+    txt_window_t *window;
+    int columns = 1;
+    int x, y;
+
+    window = TXT_NewWindow("Select level");
+
+    // One column per episode, or per ten maps (up to MAP60, as in
+    // Chocolate Doom's setup).
+    for (x = 1; x <= 9; ++x)
+    {
+        for (y = 1; y <= (episode_maps ? 9 : 10); ++y)
+        {
+            if (episode_maps ? HaveLevel(x, y)
+                             : x <= 6 && HaveLevel(1, (x - 1) * 10 + y))
+            {
+                columns = x;
+            }
+        }
+    }
+
+    TXT_SetTableColumns(window, columns);
+
+    for (y = 1; y <= (episode_maps ? 9 : 10); ++y)
+    {
+        for (x = 1; x <= columns; ++x)
+        {
+            if (episode_maps)
+            {
+                AddLevelButton(window, x, y);
+            }
+            else
+            {
+                AddLevelButton(window, 1, (x - 1) * 10 + y);
+            }
+        }
+    }
+}
+
+static void StartWarpGame(TXT_UNCAST_ARG(widget), TXT_UNCAST_ARG(unused))
+{
+    if (!HaveLevel(warpepisode, warpmap))
+    {
+        TXT_MessageBox(NULL, "No level to warp to was found.");
+        return;
+    }
+
+    warp_requested = true;
+    SETUP_Launch();
+}
+
+void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
+{
+    txt_window_t *window;
+    txt_window_action_t *start_action;
+    const char *iwad_name = M_BaseName(content_iwad);
+    char *game;
+
+    ScanLevels();
+
+    if (skill < 0)
+    {
+        skill = DefaultSkill();
+    }
+
+    if (content_pwad != NULL)
+    {
+        game = M_StringJoin(iwad_name, " + ", M_BaseName(content_pwad), NULL);
+    }
+    else
+    {
+        game = M_StringDuplicate(iwad_name);
+    }
+
+    window = TXT_NewWindow("Level Warp");
+
+    TXT_SetTableColumns(window, 2);
+    TXT_SetColumnWidths(window, 12, 6);
+    TXT_SetWindowHelpURL(window, LEVEL_WARP_HELP_URL);
+
+    start_action = TXT_NewWindowAction(KEY_F10, "Start");
+    TXT_SignalConnect(start_action, "pressed", StartWarpGame, NULL);
+    TXT_SetWindowAction(window, TXT_HORIZ_RIGHT, start_action);
+
+    TXT_AddWidgets(window,
+                   TXT_NewLabel("Game"),
+                   TXT_NewLabel(game),
+                   TXT_NewLabel("Skill"),
+                   TXT_NewDropdownList(&skill,
+                                       !strcasecmp(iwad_name, "chex.wad")
+                                       ? chex_skills : doom_skills, 5),
+                   TXT_NewLabel("Level warp"),
+                   warpbutton = TXT_NewButton2("?", LevelSelectDialog, NULL),
+                   TXT_NewSeparator("Monster options"),
+                   TXT_NewInvertedCheckBox("Monsters enabled", &nomonsters),
+                   TXT_TABLE_OVERFLOW_RIGHT,
+                   TXT_NewCheckBox("Fast monsters", &fast),
+                   TXT_TABLE_OVERFLOW_RIGHT,
+                   TXT_NewCheckBox("Respawning monsters", &respawn),
+                   TXT_TABLE_OVERFLOW_RIGHT,
+                   NULL);
+
+    free(game);
+    UpdateWarpButton();
+}
+
+//
 // execute.c: a libretro core does not start other programs.
 //
 
@@ -129,9 +474,60 @@ boolean OpenFolder(const char *path)
 // Interface to libretro.c
 //
 
+void LR_SetupSetContent(const char *iwad, const char *pwad)
+{
+    free(content_iwad);
+    free(content_pwad);
+    content_iwad = M_StringDuplicate(iwad);
+    content_pwad = pwad != NULL ? M_StringDuplicate(pwad) : NULL;
+    levels_scanned = false;
+    warp_requested = false;
+}
+
 void LR_SetupStart(void)
 {
     SETUP_Start();
+}
+
+// The game's command line arguments for the Level Warp window's choice.
+void LR_SetupAddLaunchArgs(void (*add_arg)(const char *arg))
+{
+    char buf[8];
+
+    if (!warp_requested)
+    {
+        return;
+    }
+
+    M_snprintf(buf, sizeof(buf), "%d", skill + 1);
+    add_arg("-skill");
+    add_arg(buf);
+
+    add_arg("-warp");
+
+    if (episode_maps)
+    {
+        M_snprintf(buf, sizeof(buf), "%d", warpepisode);
+        add_arg(buf);
+    }
+
+    M_snprintf(buf, sizeof(buf), "%d", warpmap);
+    add_arg(buf);
+
+    if (nomonsters)
+    {
+        add_arg("-nomonsters");
+    }
+
+    if (fast)
+    {
+        add_arg("-fast");
+    }
+
+    if (respawn)
+    {
+        add_arg("-respawn");
+    }
 }
 
 int LR_SetupRunFrame(void)

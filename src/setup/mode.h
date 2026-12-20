@@ -45,6 +45,9 @@ setup_status_t SETUP_RunFrame(void);
 
 // Shuts down the setup screen once setup has ended.
 void SETUP_Shutdown(void);
+
+// Saves the configuration and ends setup with SETUP_LAUNCH.
+void SETUP_Launch(void);
 #endif
 
 #endif /* #ifndef SETUP_MODE_H */

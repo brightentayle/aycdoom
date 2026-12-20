@@ -234,13 +234,19 @@ static txt_button_t *GetLaunchButton(void)
     return TXT_NewButton2(label, LaunchDoom, NULL);
 }
 
+#ifdef __LIBRETRO__
+// [AYCDoom] the launch button and the Level Warp window (lr_setup.c)
+void SETUP_Launch(void)
+{
+    LaunchDoom(NULL, NULL);
+}
+#endif
+
 void MainMenu(void)
 {
     txt_window_t *window;
     txt_window_action_t *quit_action;
-#ifndef __LIBRETRO__
     txt_window_action_t *warp_action;
-#endif
 
     window = TXT_NewWindow("Main Menu");
 
@@ -260,22 +266,15 @@ void MainMenu(void)
                        (TxtWidgetSignalFunc) AccessibilitySettings, NULL),
         TXT_NewStrut(0, 1),
         GetLaunchButton(),
-        TXT_NewStrut(0, 1),
         NULL);
 
-    {
-        txt_label_t *label;
-
-        TXT_AddWidget(window, label = TXT_NewLabel(
-            "Video and sound: Quick Menu > Core Options\n"
-            "Gamepad: Quick Menu > Controls"));
-        TXT_SetFGColor(label, TXT_COLOR_GREY);
-    }
-
     quit_action = TXT_NewWindowAction(KEY_ESCAPE, "Quit");
+    warp_action = TXT_NewWindowAction(KEY_F2, "Warp");
     TXT_SignalConnect(quit_action, "pressed", QuitConfirm, NULL);
+    TXT_SignalConnect(warp_action, "pressed",
+                      (TxtWidgetSignalFunc) WarpMenu, NULL);
     TXT_SetWindowAction(window, TXT_HORIZ_LEFT, quit_action);
-    TXT_SetWindowAction(window, TXT_HORIZ_CENTER, NULL);
+    TXT_SetWindowAction(window, TXT_HORIZ_CENTER, warp_action);
 #else
     TXT_AddWidgets(window,
         TXT_NewButton2("Configure Display",

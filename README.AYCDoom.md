@@ -94,10 +94,13 @@ The game's own screenshot key, if you bind one, saves PCX files in
 
 ## Controls
 
-Player 1 has two device types, chosen in Quick Menu > Controls > Port 1
-Controls > Device Type:
+Player 1 plays with the gamepad and with the keyboard and mouse, both at
+once. Quick Menu > Controls > Port 1 Controls > Device Type offers Gamepad
+(default) and None: None leaves the gamepad out, and the keyboard and mouse
+keep working. The core option Input > "Keyboard and Mouse Controls" turns the
+keyboard and mouse off, should they get in the way; only player 1 reads them.
 
-### Gamepad (default)
+### Gamepad
 
 | RetroPad | Xbox / PlayStation | Action |
 | --- | --- | --- |
@@ -120,7 +123,7 @@ which lists them by name. Jumping and free look are off by default, as in
 Crispy Doom: turn on the core options Gameplay > "Allow Jumping" and Input >
 "Allow Free Look".
 
-### Keyboard + Mouse
+### Keyboard and mouse
 
 The keyboard and mouse controls of Crispy Doom: arrow keys or WASD to move,
 Ctrl or left mouse button to fire, Space to use, Alt or right mouse button to
@@ -131,7 +134,14 @@ Use", which also covers double-tapping the gamepad's Strafe button).
 
 Turn on RetroArch's **Game Focus** (Scroll Lock by default) while playing with
 the keyboard: otherwise RetroArch's own hotkeys (Esc, F1, F2, Space, P...)
-take those keys. Game Focus also captures the mouse.
+take those keys. Game Focus also captures the mouse. RetroArch's setting
+Input > "Auto Enable 'Game Focus' Mode" set to ON turns it on whenever content
+starts ("Detect" does not, as the core polls the keyboard rather than
+registering a keyboard callback).
+
+The keys that gamepad buttons press (Run, Center View, Toggle Always Run) are
+shared with the keyboard: holding Run on both and letting go of one keeps
+running.
 
 RetroArch cannot reassign the keys of a keyboard-driven core. The keyboard
 and mouse bindings are those of Crispy Doom's configuration: change them in
@@ -149,6 +159,12 @@ Crispy Doom, built into the core, with what still applies in RetroArch:
   and automap keys...).
 * **Configure Mouse**: mouse on/off, speeds and button bindings.
 * **Accessibility**: the accessibility options of Crispy Doom.
+* **Warp** (F2, as in Chocolate Doom and Crispy Doom, where F1 is Help):
+  the Level Warp window. Pick the skill, the level (a grid of the levels
+  that the IWAD and PWAD hold) and the monster options (No Monsters, Fast
+  Monsters, Respawning Monsters), then Start (F10) runs the game at that
+  level. The skill starts at the core option HUD/Menus > "Default
+  Difficulty".
 
 "Save parameters and launch DOOM" saves the configuration and starts the
 game; Esc > Quit closes the content (asking whether to save). The display and
@@ -157,16 +173,20 @@ and so are the gamepad page (RetroArch's Controls menu does it) and the
 network game pages.
 
 Setup reads the keyboard, the mouse and the gamepad whatever the port's
-device type. With a gamepad: D-Pad or left stick to move, B to select, A to
-go back, X to clear a binding, L1 / R1 to scroll a page. Use Game Focus to
-bind keys that RetroArch uses as hotkeys. A change of "Boot Into Setup"
-takes effect the next time content is loaded.
+device type and the "Keyboard and Mouse Controls" option (it binds their
+controls). With a gamepad: D-Pad or left stick to move, B to select, A to go
+back, X to clear a binding, L1 / R1 to scroll a page, Y for Warp, Select for
+Start in the Level Warp window. Use Game Focus to bind keys that RetroArch
+uses as hotkeys. A change of "Boot Into Setup" takes effect the next time
+content is loaded.
 
 ## Core options
 
 Quick Menu > Core Options holds the settings that `crispy-doom-setup` and
 the Crispness menu of the game handle in Crispy Doom: the core leaves the
-Crispness menu out of the game's Options menu. All options but "Boot Into
+Crispness menu out of the game's Options menu, whose Graphic Detail shows
+HIGH / LOW again, as in Doom (with the BFG Edition IWADs, whose HIGH / LOW
+graphics are something else, it writes the words). All options but "Boot Into
 Setup" apply immediately. RetroArch shows one level of categories, so
 Automap and Demos follow General, and HUD/Menus follows Gameplay.
 
@@ -197,7 +217,8 @@ Automap and Demos follow General, and HUD/Menus follows Gameplay.
 | | Misc. Sound Fixes | ON, OFF |
 | | Sound Channels | 8, 16, 32 |
 | | Mono SFX | OFF, ON |
-| Input | Always Run | Disabled, Enabled |
+| Input | Keyboard and Mouse Controls | ON, OFF |
+| | Always Run | Disabled, Enabled |
 | | Allow Free Look | OFF, Spring, Lock |
 | | Permanent Mouse Look | OFF, ON |
 | | Run Centers View | Enabled, Disabled |

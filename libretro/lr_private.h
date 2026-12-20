@@ -119,9 +119,14 @@ void LR_TimerAdvanceFrame(void);
 #define LR_SETUP_LAUNCH  1   // start the game
 #define LR_SETUP_QUIT    2   // close the content
 
+// The content, for the Level Warp window (before LR_SetupStart).
+void LR_SetupSetContent(const char *iwad, const char *pwad);
 void LR_SetupStart(void);
 int LR_SetupRunFrame(void);
 void LR_SetupShutdown(void);
+
+// Adds the game's command line arguments chosen in setup (Level Warp).
+void LR_SetupAddLaunchArgs(void (*add_arg)(const char *arg));
 
 // ---------------------------------------------------------------------
 // lr_limiter.c - holds the framerate when the frontend does not
@@ -157,16 +162,10 @@ boolean LR_VideoGeometryChanged(void);
 // lr_input.c
 // ---------------------------------------------------------------------
 
-enum
-{
-    LR_INPUT_NONE,
-    LR_INPUT_GAMEPAD,
-    LR_INPUT_KEYBOARD_MOUSE,
-};
-
-// Libretro device ids announced through RETRO_ENVIRONMENT_SET_CONTROLLER_INFO.
+// The device type announced for port 1 through
+// RETRO_ENVIRONMENT_SET_CONTROLLER_INFO. The keyboard and the mouse are
+// no device type: player one always has them (see lr_input.c).
 #define LR_DEVICE_GAMEPAD        RETRO_DEVICE_JOYPAD
-#define LR_DEVICE_KEYBOARD_MOUSE RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_KEYBOARD, 0)
 
 void LR_InputSetCallbacks(retro_input_poll_t poll, retro_input_state_t state);
 void LR_InputSetDevice(unsigned port, unsigned device);
@@ -180,11 +179,12 @@ void LR_InputPollSetup(unsigned int now_ms);
 // The game starts after setup: input still held is not a new press.
 void LR_InputTakeHeldState(void);
 
-// Gamepad settings that live in the core options (filled in by libretro.c).
+// Input settings that live in the core options (filled in by libretro.c).
 typedef struct
 {
     int deadzone;          // percent of the stick range ignored around center
     boolean invert_look;   // right stick Y (looking needs Allow Free Look)
+    boolean keyboard_mouse; // Keyboard and Mouse Controls
 } lr_input_options_t;
 
 extern lr_input_options_t lr_input_options;

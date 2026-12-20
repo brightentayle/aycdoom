@@ -1412,6 +1412,38 @@ void M_DrawOptions(void)
     V_DrawPatchDirect(108, 15, W_CacheLumpName(DEH_String("M_OPTTTL"),
                                                PU_CACHE));
 	
+#ifdef __LIBRETRO__
+    // [AYCDoom] Doom 3: BFG Edition's IWADs reuse M_GDHIGH as a wide
+    // "Fullscreen:" label, which made the original game crash: draw the
+    // patches only when both fit after "Graphic Detail:", else write the
+    // words.
+    if (OptionsDef.lumps_missing == -1)
+    {
+        const int detail_x = OptionsDef.x + 175;
+        patch_t *high = W_CacheLumpName(DEH_String(detailNames[0]), PU_CACHE);
+        patch_t *low = W_CacheLumpName(DEH_String(detailNames[1]), PU_CACHE);
+
+        // the range check of the original V_DrawPatch()
+        if (detail_x - SHORT(high->leftoffset) >= 0
+         && detail_x - SHORT(low->leftoffset) >= 0
+         && detail_x - SHORT(high->leftoffset) + SHORT(high->width) <= ORIGWIDTH
+         && detail_x - SHORT(low->leftoffset) + SHORT(low->width) <= ORIGWIDTH)
+        {
+            V_DrawPatchDirect(detail_x, OptionsDef.y + LINEHEIGHT * detail,
+                              detailLevel ? low : high);
+        }
+        else
+        {
+            // right after the "Graphic Detail:" label
+            patch_t *label = W_CacheLumpName(DEH_String("M_DETAIL"), PU_CACHE);
+
+            M_WriteText(OptionsDef.x - SHORT(label->leftoffset) + SHORT(label->width) + 6,
+                        OptionsDef.y + LINEHEIGHT * detail + 8 - (M_StringHeight("HIGHLOW")/2),
+                        detailLevel ? "LOW" : "HIGH");
+        }
+    }
+    else
+#else
     if (OptionsDef.lumps_missing == -1)
     {
     V_DrawPatchDirect(OptionsDef.x + 175, OptionsDef.y + LINEHEIGHT * detail,
@@ -1419,6 +1451,7 @@ void M_DrawOptions(void)
 			              PU_CACHE));
     }
     else
+#endif
     if (OptionsDef.lumps_missing > 0)
     {
     M_WriteText(OptionsDef.x + M_StringWidth("Graphic Detail: "),
