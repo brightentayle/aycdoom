@@ -55,9 +55,16 @@ void M_StartControlPanel (void);
 void M_SetDefaultDifficulty (void);
 
 #ifdef __LIBRETRO__
-// [AYCDoom] Main Menu Layout core option: "Read This!" (DOOM) or not
-// (DOOM II)
-void M_SetMainMenuLayout (boolean doom2);
+// [AYCDoom] Main Menu Layout core option. Room for the layouts of other
+// games (Heretic, Hexen, Strife) after these.
+typedef enum
+{
+    MENU_LAYOUT_DEFAULT,    // the game's own
+    MENU_LAYOUT_DOOM,       // with "Read This!"
+    MENU_LAYOUT_DOOM2,      // without "Read This!"
+} menu_layout_t;
+
+void M_SetMainMenuLayout (menu_layout_t layout);
 #endif
 
 extern int detailLevel;

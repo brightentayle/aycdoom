@@ -435,16 +435,19 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "aycdoom_menulayout",
         "HUD/Menus > Main Menu Layout",
         "Main Menu Layout",
-        "DOOM: the main menu has \"Read This!\", as in DOOM. DOOM II: it "
-        "has not, as in DOOM II. F1 shows the help screens either way.",
+        "Default: the main menu of the game that runs, with \"Read "
+        "This!\" in DOOM and The Ultimate DOOM, without it in DOOM II and "
+        "Final DOOM. DOOM: always with \"Read This!\". DOOM II: always "
+        "without it. F1 shows the help screens either way.",
         NULL,
         "hud",
         {
-            { "doom",  "DOOM" },
-            { "doom2", "DOOM II" },
+            { "default", "Default" },
+            { "doom",    "DOOM" },
+            { "doom2",   "DOOM II" },
             { NULL, NULL },
         },
-        "doom"
+        "default"
     },
 
     // -----------------------------------------------------------------

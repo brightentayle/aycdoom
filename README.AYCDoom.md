@@ -158,6 +158,19 @@ Setup (below), or edit the `key_*` and `mouseb_*` lines of
 `AYCDoom/default.cfg` and `AYCDoom/crispy-doom.cfg` (keys are written as scan
 codes).
 
+### Load Game and Save Game
+
+The Load Game and Save Game menus have 8 pages of 8 slots, as in Crispy Doom.
+Left and right turn the pages (arrow keys, D-Pad or left stick); "<" and ">"
+at the bottom show that there are more pages. PgUp and PgDn, which turn them
+in Crispy Doom, do nothing there.
+
+Saving with the gamepad skips typing a name: B on a slot saves at once. The
+slot keeps the name it has, and an empty slot, or one whose name starts with
+a map (as Crispy Doom names saves), gets Crispy Doom's default name: the map,
+plus the WAD for a PWAD's map ("MAP12", "MAP12 (SCYTHE)"). With the keyboard,
+Enter on a slot asks for a name as usual.
+
 ## Setup
 
 With the core option General > **Boot Into Setup** turned on, loading a game
@@ -175,7 +188,9 @@ Crispy Doom, built into the core, with what still applies in RetroArch:
   level (a grid of the levels that the IWAD and PWAD hold, MAP33 included)
   and the monster options, then **Launch DOOM** saves the configuration and
   runs the game at that level. The skill starts at the core option
-  HUD/Menus > "Default Difficulty". Esc (A on a gamepad) closes the window.
+  HUD/Menus > "Default Difficulty". As in every window of Setup, the bar at
+  the bottom shows ESC=Close and ENTER=Select: Esc (A on a gamepad) closes
+  the window, Enter (B) selects.
 
 Esc > Quit closes the content (asking whether to save). Setup has no help
 pages (F1 in Crispy Doom, which opens a web page). The display and
@@ -222,7 +237,7 @@ apply immediately.
 | | Show Level Time | Never, In Automap, Always |
 | | Report Revealed Secrets | OFF, ON, Count |
 | | Default Difficulty | Hurt Me Plenty, the other four skills |
-| | Main Menu Layout | DOOM ("Read This!" item), DOOM II (none) |
+| | Main Menu Layout | Default (the game's own: "Read This!" in DOOM and The Ultimate DOOM, none in DOOM II and Final DOOM), DOOM (always "Read This!"), DOOM II (never) |
 | Automap | Extended Automap Colors | ON, OFF |
 | | Smooth Automap Lines | OFF, ON |
 | | Show Player Coords | Never, In Automap |

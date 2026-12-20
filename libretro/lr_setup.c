@@ -403,18 +403,6 @@ static void StartWarpGame(TXT_UNCAST_ARG(widget), TXT_UNCAST_ARG(unused))
     SETUP_Launch();
 }
 
-// No action bar in the Level Warp window: Esc still closes it.
-static int WarpMenuKeyPress(txt_window_t *window, int key, void *user_data)
-{
-    if (key == KEY_ESCAPE)
-    {
-        TXT_CloseWindow(window);
-        return 1;
-    }
-
-    return 0;
-}
-
 void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
 {
     txt_window_t *window;
@@ -442,12 +430,8 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
     TXT_SetTableColumns(window, 2);
     TXT_SetColumnWidths(window, 12, 6);
 
-    // Launch DOOM is an item, so that a gamepad reaches it: no keys to
-    // show at the bottom.
-    TXT_SetWindowAction(window, TXT_HORIZ_LEFT, NULL);
-    TXT_SetWindowAction(window, TXT_HORIZ_CENTER, NULL);
-    TXT_SetWindowAction(window, TXT_HORIZ_RIGHT, NULL);
-    TXT_SetKeyListener(window, WarpMenuKeyPress, NULL);
+    // The window's own key bar (ESC=Close, ENTER=Select): Launch DOOM is
+    // an item rather than F10, so that a gamepad reaches it.
 
     TXT_AddWidgets(window,
                    TXT_NewLabel("Game"),

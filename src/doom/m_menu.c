@@ -869,10 +869,18 @@ static void M_DrawSaveLoadBottomLine(void)
 
   dp_translation = cr[CR_GOLD];
 
+#ifdef __LIBRETRO__
+  // [AYCDoom] pages flip with left and right: only the arrows are shown
+  if (savepage > 0)
+    M_WriteText(LoadDef.x, y, "<");
+  if (savepage < savepage_max)
+    M_WriteText(LoadDef.x+(SAVESTRINGSIZE-1)*8, y, ">");
+#else
   if (savepage > 0)
     M_WriteText(LoadDef.x, y, "< PGUP");
   if (savepage < savepage_max)
     M_WriteText(LoadDef.x+(SAVESTRINGSIZE-6)*8, y, "PGDN >");
+#endif
 
   M_snprintf(pagestr, sizeof(pagestr), "page %d/%d", savepage + 1, savepage_max + 1);
   M_WriteText(ORIGWIDTH/2-M_StringWidth(pagestr)/2, y, pagestr);
@@ -1079,6 +1087,27 @@ static boolean StartsWithMapIdentifier (char *str)
 void M_SaveSelect(int choice)
 {
     int x, y;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] A slot picked with the gamepad saves at once, without
+    // typing a name: the slot keeps the name the player gave it, and an
+    // empty slot or one named after a map gets the default name ("MAP12",
+    // "MAP12 (SCYTHE)"...), as Crispy Doom prefills it.
+    if (joypadSave)
+    {
+        joypadSave = false;
+        LoadDef.lastOn = choice;
+
+        if (!strcmp(savegamestrings[choice], EMPTYSTRING) ||
+            StartsWithMapIdentifier(savegamestrings[choice]))
+        {
+            SetDefaultSaveName(choice);
+        }
+
+        M_DoSave(choice);
+        return;
+    }
+#endif
 
     // we are going to be intercepting all chars
     saveStringEnter = 1;
@@ -2968,6 +2997,28 @@ boolean M_Responder (event_t* ev)
 
 	return true;
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] Savegame pages flip with left and right (arrow keys,
+    // D-pad, stick) instead of PgUp and PgDn, so that a gamepad flips them
+    // too. Moving the mouse sideways does not.
+    else if ((key == key_menu_left || key == key_menu_right)
+          && (currentMenu == &LoadDef || currentMenu == &SaveDef))
+    {
+        const int step = key == key_menu_left ? -1 : 1;
+
+        currentMenu->lastOn = itemOn;
+
+        if (!mousextobutton
+         && savepage + step >= 0 && savepage + step <= savepage_max)
+        {
+            savepage += step;
+            quickSaveSlot = -1;
+            M_ReadSaveStrings();
+            S_StartSoundOptional(NULL, sfx_mnumov, sfx_pstop);
+        }
+        return true;
+    }
+#endif
     else if (key == key_menu_left)
     {
         // Slide slider left
@@ -3094,11 +3145,11 @@ boolean M_Responder (event_t* ev)
 	    }
 	}
     }
+#ifndef __LIBRETRO__
     // [crispy] next/prev Crispness menu
     else if (key == KEY_PGUP)
     {
 	currentMenu->lastOn = itemOn;
-#ifndef __LIBRETRO__
 	if (currentMenu == CrispnessMenus[crispness_cur])
 	{
 	    M_CrispnessPrev(0);
@@ -3106,7 +3157,6 @@ boolean M_Responder (event_t* ev)
 	    return true;
 	}
 	else
-#endif
 	if (currentMenu == &LoadDef || currentMenu == &SaveDef)
 	{
 	    if (savepage > 0)
@@ -3122,7 +3172,6 @@ boolean M_Responder (event_t* ev)
     else if (key == KEY_PGDN)
     {
 	currentMenu->lastOn = itemOn;
-#ifndef __LIBRETRO__
 	if (currentMenu == CrispnessMenus[crispness_cur])
 	{
 	    M_CrispnessNext(0);
@@ -3130,7 +3179,6 @@ boolean M_Responder (event_t* ev)
 	    return true;
 	}
 	else
-#endif
 	if (currentMenu == &LoadDef || currentMenu == &SaveDef)
 	{
 	    if (savepage < savepage_max)
@@ -3143,6 +3191,7 @@ boolean M_Responder (event_t* ev)
 	    return true;
 	}
     }
+#endif
 
     // Keyboard shortcut?
     // Vanilla Doom has a weird behavior where it jumps to the scroll bars
@@ -3403,25 +3452,42 @@ void M_SetDefaultDifficulty (void)
 
 #ifdef __LIBRETRO__
 // [AYCDoom] Main Menu Layout core option: the DOOM layout has "Read
-// This!", the DOOM II layout has not, whichever game runs. M_Init() first
-// sets up the game's own layout, as the original executables did.
+// This!", the DOOM II layout has not, whichever game runs; the default
+// layout is that of the game. M_Init() first sets up the game's own
+// layout, as the original executables did: DOOM II and Final DOOM
+// (commercial game mode) have no "Read This!".
 static menuitem_t readthis_item;
 static boolean main_menu_ready;
-static int main_menu_layout = -1; // -1: the game's own, 0: DOOM, 1: DOOM II
+static boolean game_has_readthis;
+static menu_layout_t main_menu_layout = MENU_LAYOUT_DEFAULT;
 
 static void M_ApplyMainMenuLayout (void)
 {
     const boolean has_readthis = MainDef.numitems == main_end;
     boolean want_readthis;
 
-    if (!main_menu_ready || main_menu_layout < 0)
+    if (!main_menu_ready)
     {
         return;
     }
 
-    // An IWAD without the "Read This!" graphic keeps the DOOM II layout.
-    want_readthis = main_menu_layout == 0
-                 && W_CheckNumForName(DEH_String(readthis_item.name)) >= 0;
+    switch (main_menu_layout)
+    {
+        case MENU_LAYOUT_DOOM:
+            // An IWAD without the "Read This!" graphic keeps the DOOM II
+            // layout.
+            want_readthis =
+                W_CheckNumForName(DEH_String(readthis_item.name)) >= 0;
+            break;
+
+        case MENU_LAYOUT_DOOM2:
+            want_readthis = false;
+            break;
+
+        default:
+            want_readthis = game_has_readthis;
+            break;
+    }
 
     if (want_readthis == has_readthis)
     {
@@ -3464,9 +3530,9 @@ static void M_ApplyMainMenuLayout (void)
     MainDef.lumps_missing = 0;
 }
 
-void M_SetMainMenuLayout (boolean doom2)
+void M_SetMainMenuLayout (menu_layout_t layout)
 {
-    main_menu_layout = doom2 ? 1 : 0;
+    main_menu_layout = layout;
     M_ApplyMainMenuLayout();
 }
 #endif
@@ -3509,6 +3575,7 @@ void M_Init (void)
 
 #ifdef __LIBRETRO__
     readthis_item = MainMenu[readthis];
+    game_has_readthis = gamemode != commercial;
 #endif
 
     if (gamemode == commercial)

@@ -266,7 +266,7 @@ typedef struct
     // Input settings
     int keyboard_mouse;
     int always_run;
-    int menu_layout_doom2;
+    menu_layout_t menu_layout;
     int run_centers_view;
     int pad_deadzone;
     int pad_move_speed;
@@ -421,7 +421,13 @@ static void ReadCoreOptions(core_options_t *o)
     }
 
     // HUD/Menus
-    o->menu_layout_doom2 = !strcmp(OptionValue("aycdoom_menulayout"), "doom2");
+    value = OptionValue("aycdoom_menulayout");
+    if (!strcmp(value, "doom"))
+        o->menu_layout = MENU_LAYOUT_DOOM;
+    else if (!strcmp(value, "doom2"))
+        o->menu_layout = MENU_LAYOUT_DOOM2;
+    else
+        o->menu_layout = MENU_LAYOUT_DEFAULT;
 
     // Compatibility
     o->vanilla_savegame_limit = OptionEnabled("aycdoom_vanilla_savegame_limit");
@@ -470,7 +476,7 @@ static void ApplySimpleOptions(const core_options_t *o)
     vanilla_savegame_limit = o->vanilla_savegame_limit;
     vanilla_demo_limit = o->vanilla_demo_limit;
 
-    M_SetMainMenuLayout(o->menu_layout_doom2);
+    M_SetMainMenuLayout(o->menu_layout);
 
     LR_InputApplyOptions();
 }
