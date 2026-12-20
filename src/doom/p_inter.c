@@ -38,6 +38,9 @@
 #include "s_sound.h"
 
 #include "p_inter.h"
+#ifdef __LIBRETRO__
+#include "d_split.h" // [AYCDoom] local multiplayer
+#endif
 
 
 #define BONUSADD	6
@@ -208,7 +211,12 @@ P_GiveWeapon
 	// [crispy] show weapon pickup messages in multiplayer games
 	player->message = DEH_String(WeaponPickupMessages[weapon]);
 
+#ifdef __LIBRETRO__
+	// [AYCDoom] every player sharing the screen hears its pickups
+	if (player == &players[displayplayer] || IS_SPLIT_PLAYER(player))
+#else
 	if (player == &players[displayplayer])
+#endif
 	    S_StartSound (NULL, sfx_wpnup);
 	return false;
     }
@@ -716,7 +724,11 @@ P_TouchSpecialThing
 	player->itemcount++;
     P_RemoveMobj (special);
     player->bonuscount += BONUSADD;
+#ifdef __LIBRETRO__
+    if (player == &players[displayplayer] || IS_SPLIT_PLAYER(player))
+#else
     if (player == &players[displayplayer])
+#endif
 	S_StartSoundOptional (NULL, sound, sfx_itemup); // [NS] Fallback to itemup.
 }
 
@@ -786,6 +798,14 @@ P_KillMobj
 	// [JN] & [crispy] Remove the effect of the inverted palette when the player dies
 	target->player->fixedcolormap = target->player->powers[pw_infrared] ? 1 : 0;
 
+#ifdef __LIBRETRO__
+	// [AYCDoom] a local player's own automap
+	if (IS_SPLIT_PLAYER(target->player))
+	{
+	    D_SplitCloseAutomap(target->player - players);
+	}
+	else
+#endif
 	if (target->player == &players[consoleplayer]
 	    && automapactive
 	    && !demoplayback) // [crispy] killough 11/98: don't switch out in demos, though

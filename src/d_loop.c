@@ -199,6 +199,24 @@ static boolean BuildNewTic(void)
     ticdata[maketic % BACKUPTICS].cmds[localplayer] = cmd;
     ticdata[maketic % BACKUPTICS].ingame[localplayer] = true;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] the other players sharing this machine: they are always
+    // there for the network code, playeringame[] says whether they play
+    // (a game that starts with them must not see them leave right away).
+    {
+        int i;
+
+        for (i = 1; i < loop_interface->max_local_players
+                 && localplayer + i < NET_MAXPLAYERS; ++i)
+        {
+            memset(&cmd, 0, sizeof(ticcmd_t));
+            loop_interface->BuildLocalTiccmd(&cmd, maketic, i);
+            ticdata[maketic % BACKUPTICS].cmds[localplayer + i] = cmd;
+            ticdata[maketic % BACKUPTICS].ingame[localplayer + i] = true;
+        }
+    }
+#endif
+
     ++maketic;
 
     return true;
@@ -672,6 +690,14 @@ static void SinglePlayerClear(ticcmd_set_t *set)
 
     for (i = 0; i < NET_MAXPLAYERS; ++i)
     {
+#ifdef __LIBRETRO__
+        // [AYCDoom] nor the other players sharing this machine
+        if (i - localplayer > 0
+         && i - localplayer < loop_interface->max_local_players)
+        {
+            continue;
+        }
+#endif
         if (i != localplayer)
         {
             set->ingame[i] = false;

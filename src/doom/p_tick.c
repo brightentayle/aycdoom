@@ -23,6 +23,9 @@
 #include "s_musinfo.h" // [crispy] T_MAPMusic()
 
 #include "doomstat.h"
+#ifdef __LIBRETRO__
+#include "d_split.h" // [AYCDoom] local multiplayer
+#endif
 
 
 int	leveltime;
@@ -137,7 +140,12 @@ void P_Ticker (void)
 	return;
 		
     // pause if in menu and at least one tic has been run
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local multiplayer game too
+    if ( (!netgame || LOCALGAME)
+#else
     if ( !netgame
+#endif
 	 && menuactive
 	 && !demoplayback
 	 && players[consoleplayer].viewz != 1)

@@ -49,6 +49,9 @@
 
 // Data.
 #include "sounds.h"
+#ifdef __LIBRETRO__
+#include "d_split.h" // [AYCDoom] local multiplayer
+#endif
 
 #define HUSTR_SECRETFOUND	"A secret is revealed!"
 
@@ -1186,7 +1189,12 @@ void P_PlayerInSpecialSector (player_t* player)
 	// SECRET SECTOR
 	player->secretcount++;
 	// [crispy] show centered "Secret Revealed!" message
+#ifdef __LIBRETRO__
+	if (showMessages && crispy->secretmessage
+	 && (player == &players[consoleplayer] || IS_SPLIT_PLAYER(player)))
+#else
 	if (showMessages && crispy->secretmessage && player == &players[consoleplayer])
+#endif
 	{
 	    int sfx_id;
 	    static char str_count[32];

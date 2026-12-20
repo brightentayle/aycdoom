@@ -65,6 +65,9 @@
 
 #include "v_trans.h" // [crispy] colored cheat messages
 #ifdef __LIBRETRO__
+#include "d_split.h" // [AYCDoom] local multiplayer
+#endif
+#ifdef __LIBRETRO__
 #include "r_skins.h" // [AYCDoom] skins
 #endif
 
@@ -663,7 +666,12 @@ ST_Responder (event_t* ev)
   // if a user keypress...
   else if (ev->type == ev_keydown)
   {
+#ifdef __LIBRETRO__
+    // [AYCDoom] cheats work in local multiplayer games, for player 1
+    if ((!netgame || LOCALGAME) && gameskill != sk_nightmare)
+#else
     if (!netgame && gameskill != sk_nightmare)
+#endif
     {
       // 'dqd' cheat for toggleable god mode
       if (cht_CheckCheatSP(&cheat_god, ev->data2))
@@ -1140,7 +1148,11 @@ ST_Responder (event_t* ev)
     }
     
     // 'clev' change-level cheat
+#ifdef __LIBRETRO__
+    if ((!netgame || LOCALGAME) && cht_CheckCheat(&cheat_clev, ev->data2) && !menuactive)
+#else
     if (!netgame && cht_CheckCheat(&cheat_clev, ev->data2) && !menuactive) // [crispy] prevent only half the screen being updated
+#endif
     {
       char		buf[3];
       int		epsd;
@@ -1278,7 +1290,11 @@ ST_Responder (event_t* ev)
       }
     }
     // [crispy] eat up the first digit typed after a cheat expecting two parameters
+#ifdef __LIBRETRO__
+    else if ((!netgame || LOCALGAME) && cht_CheckCheat(&cheat_clev1, ev->data2) && !menuactive)
+#else
     else if (!netgame && cht_CheckCheat(&cheat_clev1, ev->data2) && !menuactive)
+#endif
     {
 	char buf[2];
 
@@ -1317,13 +1333,20 @@ int ST_calcPainOffset(void)
 //
 // [crispy] fix status bar face hysteresis
 static int faceindex;
+#ifdef __LIBRETRO__
+// [AYCDoom] here, to be swapped with the faces of the other local players
+static int	lastattackdown = -1;
+static int	priority = 0;
+#endif
 void ST_updateFaceWidget(void)
 {
     int		i;
     angle_t	badguyangle;
     angle_t	diffang;
+#ifndef __LIBRETRO__
     static int	lastattackdown = -1;
     static int	priority = 0;
+#endif
     boolean	doevilgrin;
 
     // [crispy] fix status bar face hysteresis
@@ -1602,6 +1625,129 @@ void ST_updateWidgets(void)
 static int st_widescreendelta;
 static void ST_doPaletteStuff(void);
 
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] Local multiplayer: the faces of the players after player 1,
+// worked out like player 1's in the status bar.
+//
+typedef struct
+{
+    boolean	valid;
+    int		faceindex;
+    int		facecount;
+    int		st_faceindex;
+    int		oldhealth;
+    int		lastattackdown;
+    int		priority;
+    boolean	oldweaponsowned[NUMWEAPONS];
+} st_localface_t;
+
+static st_localface_t st_localfaces[MAXLOCALPLAYERS];
+
+#define SWAP_INT(a, b) { const int t_ = (a); (a) = (b); (b) = t_; }
+
+static void ST_swapLocalFace(st_localface_t *f)
+{
+    int i;
+
+    SWAP_INT(f->faceindex, faceindex);
+    SWAP_INT(f->facecount, st_facecount);
+    SWAP_INT(f->st_faceindex, st_faceindex);
+    SWAP_INT(f->oldhealth, st_oldhealth);
+    SWAP_INT(f->lastattackdown, lastattackdown);
+    SWAP_INT(f->priority, priority);
+
+    for (i = 0; i < NUMWEAPONS; i++)
+    {
+	SWAP_INT(f->oldweaponsowned[i], oldweaponsowned[i]);
+    }
+}
+
+#undef SWAP_INT
+
+static void ST_TickLocalFaces(void)
+{
+    player_t *const saved_plyr = plyr;
+    int i, w;
+
+    for (i = 1; i < localplayers && i < MAXLOCALPLAYERS; i++)
+    {
+	st_localface_t *const f = &st_localfaces[i];
+
+	if (!playeringame[i] || players[i].mo == NULL)
+	{
+	    continue;
+	}
+
+	if (!f->valid)
+	{
+	    memset(f, 0, sizeof(*f));
+	    f->valid = true;
+	    f->oldhealth = -1;
+	    f->lastattackdown = -1;
+
+	    for (w = 0; w < NUMWEAPONS; w++)
+	    {
+		f->oldweaponsowned[w] = players[i].weaponowned[w];
+	    }
+	}
+
+	ST_swapLocalFace(f);
+	plyr = &players[i];
+	ST_updateFaceWidget();
+	st_oldhealth = plyr->health;
+	ST_swapLocalFace(f);
+    }
+
+    plyr = saved_plyr;
+}
+
+// The face of a local player (the face patch of the player's skin).
+static patch_t *st_localfacepatches[MAXLOCALPLAYERS][ST_NUMFACES];
+static int st_localfaceskin[MAXLOCALPLAYERS] = { -1, -1 };
+static int st_localfaceplayer;
+
+static void ST_localFaceCallback(const char *lumpname, patch_t **variable)
+{
+    int lump;
+
+    if (variable < faces || variable >= faces + ST_NUMFACES)
+    {
+	return;
+    }
+
+    lump = R_SkinFaceLump(st_localfaceplayer, lumpname);
+    st_localfacepatches[st_localfaceplayer][variable - faces] =
+	lump >= 0 ? W_CacheLumpNum(lump, PU_STATIC)
+	          : W_CacheLumpName(lumpname, PU_STATIC);
+}
+
+static void ST_loadUnloadGraphics(void (*callback)(const char *lumpname, patch_t **variable));
+
+patch_t *ST_LocalFacePatch(int playernum)
+{
+    int skin, index;
+
+    if (playernum < 0 || playernum >= MAXLOCALPLAYERS)
+    {
+	return NULL;
+    }
+
+    skin = R_PlayerSkinId(playernum);
+
+    if (skin != st_localfaceskin[playernum])
+    {
+	st_localfaceplayer = playernum;
+	ST_loadUnloadGraphics(ST_localFaceCallback);
+	st_localfaceskin[playernum] = skin;
+    }
+
+    index = playernum == 0 ? st_faceindex : st_localfaces[playernum].st_faceindex;
+
+    return st_localfacepatches[playernum][BETWEEN(0, ST_NUMFACES - 1, index)];
+}
+#endif
+
 void ST_Ticker (void)
 {
 
@@ -1609,12 +1755,27 @@ void ST_Ticker (void)
     ST_updateWidgets();
     st_oldhealth = plyr->health;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] the faces of the other local players
+    ST_TickLocalFaces();
+#endif
+
     // Do red-/gold-shifts from damage/items
     ST_doPaletteStuff();
 }
 
 static int st_palette = 0;
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The palette of a player's view (damage, item pickups,
+// radiation suit): the view of player 1, or a split screen view (the
+// parameter stands for the status bar's player).
+int ST_PlayerPalette(player_t *plyr)
+{
+    int		palette;
+    int		cnt;
+    int		bzc;
+#else
 static void ST_doPaletteStuff(void)
 {
 
@@ -1624,6 +1785,7 @@ static void ST_doPaletteStuff(void)
 #endif
     int		cnt;
     int		bzc;
+#endif
 
     cnt = plyr->damagecount;
 
@@ -1688,6 +1850,21 @@ static void ST_doPaletteStuff(void)
     {
 	palette = 0;
     }
+
+#ifdef __LIBRETRO__
+    return palette;
+}
+
+static void ST_doPaletteStuff(void)
+{
+    int		palette;
+#ifndef CRISPY_TRUECOLOR
+    byte*	pal;
+#endif
+
+    // [AYCDoom] split screen: each view has its own (D_SplitDrawer)
+    palette = D_SplitActive() ? 0 : ST_PlayerPalette(plyr);
+#endif
 
     if (palette != st_palette)
     {
@@ -2414,6 +2591,11 @@ void ST_Start (void)
 
     if (!st_stopped)
 	ST_Stop();
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the faces of the other local players start again too
+    memset(st_localfaces, 0, sizeof(st_localfaces));
+#endif
 
     ST_initData();
     ST_createWidgets();

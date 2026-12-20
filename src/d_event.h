@@ -65,7 +65,14 @@ typedef enum
 
     // Quit event. Triggered when the user clicks the "close" button
     // to terminate the application.
-    ev_quit
+    ev_quit,
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] The gamepad of player 2 of a local multiplayer game, in
+    // the menu (data as ev_joystick: the buttons that confirm, go back and
+    // open the menu, and the directions). Only the menu sees it.
+    ev_localpad,
+#endif
 } evtype_t;
 
 // Event structure.

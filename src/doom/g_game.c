@@ -83,6 +83,10 @@
 
 #include "d_pwad.h" // [crispy] kex secret level
 
+#ifdef __LIBRETRO__
+#include "d_split.h"
+#endif
+
 #define SAVEGAMESIZE	0x2c000
 
 void	G_ReadDemoTiccmd (ticcmd_t* cmd); 
@@ -162,6 +166,18 @@ int             testcontrols_mousespeed;
 wbstartstruct_t wminfo;               	// parms for world map / intermission 
  
 byte		consistancy[MAXPLAYERS][BACKUPTICS]; 
+
+#ifdef __LIBRETRO__
+// [AYCDoom] local multiplayer (d_split.h)
+int             local_players = 1;
+int             local_gamemode = 0;
+int             localplayers = 1;
+localpad_t      localpads[MAXLOCALPLAYERS];
+
+// G_DoNewGame() keeps the players of the game in progress (restarting or
+// skipping a level), unless the menu started a new game.
+static boolean  newgame_keepplayers;
+#endif
  
 #define MAXPLMOVE		(forwardmove[1]) 
  
@@ -275,7 +291,20 @@ int G_CmdChecksum (ticcmd_t* cmd)
     return sum; 
 } 
 
+#ifdef __LIBRETRO__
+// [AYCDoom] for any local player
+static boolean WeaponSelectableFor(const player_t *player, weapontype_t weapon);
+static int G_NextWeaponFor(const player_t *player, int direction);
+
+static int G_NextWeapon(int direction)
+{
+    return G_NextWeaponFor(&players[consoleplayer], direction);
+}
+
+static boolean WeaponSelectableFor(const player_t *player, weapontype_t weapon)
+#else
 static boolean WeaponSelectable(weapontype_t weapon)
+#endif
 {
     // Can't select the super shotgun in Doom 1.
 
@@ -292,9 +321,13 @@ static boolean WeaponSelectable(weapontype_t weapon)
         return false;
     }
 
+#ifndef __LIBRETRO__
+    const player_t *const player = &players[consoleplayer];
+#endif
+
     // Can't select a weapon if we don't own it.
 
-    if (!players[consoleplayer].weaponowned[weapon])
+    if (!player->weaponowned[weapon])
     {
         return false;
     }
@@ -303,8 +336,8 @@ static boolean WeaponSelectable(weapontype_t weapon)
     // we also have the berserk pack.
 
     if (weapon == wp_fist
-     && players[consoleplayer].weaponowned[wp_chainsaw]
-     && !players[consoleplayer].powers[pw_strength])
+     && player->weaponowned[wp_chainsaw]
+     && !player->powers[pw_strength])
     {
         return false;
     }
@@ -312,20 +345,27 @@ static boolean WeaponSelectable(weapontype_t weapon)
     return true;
 }
 
+#ifdef __LIBRETRO__
+static int G_NextWeaponFor(const player_t *player, int direction)
+#else
 static int G_NextWeapon(int direction)
+#endif
 {
     weapontype_t weapon;
     int start_i, i;
+#ifndef __LIBRETRO__
+    const player_t *const player = &players[consoleplayer];
+#endif
 
     // Find index in the table.
 
-    if (players[consoleplayer].pendingweapon == wp_nochange)
+    if (player->pendingweapon == wp_nochange)
     {
-        weapon = players[consoleplayer].readyweapon;
+        weapon = player->readyweapon;
     }
     else
     {
-        weapon = players[consoleplayer].pendingweapon;
+        weapon = player->pendingweapon;
     }
 
     for (i=0; i<arrlen(weapon_order_table); ++i)
@@ -348,7 +388,11 @@ static int G_NextWeapon(int direction)
     {
         i += direction;
         i = (i + arrlen(weapon_order_table)) % arrlen(weapon_order_table);
+#ifdef __LIBRETRO__
+    } while (i != start_i && !WeaponSelectableFor(player, weapon_order_table[i].weapon));
+#else
     } while (i != start_i && !WeaponSelectable(weapon_order_table[i].weapon));
+#endif
 
     return weapon_order_table[i].weapon_num;
 }
@@ -982,6 +1026,240 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
 } 
  
 
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] G_BuildLocalTiccmd
+// The ticcmd of a local player after player 1, from the gamepad of its
+// port: what G_BuildTiccmd() does with player 1's gamepad (analog moving,
+// turning and looking, running, weapon cycling, jumping...).
+//
+void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
+{
+    static boolean autorun[MAXLOCALPLAYERS];
+    static boolean autorun_set[MAXLOCALPLAYERS];
+    static unsigned int lookctrl[MAXLOCALPLAYERS];
+    static char playermessage[MAXLOCALPLAYERS][48];
+    player_t *const player = &players[playernum];
+    localpad_t *const pad = &localpads[playernum];
+    const unsigned int pressed = pad->pressed;
+    boolean strafe;
+    int speed;
+    int angle = 0;
+    int forward = 0;
+    int side = 0;
+    int look = 0;
+    fixed_t value;
+
+    memset(cmd, 0, sizeof(*cmd));
+    pad->pressed = 0;
+
+    // Not playing (single player, demos): an empty ticcmd.
+    if (playernum >= localplayers || !playeringame[playernum])
+    {
+        autorun_set[playernum] = false;
+        return;
+    }
+
+    cmd->consistancy = consistancy[playernum][maketic % BACKUPTICS];
+
+    // Always run: the setting of the game, then the player's own.
+    if (!autorun_set[playernum])
+    {
+        autorun[playernum] = key_speed >= NUMKEYS || joybspeed >= MAX_JOY_BUTTONS;
+        autorun_set[playernum] = true;
+    }
+
+    if (pressed & LP_AUTORUN)
+    {
+        autorun[playernum] = !autorun[playernum];
+        M_snprintf(playermessage[playernum], sizeof(playermessage[playernum]),
+                   "ALWAYS RUN %s%s", crstr[CR_GREEN],
+                   autorun[playernum] ? "ON" : "OFF");
+        player->message = playermessage[playernum];
+        S_StartSoundOptional(NULL, sfx_mnusli, sfx_swtchn);
+    }
+
+    if ((pressed & LP_AUTOMAP) && gamestate == GS_LEVEL && !menuactive)
+    {
+        D_SplitToggleAutomap(playernum);
+    }
+
+    strafe = (pad->held & LP_STRAFE) != 0;
+    speed = autorun[playernum] ^ ((pad->held & LP_RUN) != 0);
+
+    // Turning (or strafing with the strafe button held).
+    value = pad->turn;
+
+    if (strafe)
+    {
+        if (value)
+        {
+            value = value * joystick_move_sensitivity / 10;
+            value = BETWEEN(-FRACUNIT, FRACUNIT, value);
+            side += FixedMul(sidemove[speed], value);
+        }
+    }
+    else if (value)
+    {
+        // Cubic response curve, as for player 1.
+        value = FixedMul(FixedMul(value, value), value);
+        value = value * joystick_turn_sensitivity / 10;
+        angle -= FixedMul(angleturn[1], value);
+    }
+
+    // Moving and strafing.
+    value = pad->move;
+
+    if (value)
+    {
+        value = value * joystick_move_sensitivity / 10;
+        value = BETWEEN(-FRACUNIT, FRACUNIT, value);
+        forward -= FixedMul(forwardmove[speed], value);
+    }
+
+    value = pad->strafe;
+
+    if (value)
+    {
+        value = value * joystick_move_sensitivity / 10;
+        value = BETWEEN(-FRACUNIT, FRACUNIT, value);
+        side += FixedMul(sidemove[speed], value);
+    }
+
+    // Looking up and down, centering the view.
+    if (crispy->freelook)
+    {
+        value = pad->look;
+
+        if (value && joystick_look_sensitivity)
+        {
+            value = value * joystick_look_sensitivity / 10;
+            value = BETWEEN(-FRACUNIT, FRACUNIT, value);
+            look = -FixedMul(2, value);
+            lookctrl[playernum] += ticdup;
+        }
+        else if ((pressed & LP_CENTERVIEW) || (pad->held & LP_CENTERVIEW)
+              || (crispy->freelook == FREELOOK_SPRING && lookctrl[playernum]))
+        {
+            look = TOCENTER;
+            lookctrl[playernum] = 0;
+        }
+    }
+
+    if (critical->jump && (pad->held & LP_JUMP))
+    {
+        cmd->arti |= AFLAG_JUMP;
+    }
+
+    if (pad->held & LP_FIRE)
+    {
+        cmd->buttons |= BT_ATTACK;
+    }
+
+    if (pad->held & LP_USE)
+    {
+        cmd->buttons |= BT_USE;
+    }
+
+    // Weapon cycling.
+    if (gamestate == GS_LEVEL && player->mo != NULL
+     && (pressed & (LP_PREVWEAPON | LP_NEXTWEAPON)))
+    {
+        const int direction = (pressed & LP_NEXTWEAPON) ? 1 : -1;
+
+        cmd->buttons |= BT_CHANGE;
+        cmd->buttons |= G_NextWeaponFor(player, direction) << BT_WEAPONSHIFT;
+    }
+
+    forward = BETWEEN(-MAXPLMOVE, MAXPLMOVE, forward);
+    side = BETWEEN(-MAXPLMOVE, MAXPLMOVE, side);
+
+    cmd->forwardmove += forward;
+    cmd->sidemove += side;
+    cmd->angleturn = angle;
+
+    // The lookdir delta is stored in the lower 4 bits of lookfly.
+    if (player->playerstate == PST_LIVE)
+    {
+        if (look < 0)
+        {
+            look += 16;
+        }
+        cmd->lookfly = look;
+    }
+
+    if (crispy->fliplevels)
+    {
+        cmd->angleturn = -cmd->angleturn;
+        cmd->sidemove = -cmd->sidemove;
+    }
+
+    if (lowres_turn)
+    {
+        cmd->angleturn = (cmd->angleturn + 128) & 0xff00;
+    }
+}
+
+//
+// [AYCDoom] G_SetLocalPlayers
+// The players of a new game: one, or a local multiplayer game with the
+// given game mode (the deathmatch value).
+//
+static void G_PrintLocalPlayers (void)
+{
+    static const char *const modes[] = {
+        "co-operative", "deathmatch", "deathmatch 2.0", "deathmatch 3.0"
+    };
+
+    if (LOCALGAME)
+    {
+        printf("Local game: %d players, %s\n", localplayers,
+               modes[BETWEEN(0, 3, deathmatch)]);
+    }
+}
+
+void G_SetLocalPlayers (int numplayers, int gamemode)
+{
+    int i;
+
+    localplayers = BETWEEN(1, MAXLOCALPLAYERS, numplayers);
+    netgame = LOCALGAME;
+    deathmatch = netgame ? BETWEEN(0, 3, gamemode) : 0;
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        playeringame[i] = i < localplayers;
+    }
+
+    consoleplayer = displayplayer = 0;
+
+    G_PrintLocalPlayers();
+}
+
+// [AYCDoom] the players of a loaded game: those of the savegame
+static void G_SetLocalPlayersFromSave (void)
+{
+    int numplayers = 1;
+
+    while (numplayers < MAXLOCALPLAYERS && playeringame[numplayers])
+    {
+        numplayers++;
+    }
+
+    localplayers = numplayers;
+    netgame = LOCALGAME;
+
+    if (!netgame)
+    {
+        deathmatch = 0;
+    }
+
+    consoleplayer = displayplayer = 0;
+
+    G_PrintLocalPlayers();
+}
+#endif
+
 //
 // G_DoLoadLevel 
 //
@@ -1107,7 +1385,12 @@ void G_DoLoadLevel (void)
     } 
 		 
     // [crispy] update the "singleplayer" variable
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local multiplayer game has no network to keep in sync
+    CheckCrispySingleplayer(!demorecording && !demoplayback && (!netgame || LOCALGAME));
+#else
     CheckCrispySingleplayer(!demorecording && !demoplayback && !netgame);
+#endif
 
     // [crispy] double ammo
     if (crispy->moreammo && !crispy->singleplayer)
@@ -1124,7 +1407,14 @@ void G_DoLoadLevel (void)
     {
         if (crispy->singleplayer)
         {
+#ifdef __LIBRETRO__
+            for (i = 0; i < localplayers; i++)
+            {
+                G_PlayerReborn(i);
+            }
+#else
             G_PlayerReborn(0);
+#endif
         }
         else if ((demoplayback || netdemo) && !singledemo)
         {
@@ -1164,6 +1454,9 @@ void G_DoLoadLevel (void)
     // [crispy] killough 5/13/98: in case netdemo has consoleplayer other than green
     ST_Start();
     HU_Start();
+#ifdef __LIBRETRO__
+    D_SplitStart();
+#endif
 
     if (testcontrols)
     {
@@ -1254,8 +1547,14 @@ boolean G_Responder (event_t* ev)
     }
  
     // allow spy mode changes even during the demo
+#ifdef __LIBRETRO__
+    // [AYCDoom] not in a local multiplayer game: every player has a view
+    if (gamestate == GS_LEVEL && ev->type == ev_keydown && !LOCALGAME
+     && ev->data1 == key_spy && (singledemo || !deathmatch) )
+#else
     if (gamestate == GS_LEVEL && ev->type == ev_keydown 
      && ev->data1 == key_spy && (singledemo || !deathmatch) )
+#endif
     {
 	// spy mode 
 	do 
@@ -1504,7 +1803,12 @@ void G_Ticker (void)
     }
     
     // [crispy] demo sync of revenant tracers and RNG (from prboom-plus)
+#ifdef __LIBRETRO__
+    // [AYCDoom] the menu pauses a local multiplayer game too
+    if (paused & 2 || (!demoplayback && menuactive && (!netgame || LOCALGAME)))
+#else
     if (paused & 2 || (!demoplayback && menuactive && !netgame))
+#endif
     {
         demostarttic++;
     }
@@ -1555,6 +1859,9 @@ void G_Ticker (void)
 	    if (netgame && !netdemo && !(gametic%ticdup) ) 
 	    { 
 		if (gametic > BACKUPTICS 
+#ifdef __LIBRETRO__
+		    && !LOCALGAME
+#endif
 		    && consistancy[i][buf] != cmd->consistancy) 
 		{ 
 		    I_Error ("consistency failure (%i should be %i)",
@@ -1629,8 +1936,13 @@ void G_Ticker (void)
 
     // [crispy] no pause at intermission screen during demo playback 
     // to avoid desyncs (from prboom-plus)
+#ifdef __LIBRETRO__
+    if ((paused & 2 || (!demoplayback && menuactive && (!netgame || LOCALGAME)))
+        && gamestate != GS_LEVEL)
+#else
     if ((paused & 2 || (!demoplayback && menuactive && !netgame)) 
         && gamestate != GS_LEVEL)
+#endif
     {
     return;
     }
@@ -1642,6 +1954,9 @@ void G_Ticker (void)
 	P_Ticker (); 
 	ST_Ticker (); 
 	AM_Ticker (); 
+#ifdef __LIBRETRO__
+	D_SplitTicker (); // [AYCDoom] the messages of the local players
+#endif
 	HU_Ticker ();            
 	break; 
 	 
@@ -1871,6 +2186,46 @@ void G_DeathMatchSpawnPlayer (int playernum)
     int				selections; 
 	 
     selections = deathmatch_p - deathmatchstarts; 
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local game on a map with few deathmatch starts: the
+    // player starts too
+    if (LOCALGAME && selections < 4)
+    {
+        mapthing_t spots[MAX_DM_STARTS + MAXPLAYERS];
+        int numspots = 0;
+
+        for (i = 0; i < selections; i++)
+        {
+            spots[numspots++] = deathmatchstarts[i];
+        }
+
+        for (i = 0; i < MAXPLAYERS; i++)
+        {
+            if (playerstartsingame[i])
+            {
+                spots[numspots++] = playerstarts[i];
+            }
+        }
+
+        if (numspots == 0)
+        {
+            I_Error ("No deathmatch or player starts on this map");
+        }
+
+        for (j = 0; j < 20; j++)
+        {
+            i = P_Random() % numspots;
+            if (G_CheckSpot (playernum, &spots[i]))
+            {
+                break;
+            }
+        }
+
+        spots[i].type = playernum + 1;
+        P_SpawnPlayer (&spots[i]);
+        return;
+    }
+#endif
     if (selections < 4) 
 	I_Error ("Only %i deathmatch spots, 4 required", selections); 
  
@@ -1940,6 +2295,11 @@ void G_DoReborn (int playernum)
 	// try to spawn at one of the other players spots 
 	for (i=0 ; i<MAXPLAYERS ; i++)
 	{
+#ifdef __LIBRETRO__
+	    // [AYCDoom] only the starts of this map's players
+	    if (LOCALGAME && i >= localplayers)
+		break;
+#endif
 	    if (G_CheckSpot (playernum, &playerstarts[i]) ) 
 	    { 
 		playerstarts[i].type = playernum+1;	// fake as other player 
@@ -2531,6 +2891,11 @@ void G_DoLoadGame (void)
     }
 
     savedleveltime = leveltime;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local multiplayer game goes on with its players
+    G_SetLocalPlayersFromSave();
+#endif
     
     // load a base level 
     G_InitNew (gameskill, gameepisode, gamemap); 
@@ -2701,6 +3066,9 @@ G_DeferedInitNew
     d_map = map; 
     G_ClearSavename();
     gameaction = ga_newgame; 
+#ifdef __LIBRETRO__
+    newgame_keepplayers = true;
+#endif
 
     // [crispy] if a new game is started during demo recording, start a new demo
     if (demorecording)
@@ -2725,6 +3093,20 @@ G_DeferedInitNew
 
 void G_DoNewGame (void) 
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] a new game has the players chosen in setup; restarting or
+    // skipping a level keeps those of the game in progress
+    int numplayers = local_players;
+    int gamemode = local_gamemode;
+
+    if (newgame_keepplayers && usergame && !demoplayback)
+    {
+        numplayers = localplayers;
+        gamemode = deathmatch;
+    }
+
+    newgame_keepplayers = false;
+#endif
     demoplayback = false; 
     netdemo = false;
     netgame = false;
@@ -2739,9 +3121,21 @@ void G_DoNewGame (void)
     nomonsters = false;
     */
     consoleplayer = 0;
+#ifdef __LIBRETRO__
+    G_SetLocalPlayers(numplayers, gamemode);
+#endif
     G_InitNew (d_skill, d_episode, d_map); 
     gameaction = ga_nothing; 
 } 
+
+#ifdef __LIBRETRO__
+// [AYCDoom] a new game started from the menu: the players chosen in setup
+void G_DeferedInitNewGame (skill_t skill, int episode, int map)
+{
+    G_DeferedInitNew(skill, episode, map);
+    newgame_keepplayers = false;
+}
+#endif
 
 
 void
@@ -3383,6 +3777,12 @@ void G_DoPlayDemo (void)
         consoleplayer = 0;
     }
     
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] a demo is not a local multiplayer game
+    localplayers = 1;
+    netgame = false;
+#endif
         
     for (i=0 ; i<MAXPLAYERS ; i++) 
 	playeringame[i] = *demo_p++; 

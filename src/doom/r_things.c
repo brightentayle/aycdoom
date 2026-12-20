@@ -980,6 +980,10 @@ void R_AddSprites (sector_t* sec)
 //
 
 boolean pspr_interp = true; // interpolate weapon bobbing
+#ifdef __LIBRETRO__
+// [AYCDoom] the same for each split screen view (false: not in its next frame)
+boolean pspr_interp_view[MAXSPLITVIEWS];
+#endif
 
 void R_DrawPSprite (pspdef_t* psp, psprnum_t psprnum) // [crispy] differentiate gun from flash sprites
 {
@@ -1020,14 +1024,23 @@ void R_DrawPSprite (pspdef_t* psp, psprnum_t psprnum) // [crispy] differentiate 
 	
     // [crispy] fix sprite offsets for mirrored sprites
     tx -= flip ? 2 * tx - spriteoffset[lump] + spritewidth[lump] : spriteoffset[lump];
+#ifdef __LIBRETRO__
+    // [AYCDoom] the scale of the view's weapon sprites (split screen)
+    x1 = (centerxfrac + FixedMul (tx,pspr_scale) ) >>FRACBITS;
+#else
     x1 = (centerxfrac + FixedMul (tx,pspritescale) ) >>FRACBITS;
+#endif
 
     // off the right side
     if (x1 > viewwidth)
 	return;		
 
     tx +=  spritewidth[lump];
+#ifdef __LIBRETRO__
+    x2 = ((centerxfrac + FixedMul (tx, pspr_scale) ) >>FRACBITS) - 1;
+#else
     x2 = ((centerxfrac + FixedMul (tx, pspritescale) ) >>FRACBITS) - 1;
+#endif
 
     // off the left side
     if (x2 < 0)
@@ -1041,6 +1054,20 @@ void R_DrawPSprite (pspdef_t* psp, psprnum_t psprnum) // [crispy] differentiate 
     vis->texturemid = (BASEYCENTER<<FRACBITS)+FRACUNIT/(2<<crispy->hires)-(psp->sy2-spritetopoffset[lump]);
     vis->x1 = x1 < 0 ? 0 : x1;
     vis->x2 = x2 >= viewwidth ? viewwidth-1 : x2;	
+#ifdef __LIBRETRO__
+    vis->scale = pspr_scale<<detailshift;
+    
+    if (flip)
+    {
+	vis->xiscale = -pspr_iscale;
+	vis->startfrac = spritewidth[lump]-1;
+    }
+    else
+    {
+	vis->xiscale = pspr_iscale;
+	vis->startfrac = 0;
+    }
+#else
     vis->scale = pspritescale<<detailshift;
     
     if (flip)
@@ -1053,6 +1080,7 @@ void R_DrawPSprite (pspdef_t* psp, psprnum_t psprnum) // [crispy] differentiate 
 	vis->xiscale = pspriteiscale;
 	vis->startfrac = 0;
     }
+#endif
     
     if (vis->x1 > x1)
 	vis->startfrac += vis->xiscale*(vis->x1-x1);
@@ -1093,6 +1121,73 @@ void R_DrawPSprite (pspdef_t* psp, psprnum_t psprnum) // [crispy] differentiate 
     }
 
     // interpolate weapon bobbing
+#ifdef __LIBRETRO__
+    // [AYCDoom] each split screen view its own
+    if (crispy->uncapped)
+    {
+        static int     oldx1_v[MAXSPLITVIEWS], x1_saved_v[MAXSPLITVIEWS];
+        static fixed_t oldtexturemid_v[MAXSPLITVIEWS], texturemid_saved_v[MAXSPLITVIEWS];
+        static int     oldlump_v[MAXSPLITVIEWS] = { -1, -1 };
+        static int     oldgametic_v[MAXSPLITVIEWS] = { -1, -1 };
+        const int      v = BETWEEN(0, MAXSPLITVIEWS - 1, r_viewindex);
+        int i;
+
+#define oldx1 oldx1_v[v]
+#define x1_saved x1_saved_v[v]
+#define oldtexturemid oldtexturemid_v[v]
+#define texturemid_saved texturemid_saved_v[v]
+#define oldlump oldlump_v[v]
+#define oldgametic oldgametic_v[v]
+
+        // A view change, a teleport...: none of the views interpolates.
+        if (!pspr_interp)
+        {
+            for (i = 0; i < MAXSPLITVIEWS; i++)
+            {
+                pspr_interp_view[i] = false;
+            }
+
+            pspr_interp = true;
+        }
+
+        if (oldgametic < gametic)
+        {
+            oldx1 = x1_saved;
+            oldtexturemid = texturemid_saved;
+            oldgametic = gametic;
+        }
+
+        x1_saved = vis->x1;
+        texturemid_saved = vis->texturemid;
+
+        if (lump == oldlump && pspr_interp_view[v])
+        {
+            int deltax = vis->x2 - vis->x1;
+            vis->x1 = LerpFixed(oldx1, vis->x1);
+            vis->x2 = vis->x1 + deltax;
+            vis->x2 = vis->x2 >= viewwidth ? viewwidth - 1 : vis->x2;
+            vis->texturemid = LerpFixed(oldtexturemid, vis->texturemid);
+        }
+        else
+        {
+            oldx1 = vis->x1;
+            oldtexturemid = vis->texturemid;
+            oldlump = lump;
+            pspr_interp_view[v] = true;
+        }
+
+#undef oldx1
+#undef x1_saved
+#undef oldtexturemid
+#undef texturemid_saved
+#undef oldlump
+#undef oldgametic
+    }
+
+    // [crispy] free look
+    // [AYCDoom] and the place of the weapon in a split screen view
+    vis->texturemid += FixedMul(((centery - pspr_centery) << FRACBITS), pspr_iscale) >> detailshift;
+#else
     if (crispy->uncapped)
     {
         static int     oldx1, x1_saved;
@@ -1129,6 +1224,7 @@ void R_DrawPSprite (pspdef_t* psp, psprnum_t psprnum) // [crispy] differentiate 
 
     // [crispy] free look
     vis->texturemid += FixedMul(((centery - viewheight / 2) << FRACBITS), pspriteiscale) >> detailshift;
+#endif
 
     R_DrawVisSprite (vis, vis->x1, vis->x2);
 }

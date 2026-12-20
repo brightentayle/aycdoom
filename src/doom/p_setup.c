@@ -46,6 +46,10 @@
 
 #include "p_mapformat.h" // [crispy] support extended node formats
 
+#ifdef __LIBRETRO__
+#include "d_split.h" // [AYCDoom] local multiplayer
+#endif
+
 void	P_SpawnMapThing (mapthing_t*	mthing);
 
 
@@ -485,6 +489,97 @@ void P_LoadNodes (int lump)
 }
 
 
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] A local multiplayer game on a map without the start of one
+// of the players (most maps made for single player): that player starts
+// next to player 1, on a free spot that player 1 could walk to.
+//
+
+void P_SpawnPlayer (mapthing_t *mthing);
+
+static fixed_t spotpath_z;
+static fixed_t spotpath_height;
+
+static boolean PIT_CheckSpotPath (intercept_t *in)
+{
+    line_t *li = in->d.line;
+
+    if (li->backsector == NULL || (li->flags & ML_BLOCKING))
+    {
+        return false;
+    }
+
+    P_LineOpening(li);
+
+    if (openrange < spotpath_height
+     || opentop - spotpath_z < spotpath_height
+     || openbottom - spotpath_z > 24*FRACUNIT)
+    {
+        return false;
+    }
+
+    return true;
+}
+
+static boolean P_SpawnNextToPlayer1 (int playernum)
+{
+    static const int angles[] = { 180, 90, 270, 135, 225, 45, 315, 0 };
+    static const int distances[] = { 48, 64, 96 };
+    mobj_t *const mo1 = players[0].mo;
+    const mapthing_t *const start = &playerstarts[0];
+    unsigned int d, a;
+
+    if (mo1 == NULL)
+    {
+        return false;
+    }
+
+    spotpath_z = mo1->z;
+    spotpath_height = mo1->height;
+
+    for (d = 0; d < arrlen(distances); d++)
+    {
+        for (a = 0; a < arrlen(angles); a++)
+        {
+            const angle_t angle = (ANG45 / 45) * ((start->angle + angles[a]) % 360);
+            const fixed_t x = mo1->x + distances[d]
+                            * finecosine[angle >> ANGLETOFINESHIFT];
+            const fixed_t y = mo1->y + distances[d]
+                            * finesine[angle >> ANGLETOFINESHIFT];
+            mapthing_t spot;
+
+            // A spot that player 1 could stand on...
+            if (!P_CheckPosition(mo1, x, y)
+             || tmceilingz - tmfloorz < mo1->height
+             || tmfloorz - mo1->z > 24*FRACUNIT)
+            {
+                continue;
+            }
+
+            // ...and walk to.
+            if (!P_PathTraverse(mo1->x, mo1->y, x, y, PT_ADDLINES,
+                                PIT_CheckSpotPath))
+            {
+                continue;
+            }
+
+            spot = *start;
+            spot.x = x >> FRACBITS;
+            spot.y = y >> FRACBITS;
+            spot.type = playernum + 1;
+
+            playerstarts[playernum] = spot;
+            P_SpawnPlayer(&spot);
+
+            return true;
+        }
+    }
+
+    return false;
+}
+#endif
+
 //
 // P_LoadThings
 //
@@ -496,6 +591,13 @@ void P_LoadThings (int lump)
     mapthing_t          spawnthing;
     int			numthings;
     boolean		spawn;
+#ifdef __LIBRETRO__
+    boolean		player1start;
+
+    // [AYCDoom] the starts of this map only (deathmatch games look at
+    // them too, see G_DeathMatchSpawnPlayer)
+    memset(playerstartsingame, 0, sizeof(playerstartsingame));
+#endif
 
     data = W_CacheLumpNum (lump,PU_STATIC);
     numthings = W_LumpLength (lump) / sizeof(mapthing_t);
@@ -539,10 +641,24 @@ void P_LoadThings (int lump)
 
     if (!deathmatch)
     {
+#ifdef __LIBRETRO__
+        player1start = playerstartsingame[0];
+#endif
         for (i = 0; i < MAXPLAYERS; i++)
         {
             if (playeringame[i] && !playerstartsingame[i])
             {
+#ifdef __LIBRETRO__
+                if (LOCALGAME && i > 0 && player1start
+                 && P_SpawnNextToPlayer1(i))
+                {
+                    continue;
+                }
+                if (LOCALGAME && i > 0)
+                {
+                    I_Error("P_LoadThings: Player %d start missing, and no room next to player 1", i + 1);
+                }
+#endif
                 I_Error("P_LoadThings: Player %d start missing (vanilla crashes here)", i + 1);
             }
             playerstartsingame[i] = false;

@@ -48,6 +48,14 @@ typedef struct
     // Run the menu (runs independently of the game).
 
     void (*RunMenu)();
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Local multiplayer: how many players can share this
+    // machine, and the ticcmd of the nth of them after the console
+    // player (n > 0).
+    int max_local_players;
+    void (*BuildLocalTiccmd)(ticcmd_t *cmd, int maketic, int n);
+#endif
 } loop_interface_t;
 
 // Register callback functions for the main loop code to use.

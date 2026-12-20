@@ -213,26 +213,48 @@ static void SetPane(uint8_t r, uint8_t g, uint8_t b, int alpha)
     pane_active = alpha > 0;
 }
 
-void I_SetPalette(int palette)
+// The pane of one of PLAYPAL's palettes (alpha 0: none).
+static void PaneFor(int palette, uint32_t *color, int *alpha)
 {
     switch (palette)
     {
         case 0:
-            pane_active = false;
+            *color = 0;
+            *alpha = 0;
             break;
         case 1: case 2: case 3: case 4:
         case 5: case 6: case 7: case 8:
-            SetPane(0xff, 0x00, 0x00, 0xff * palette / 9);
+            *color = I_MapRGB(0xff, 0x00, 0x00);
+            *alpha = 0xff * palette / 9;
             break;
         case 9: case 10: case 11: case 12:
-            SetPane(0xd7, 0xba, 0x45, 0xff * (palette - 8) / 8);
+            *color = I_MapRGB(0xd7, 0xba, 0x45);
+            *alpha = 0xff * (palette - 8) / 8;
             break;
         case 13:
-            SetPane(0x00, 0xff, 0x00, 0xff * 125 / 1000);
+            *color = I_MapRGB(0x00, 0xff, 0x00);
+            *alpha = 0xff * 125 / 1000;
             break;
         default:
             I_Error("Unknown palette: %d!\n", palette);
             break;
+    }
+}
+
+void I_SetPalette(int palette)
+{
+    uint32_t color;
+    int alpha;
+
+    PaneFor(palette, &color, &alpha);
+
+    if (alpha > 0)
+    {
+        SetPane((color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff, alpha);
+    }
+    else
+    {
+        pane_active = false;
     }
 }
 
@@ -463,6 +485,99 @@ void I_ShutdownGraphics(void)
     out_buffer = NULL;
 }
 
+// [AYCDoom] the views of a split screen and their palettes
+static i_viewpalette_t view_palettes[I_MAX_VIEWPALETTES];
+static int num_view_palettes;
+
+void I_SetViewPalettes(const i_viewpalette_t *views, int count)
+{
+    int i;
+
+    num_view_palettes = 0;
+
+    for (i = 0; i < count && i < I_MAX_VIEWPALETTES; i++)
+    {
+        i_viewpalette_t v = views[i];
+
+        // inside the screen
+        if (v.x < 0) { v.w += v.x; v.x = 0; }
+        if (v.y < 0) { v.h += v.y; v.y = 0; }
+        if (v.x + v.w > SCREENWIDTH) v.w = SCREENWIDTH - v.x;
+        if (v.y + v.h > SCREENHEIGHT) v.h = SCREENHEIGHT - v.y;
+
+        if (v.w > 0 && v.h > 0 && v.palette > 0 && v.palette <= 13)
+        {
+            view_palettes[num_view_palettes++] = v;
+        }
+    }
+}
+
+// The views of a split screen that have a palette of their own, converted
+// again with it.
+static void ConvertViews(void)
+{
+    int n;
+
+    for (n = 0; n < num_view_palettes; n++)
+    {
+        const i_viewpalette_t *const v = &view_palettes[n];
+        int x, y;
+#ifndef CRISPY_TRUECOLOR
+        uint32_t xrgb[256];
+        const byte *pal = (const byte *) W_CacheLumpName(DEH_String("PLAYPAL"),
+                                                         PU_CACHE)
+                        + v->palette * 768;
+        int i;
+
+        for (i = 0; i < 256; ++i, pal += 3)
+        {
+            xrgb[i] = ((uint32_t) (gamma2table[crispy->gamma][pal[0]] & ~3) << 16)
+                    | ((uint32_t) (gamma2table[crispy->gamma][pal[1]] & ~3) << 8)
+                    | (gamma2table[crispy->gamma][pal[2]] & ~3);
+        }
+
+        for (y = v->y; y < v->y + v->h; ++y)
+        {
+            const pixel_t *src = I_VideoBuffer + y * SCREENWIDTH + v->x;
+            uint32_t *dest = out_buffer + y * SCREENWIDTH + v->x;
+
+            for (x = 0; x < v->w; ++x)
+            {
+                dest[x] = xrgb[src[x]];
+            }
+        }
+#else
+        uint32_t color;
+        int alpha;
+        uint32_t a, ia, pr, pg, pb;
+
+        PaneFor(v->palette, &color, &alpha);
+
+        a = alpha;
+        ia = 255 - alpha;
+        pr = (color >> 16) & 0xff;
+        pg = (color >> 8) & 0xff;
+        pb = color & 0xff;
+
+        for (y = v->y; y < v->y + v->h; ++y)
+        {
+            const pixel_t *src = I_VideoBuffer + y * SCREENWIDTH + v->x;
+            uint32_t *dest = out_buffer + y * SCREENWIDTH + v->x;
+
+            for (x = 0; x < v->w; ++x)
+            {
+                const uint32_t c = src[x];
+                const uint32_t r = (((c >> 16) & 0xff) * ia + pr * a) / 255;
+                const uint32_t g = (((c >> 8) & 0xff) * ia + pg * a) / 255;
+                const uint32_t b = ((c & 0xff) * ia + pb * a) / 255;
+
+                dest[x] = (r << 16) | (g << 8) | b;
+            }
+        }
+#endif
+    }
+}
+
 static void ConvertFrame(void)
 {
     const unsigned count = SCREENWIDTH * SCREENHEIGHT;
@@ -511,6 +626,8 @@ static void ConvertFrame(void)
         }
     }
 #endif
+
+    ConvertViews();
 
     out_width = SCREENWIDTH;
     out_height = SCREENHEIGHT;

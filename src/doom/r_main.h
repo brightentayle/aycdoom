@@ -204,5 +204,16 @@ void R_SetViewSize (int blocks, int detail);
 void R_InitColormaps(void);
 void R_ExecuteSetViewSize(void);
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Local multiplayer: split screen views (see r_main.c).
+#define MAXSPLITVIEWS 2 // MAXLOCALPLAYERS (d_split.h)
+extern boolean r_splitview;
+extern int r_viewindex;
+extern fixed_t pspr_scale;
+extern fixed_t pspr_iscale;
+extern int pspr_centery;
+void R_SetSplitViewSize(int width, int height);
+#endif
+
 
 #endif

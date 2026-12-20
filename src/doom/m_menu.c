@@ -67,6 +67,9 @@
 #include "v_trans.h" // [crispy] colored "invert mouse" message
 
 #include "d_pwad.h" // [crispy] kex secret level
+#ifdef __LIBRETRO__
+#include "d_split.h" // [AYCDoom] local multiplayer
+#endif
 
 //
 // defaulted values
@@ -980,7 +983,12 @@ void M_LoadSelect(int choice)
 void M_LoadGame (int choice)
 {
     // [crispy] allow loading game while multiplayer demo playback
+#ifdef __LIBRETRO__
+    // [AYCDoom] and in a local multiplayer game
+    if (netgame && !demoplayback && !LOCALGAME)
+#else
     if (netgame && !demoplayback)
+#endif
     {
 	M_StartMessage(DEH_String(LOADNET),NULL,false);
 	return;
@@ -1209,7 +1217,11 @@ void M_QuickLoadResponse(int key)
 void M_QuickLoad(void)
 {
     // [crispy] allow quickloading game while multiplayer demo playback
+#ifdef __LIBRETRO__
+    if (netgame && !demoplayback && !LOCALGAME)
+#else
     if (netgame && !demoplayback)
+#endif
     {
 	M_StartMessage(DEH_String(QLOADNET),NULL,false);
 	return;
@@ -1355,7 +1367,11 @@ void M_NewGame(int choice)
 	return;
     }
 
+#ifdef __LIBRETRO__
+    if (netgame && !demoplayback && !LOCALGAME)
+#else
     if (netgame && !demoplayback)
+#endif
     {
 	M_StartMessage(DEH_String(NEWGAME),NULL,false);
 	return;
@@ -1395,7 +1411,11 @@ void M_VerifyNightmare(int key)
     if (key != key_menu_confirm && key != key_menu_forward)
 	return;
 		
+#ifdef __LIBRETRO__
+    G_DeferedInitNewGame(nightmare,epi+1,1);
+#else
     G_DeferedInitNew(nightmare,epi+1,1);
+#endif
     M_ClearMenus ();
 }
 
@@ -1407,7 +1427,11 @@ void M_ChooseSkill(int choice)
 	return;
     }
 	
+#ifdef __LIBRETRO__
+    G_DeferedInitNewGame(choice,epi+1,1);
+#else
     G_DeferedInitNew(choice,epi+1,1);
+#endif
     M_ClearMenus ();
 }
 
@@ -1839,7 +1863,11 @@ void M_EndGame(int choice)
 	return;
     }
 	
+#ifdef __LIBRETRO__
+    if (netgame && !LOCALGAME)
+#else
     if (netgame)
+#endif
     {
 	M_StartMessage(DEH_String(NETEND),NULL,false);
 	return;
@@ -2414,6 +2442,32 @@ static int G_GotoNextLevel(void)
 // CONTROL PANEL
 //
 
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] M_LocalPadResponder
+// The gamepad of player 2 of a local multiplayer game works the menu like
+// player 1's: it opens and closes it, moves through it, confirms and goes
+// back. The game itself does not see these events (G_BuildLocalTiccmd
+// reads the gamepad).
+//
+void M_LocalPadResponder (event_t *ev)
+{
+    event_t padev;
+
+    if (!LOCALGAME)
+    {
+        return;
+    }
+
+    padev = *ev;
+    padev.type = ev_joystick;
+    padev.data2 = padev.data3 = padev.data4 = padev.data5 = 0;
+
+    M_Responder(&padev);
+}
+
+#endif
+
 //
 // M_Responder
 //
@@ -2921,7 +2975,11 @@ boolean M_Responder (event_t* ev)
         // [crispy] those two can be considered as shortcuts for the IDCLEV cheat
         // and should be treated as such, i.e. add "if (!netgame)"
         // hovewer, allow while multiplayer demos
+#ifdef __LIBRETRO__
+        else if ((!netgame || netdemo || LOCALGAME) && key != 0 && key == key_menu_reloadlevel)
+#else
         else if ((!netgame || netdemo) && key != 0 && key == key_menu_reloadlevel)
+#endif
         {
 	    if (demoplayback)         
 	    {
@@ -2939,7 +2997,11 @@ boolean M_Responder (event_t* ev)
 	    if (G_ReloadLevel())
 		return true;
         }
+#ifdef __LIBRETRO__
+        else if ((!netgame || netdemo || LOCALGAME) && key != 0 && key == key_menu_nextlevel)
+#else
         else if ((!netgame || netdemo) && key != 0 && key == key_menu_nextlevel)
+#endif
         {
 	    if (demoplayback)
 	    {

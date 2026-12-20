@@ -44,6 +44,7 @@
 #include "m_menu.h"
 #include "m_misc.h"
 #include "r_skins.h"
+#include "d_split.h"
 
 #include "lr_private.h"
 #include "lr_txt.h"
@@ -285,8 +286,11 @@ typedef struct
     int vanilla_savegame_limit;
     int vanilla_demo_limit;
 
-    // Gameplay
-    char skin[SKIN_NAME_LEN];
+    // Skins: players 1 and 2
+    char skin[2][SKIN_NAME_LEN];
+
+    // Multiplayer
+    split_layout_t split2p;
 } core_options_t;
 
 static core_options_t options;
@@ -424,8 +428,13 @@ static void ReadCoreOptions(core_options_t *o)
         o->mouse_accel_y = 1.0f;
     }
 
-    // Gameplay
-    M_StringCopy(o->skin, OptionValue("aycdoom_skin"), sizeof(o->skin));
+    // Skins
+    M_StringCopy(o->skin[0], OptionValue("aycdoom_skin"), sizeof(o->skin[0]));
+    M_StringCopy(o->skin[1], OptionValue("aycdoom_skin_p2"), sizeof(o->skin[1]));
+
+    // Multiplayer
+    o->split2p = !strcmp(OptionValue("aycdoom_split2p"), "vertical")
+               ? SPLIT_VERTICAL : SPLIT_HORIZONTAL;
 
     // HUD/Menus
     value = OptionValue("aycdoom_menulayout");
@@ -484,7 +493,10 @@ static void ApplySimpleOptions(const core_options_t *o)
     vanilla_demo_limit = o->vanilla_demo_limit;
 
     M_SetMainMenuLayout(o->menu_layout);
-    R_SetPlayerSkin(0, o->skin);
+    R_SetPlayerSkin(0, o->skin[0]);
+    R_SetPlayerSkin(1, o->skin[1]);
+
+    split_layout_2p = o->split2p;
 
     LR_InputApplyOptions();
 }
@@ -766,25 +778,12 @@ static void AddSkinValue(const char *value, const char *label, void *data)
     }
 }
 
-// Lists the skins of a folder (NULL: none) as the values of the "Player
-// Skin" option, after "default".
+// Lists the skins of a folder (NULL: none) as the values of the "Player 1
+// Skin" and "Player 2 Skin" options, after "default".
 static void ListSkinValues(const char *dir)
 {
     struct retro_core_option_v2_definition *def;
     int i;
-
-    for (def = option_defs_us; def->key != NULL; def++)
-    {
-        if (!strcmp(def->key, "aycdoom_skin"))
-        {
-            break;
-        }
-    }
-
-    if (def->key == NULL)
-    {
-        return;
-    }
 
     free(listed_skins_dir);
     listed_skins_dir = dir != NULL ? M_StringDuplicate(dir) : NULL;
@@ -795,14 +794,22 @@ static void ListSkinValues(const char *dir)
         R_ListSkins(dir, AddSkinValue, NULL);
     }
 
-    for (i = 0; i < num_skin_values; i++)
+    for (def = option_defs_us; def->key != NULL; def++)
     {
-        def->values[i + 1].value = skin_values[i];
-        def->values[i + 1].label = skin_labels[i];
-    }
+        if (strcmp(def->key, "aycdoom_skin") && strcmp(def->key, "aycdoom_skin_p2"))
+        {
+            continue;
+        }
 
-    def->values[num_skin_values + 1].value = NULL;
-    def->values[num_skin_values + 1].label = NULL;
+        for (i = 0; i < num_skin_values; i++)
+        {
+            def->values[i + 1].value = skin_values[i];
+            def->values[i + 1].label = skin_labels[i];
+        }
+
+        def->values[num_skin_values + 1].value = NULL;
+        def->values[num_skin_values + 1].label = NULL;
+    }
 }
 
 // Called by D_DoomMain().

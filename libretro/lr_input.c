@@ -51,6 +51,7 @@
 #include "m_fixed.h"
 #include "m_misc.h"
 
+#include "d_split.h"
 #include "lr_private.h"
 #include "lr_txt.h"
 
@@ -707,39 +708,44 @@ static padkey_t padkeys[] =
     { RETRO_DEVICE_ID_JOYPAD_L3, &key_toggleautorun,  0 }, // Toggle always run
 };
 
-static void PollGamepad(void)
+static void ReadPad(unsigned port, padstate_t *state)
 {
     unsigned id;
 
-    pad.buttons = 0;
+    state->buttons = 0;
 
     if (have_bitmasks)
     {
-        pad.buttons = (uint32_t) input_state_cb(0, RETRO_DEVICE_JOYPAD, 0,
-                                                RETRO_DEVICE_ID_JOYPAD_MASK);
+        state->buttons = (uint32_t) input_state_cb(port, RETRO_DEVICE_JOYPAD, 0,
+                                                   RETRO_DEVICE_ID_JOYPAD_MASK);
     }
     else
     {
         for (id = 0; id <= RETRO_DEVICE_ID_JOYPAD_R3; ++id)
         {
-            if (input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, id))
+            if (input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, id))
             {
-                pad.buttons |= PAD_BIT(id);
+                state->buttons |= PAD_BIT(id);
             }
         }
     }
 
+    state->lx = input_state_cb(port, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
+                               RETRO_DEVICE_ID_ANALOG_X);
+    state->ly = input_state_cb(port, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
+                               RETRO_DEVICE_ID_ANALOG_Y);
+    state->rx = input_state_cb(port, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT,
+                               RETRO_DEVICE_ID_ANALOG_X);
+    state->ry = input_state_cb(port, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT,
+                               RETRO_DEVICE_ID_ANALOG_Y);
+}
+
+static void PollGamepad(void)
+{
+    ReadPad(0, &pad);
+
     pad_ignored_buttons &= pad.buttons;
     pad.buttons &= ~pad_ignored_buttons;
-
-    pad.lx = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
-                            RETRO_DEVICE_ID_ANALOG_X);
-    pad.ly = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
-                            RETRO_DEVICE_ID_ANALOG_Y);
-    pad.rx = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT,
-                            RETRO_DEVICE_ID_ANALOG_X);
-    pad.ry = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT,
-                            RETRO_DEVICE_ID_ANALOG_Y);
 }
 
 static boolean PadPressed(unsigned id)
@@ -919,6 +925,137 @@ static void PostGamepadEvent(void)
     D_PostEvent(&ev);
 }
 
+// ---------------------------------------------------------------------
+// The gamepad of player 2 (port 2), in a local multiplayer game
+// ---------------------------------------------------------------------
+
+static boolean pad2_enabled = true;
+static padstate_t pad2;
+static uint32_t pad2_prev_buttons;
+
+// Menu presses (VB_FIRE confirm, VB_USE back, VB_MENU), latched until
+// the menu has seen them, as player 1's.
+static unsigned int latched2_vbuttons;
+
+static void ClearLocalPad(void)
+{
+    memset(&localpads[1], 0, sizeof(localpads[1]));
+}
+
+// Fills in localpads[1] for G_BuildLocalTiccmd, or latches the presses
+// that work the menu.
+static void UpdateLocalPad(void)
+{
+    localpad_t *const lp = &localpads[1];
+    const uint32_t buttons = pad2.buttons;
+    const uint32_t pressed = buttons & ~pad2_prev_buttons;
+    unsigned int held = 0;
+    fixed_t dpad_x = 0, dpad_y = 0;
+
+#define HELD(id)    ((buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_ ## id)) != 0)
+#define PRESSED(id) ((pressed & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_ ## id)) != 0)
+
+    if (PRESSED(START))
+    {
+        latched2_vbuttons |= 1u << VB_MENU;
+    }
+
+    if (menuactive)
+    {
+        // B confirms, A goes back.
+        if (PRESSED(B)) latched2_vbuttons |= 1u << VB_FIRE;
+        if (PRESSED(A)) latched2_vbuttons |= 1u << VB_USE;
+
+        ClearLocalPad();
+        return;
+    }
+
+    // The same buttons as player 1's gamepad.
+    if (HELD(R2))  held |= LP_FIRE;
+    if (HELD(B))   held |= LP_USE;
+    if (HELD(Y))   held |= LP_STRAFE;
+    if (HELD(L2))  held |= LP_RUN;
+    if (HELD(A))   held |= LP_JUMP;
+    if (HELD(X))   held |= LP_CENTERVIEW;
+
+    if (PRESSED(L))      lp->pressed |= LP_PREVWEAPON;
+    if (PRESSED(R))      lp->pressed |= LP_NEXTWEAPON;
+    if (PRESSED(X))      lp->pressed |= LP_CENTERVIEW;
+    if (PRESSED(L3))     lp->pressed |= LP_AUTORUN;
+    if (PRESSED(SELECT)) lp->pressed |= LP_AUTOMAP;
+
+    if (HELD(UP))    dpad_y -= FRACUNIT;
+    if (HELD(DOWN))  dpad_y += FRACUNIT;
+    if (HELD(LEFT))  dpad_x -= FRACUNIT;
+    if (HELD(RIGHT)) dpad_x += FRACUNIT;
+
+#undef HELD
+#undef PRESSED
+
+    lp->held = held;
+    lp->turn = BETWEEN(-FRACUNIT, FRACUNIT, AxisToFixed(pad2.rx) + dpad_x);
+    lp->move = BETWEEN(-FRACUNIT, FRACUNIT, AxisToFixed(pad2.ly) + dpad_y);
+    lp->strafe = AxisToFixed(pad2.lx);
+    lp->look = AxisToFixed(pad2.ry);
+
+    if (lr_input_options.invert_look)
+    {
+        lp->look = -lp->look;
+    }
+}
+
+static void PollLocalPad(void)
+{
+    if (!pad2_enabled || !LOCALGAME)
+    {
+        memset(&pad2, 0, sizeof(pad2));
+        pad2_prev_buttons = 0;
+        latched2_vbuttons = 0;
+        ClearLocalPad();
+        return;
+    }
+
+    ReadPad(1, &pad2);
+    UpdateLocalPad();
+    pad2_prev_buttons = pad2.buttons;
+}
+
+// Player 2 in the menu (M_LocalPadResponder): opening it, and while it is
+// open, moving through it, confirming and going back.
+static void PostLocalPadEvent(void)
+{
+    event_t ev;
+    int dpad = JOY_DIR_NONE;
+
+    if (!menuactive && !(latched2_vbuttons & (1u << VB_MENU)))
+    {
+        latched2_vbuttons = 0;
+        return;
+    }
+
+    if (pad2.buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_UP))    dpad |= JOY_DIR_UP;
+    if (pad2.buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_DOWN))  dpad |= JOY_DIR_DOWN;
+    if (pad2.buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_LEFT))  dpad |= JOY_DIR_LEFT;
+    if (pad2.buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_RIGHT)) dpad |= JOY_DIR_RIGHT;
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = ev_localpad;
+    ev.data1 = (int) latched2_vbuttons;
+    ev.data6 = (dpad << DPAD_SHIFT)
+             | (StickDirections(pad2.lx, pad2.ly) << LSTICK_SHIFT)
+             | (StickDirections(pad2.rx, pad2.ry) << RSTICK_SHIFT);
+
+    latched2_vbuttons = 0;
+
+    // Nothing to tell the menu.
+    if (ev.data1 == 0 && ev.data6 == 0)
+    {
+        return;
+    }
+
+    D_PostEvent(&ev);
+}
+
 static void ReleaseGamepad(void)
 {
     event_t ev;
@@ -927,6 +1064,11 @@ static void ReleaseGamepad(void)
     pad_prev_buttons = 0;
     latched_vbuttons = 0;
     UpdatePadKeys(false);
+
+    memset(&pad2, 0, sizeof(pad2));
+    pad2_prev_buttons = 0;
+    latched2_vbuttons = 0;
+    ClearLocalPad();
 
     memset(&ev, 0, sizeof(ev));
     ev.type = ev_joystick;
@@ -968,9 +1110,17 @@ void I_StartTic(void)
         I_ReadMouse();
     }
 
-    if (pad_enabled && joywait < (unsigned int) I_GetTime())
+    if (joywait < (unsigned int) I_GetTime())
     {
-        PostGamepadEvent();
+        if (pad_enabled)
+        {
+            PostGamepadEvent();
+        }
+
+        if (pad2_enabled && LOCALGAME)
+        {
+            PostLocalPadEvent();
+        }
     }
 }
 
@@ -1068,6 +1218,27 @@ void LR_InputSetDevice(unsigned port, unsigned device)
 {
     boolean enabled = device != RETRO_DEVICE_NONE;
 
+    if (port == 1)
+    {
+        if (enabled != pad2_enabled)
+        {
+            LR_Log(RETRO_LOG_INFO, "Player 2 gamepad: %s\n",
+                   enabled ? "on" : "off (device type None)");
+
+            if (!enabled)
+            {
+                memset(&pad2, 0, sizeof(pad2));
+                pad2_prev_buttons = 0;
+                latched2_vbuttons = 0;
+                ClearLocalPad();
+            }
+
+            pad2_enabled = enabled;
+        }
+
+        return;
+    }
+
     if (port != 0)
     {
         return;
@@ -1096,44 +1267,55 @@ void LR_InputRegisterControls(void)
         { "Gamepad", LR_DEVICE_GAMEPAD },
     };
 
+    // Port 2: player 2 of a local multiplayer game (Setup: Local players).
+    static const struct retro_controller_description port2_types[] =
+    {
+        { "Gamepad", LR_DEVICE_GAMEPAD },
+    };
+
     static const struct retro_controller_info ports[] =
     {
         { port1_types, 1 },
+        { port2_types, 1 },
         { NULL, 0 },
     };
 
-#define DESC(id, text) \
-    { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_ ## id, text }
-#define ADESC(index, axis, text) \
-    { 0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_ ## index, \
+#define DESC(port, id, text) \
+    { port, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_ ## id, text }
+#define ADESC(port, index, axis, text) \
+    { port, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_ ## index, \
       RETRO_DEVICE_ID_ANALOG_ ## axis, text }
+#define PORT_DESCRIPTORS(port) \
+        DESC(port, UP,     "Move Forward"), \
+        DESC(port, DOWN,   "Move Backward"), \
+        DESC(port, LEFT,   "Turn Left"), \
+        DESC(port, RIGHT,  "Turn Right"), \
+        DESC(port, B,      "Use / Open (menu: select)"), \
+        DESC(port, A,      "Jump (menu: back)"), \
+        DESC(port, Y,      "Strafe On (hold)"), \
+        DESC(port, X,      "Center View"), \
+        DESC(port, SELECT, "Automap"), \
+        DESC(port, START,  "Menu"), \
+        DESC(port, L,      "Previous Weapon"), \
+        DESC(port, R,      "Next Weapon"), \
+        DESC(port, L2,     "Run (hold)"), \
+        DESC(port, R2,     "Fire"), \
+        DESC(port, L3,     "Toggle Always Run"), \
+        ADESC(port, LEFT,  X, "Strafe Left / Right"), \
+        ADESC(port, LEFT,  Y, "Move Forward / Backward"), \
+        ADESC(port, RIGHT, X, "Turn Left / Right"), \
+        ADESC(port, RIGHT, Y, "Look Up / Down")
 
     static const struct retro_input_descriptor descriptors[] =
     {
-        DESC(UP,     "Move Forward"),
-        DESC(DOWN,   "Move Backward"),
-        DESC(LEFT,   "Turn Left"),
-        DESC(RIGHT,  "Turn Right"),
-        DESC(B,      "Use / Open (menu: select)"),
-        DESC(A,      "Jump (menu: back)"),
-        DESC(Y,      "Strafe On (hold)"),
-        DESC(X,      "Center View"),
-        DESC(SELECT, "Automap"),
-        DESC(START,  "Menu"),
-        DESC(L,      "Previous Weapon"),
-        DESC(R,      "Next Weapon"),
-        DESC(L2,     "Run (hold)"),
-        DESC(R2,     "Fire"),
-        DESC(L3,     "Toggle Always Run"),
-        ADESC(LEFT,  X, "Strafe Left / Right"),
-        ADESC(LEFT,  Y, "Move Forward / Backward"),
-        ADESC(RIGHT, X, "Turn Left / Right"),
-        ADESC(RIGHT, Y, "Look Up / Down"),
+        PORT_DESCRIPTORS(0),
+        PORT_DESCRIPTORS(1),
         { 0, 0, 0, 0, NULL },
     };
 
 #undef DESC
 #undef ADESC
+#undef PORT_DESCRIPTORS
 
     lr_environ_cb(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, (void *) ports);
     lr_environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, (void *) descriptors);
@@ -1158,6 +1340,8 @@ void LR_InputPoll(void)
         UpdatePadKeys(!menuactive);
         pad_prev_buttons = pad.buttons;
     }
+
+    PollLocalPad();
 
     if (kbm_enabled)
     {

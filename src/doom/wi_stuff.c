@@ -48,6 +48,14 @@
 #include "wi_stuff.h"
 
 #include "d_pwad.h" // [crispy] kex secret level
+#ifdef __LIBRETRO__
+#include "d_split.h"
+
+// [AYCDoom] the players of a local game are all marked as "you"
+#define WI_IsMe(i) ((i) == me || IS_SPLIT_PLAYER(&players[i]))
+#else
+#define WI_IsMe(i) ((i) == me)
+#endif
 
 //
 // Data needed to add patches to full screen intermission pics.
@@ -1098,7 +1106,7 @@ void WI_drawDeathmatchStats(void)
 			y,
 			p[i]);
 
-	    if (i == me)
+	    if (WI_IsMe(i))
 	    {
 		V_DrawPatch(x-SHORT(p[i]->width)/2,
 			    DM_MATRIXY - WI_SPACINGY,
@@ -1369,7 +1377,7 @@ void WI_drawNetgameStats(void)
 	x = NG_STATSX;
 	V_DrawPatch(x-SHORT(p[i]->width), y, p[i]);
 
-	if (i == me)
+	if (WI_IsMe(i))
 	    V_DrawPatch(x-SHORT(p[i]->width), y, star);
 
 	x += NG_SPACINGX;

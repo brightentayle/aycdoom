@@ -2661,6 +2661,26 @@ static default_t extra_defaults_list[] =
     //
 
     CONFIG_VARIABLE_INT(crispy_widescreen),
+
+#ifdef __LIBRETRO__
+    //!
+    // @game doom
+    //
+    // [AYCDoom] Number of players sharing the screen (1 or 2) when a
+    // game starts.
+    //
+
+    CONFIG_VARIABLE_INT(local_players),
+
+    //!
+    // @game doom
+    //
+    // [AYCDoom] Game mode of a local multiplayer game: 0 = co-operative,
+    // 1 = deathmatch, 2 = deathmatch 2.0, 3 = deathmatch 3.0.
+    //
+
+    CONFIG_VARIABLE_INT(local_gamemode),
+#endif
 };
 
 static default_collection_t extra_defaults =

@@ -33,6 +33,9 @@
 #include "s_musinfo.h"
 #include "z_zone.h"
 #include "a11y.h"
+#ifdef __LIBRETRO__
+#include "d_split.h" // [AYCDoom] local multiplayer
+#endif
 
 #define MAX_LINE_LEN 260
 #define MAX_STRING_LEN 80
@@ -458,6 +461,31 @@ static void P_ReadMusInfo (const char *key)
 	}
 }
 
+#ifdef __LIBRETRO__
+// [AYCDoom] the game mode of a local multiplayer game; the players are
+// in the savegame header
+
+static void P_WriteDeathmatch (const char *key)
+{
+	if (LOCALGAME && deathmatch)
+	{
+		M_snprintf(line, MAX_LINE_LEN, "%s %d\n", key, deathmatch);
+		fputs(line, save_stream);
+	}
+}
+
+static void P_ReadDeathmatch (const char *key)
+{
+	int value;
+
+	if (sscanf(line, "%s %d", string, &value) == 2 &&
+	    !strncmp(string, key, MAX_STRING_LEN))
+	{
+		deathmatch = BETWEEN(0, 3, value);
+	}
+}
+#endif
+
 typedef struct
 {
 	const char *key;
@@ -482,6 +510,9 @@ static const extsavegdata_t extsavegdata[] =
 	{"markpoints", P_WriteMarkPoints, P_ReadMarkPoints, 1},
 	{"playerslookdir", P_WritePlayersLookdir, P_ReadPlayersLookdir, 1},
 	{"musinfo", P_WriteMusInfo, P_ReadMusInfo, 0},
+#ifdef __LIBRETRO__
+	{"deathmatch", P_WriteDeathmatch, P_ReadDeathmatch, 0},
+#endif
 };
 
 void P_WriteExtendedSaveGameData (void)

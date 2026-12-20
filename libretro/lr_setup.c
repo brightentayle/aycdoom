@@ -100,12 +100,79 @@ void SetPlayerNameDefault(void)
     }
 }
 
+//
+// [AYCDoom] Local multiplayer (main menu): the players sharing the screen
+// when a game starts and the game mode of a local multiplayer game,
+// setup's copies of the game's local_players and local_gamemode (see
+// src/doom/d_split.h).
+//
+
+#define SETUP_MAX_LOCAL_PLAYERS 2
+
+static int setup_local_players = 1;
+static int setup_local_gamemode = 0;
+static int local_players_index;
+
+// The game modes of a network game (multiplayer.c).
+static const char *local_gamemodes[] =
+{
+    "Co-operative", "Deathmatch", "Deathmatch 2.0", "Deathmatch 3.0",
+};
+
+static const char *local_player_counts[SETUP_MAX_LOCAL_PLAYERS] =
+{
+    "1", "2",
+};
+
+static void LocalPlayersChanged(TXT_UNCAST_ARG(widget), void *user_data)
+{
+    setup_local_players = local_players_index + 1;
+}
+
+txt_table_t *LocalMultiplayerTable(void)
+{
+    txt_table_t *table;
+    txt_dropdown_list_t *players;
+
+    if (setup_local_players < 1 || setup_local_players > SETUP_MAX_LOCAL_PLAYERS)
+    {
+        setup_local_players = 1;
+    }
+
+    if (setup_local_gamemode < 0
+     || setup_local_gamemode >= (int) arrlen(local_gamemodes))
+    {
+        setup_local_gamemode = 0;
+    }
+
+    local_players_index = setup_local_players - 1;
+
+    table = TXT_NewTable(2);
+    TXT_SetColumnWidths(table, 14, 16);
+
+    TXT_AddWidgets(table,
+                   TXT_NewLabel("Local players"),
+                   players = TXT_NewDropdownList(&local_players_index,
+                                                 local_player_counts,
+                                                 SETUP_MAX_LOCAL_PLAYERS),
+                   TXT_NewLabel("Game mode"),
+                   TXT_NewDropdownList(&setup_local_gamemode, local_gamemodes,
+                                       arrlen(local_gamemodes)),
+                   NULL);
+
+    TXT_SignalConnect(players, "changed", LocalPlayersChanged, NULL);
+
+    return table;
+}
+
 void BindMultiplayerVariables(void)
 {
     char buf[15];
     int i;
 
     M_BindStringVariable("player_name", &net_player_name);
+    M_BindIntVariable("local_players", &setup_local_players);
+    M_BindIntVariable("local_gamemode", &setup_local_gamemode);
 
     for (i = 0; i < 10; ++i)
     {

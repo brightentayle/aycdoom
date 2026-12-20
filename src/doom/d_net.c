@@ -36,6 +36,10 @@
 
 #include "d_loop.h"
 
+#ifdef __LIBRETRO__
+#include "d_split.h" // [AYCDoom] local multiplayer
+#endif
+
 ticcmd_t *netcmds;
 
 // Called when a player leaves the game
@@ -98,6 +102,10 @@ static loop_interface_t doom_loop_interface = {
     G_BuildTiccmd,
     RunTic,
     M_Ticker
+#ifdef __LIBRETRO__
+    , MAXLOCALPLAYERS
+    , G_BuildLocalTiccmd
+#endif
 };
 
 

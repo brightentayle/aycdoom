@@ -91,11 +91,11 @@ autoload one (without a system folder from the frontend:
 `<savefiles>/AYCDoom/skins/doom.all/`). The skins of the other games will
 get folders of their own there, as their graphics use other palettes.
 
-Quick Menu > Core Options > Gameplay > Player Skin picks the skin of
-player 1, by the skin's name (`name` in `S_SKIN`, or else the file's name).
-The list is read when content is loaded, so skins added to the folder show
-up at the next load; it holds up to 126 skins. A different skin applies
-immediately.
+Quick Menu > Core Options > Skins > Player 1 Skin and Player 2 Skin pick
+the skins of the two players (see Local multiplayer), by the skin's name
+(`name` in `S_SKIN`, or else the file's name). The list is read when content
+is loaded, so skins added to the folder show up at the next load; it holds
+up to 126 skins. A different skin applies immediately.
 
 * The `S_SKIN` keys read are `name`, `face` (the three letters that replace
   `STF` in the status bar face graphics), the sounds `dsplpain`,
@@ -112,7 +112,9 @@ immediately.
   is loaded.
 * In single player, the face and the sounds are what you see and hear most.
   The sprites show on voodoo dolls, on the gibbed player of the Crispy HUD's
-  Health widget and as "Our Hero" in the DOOM II cast.
+  Health widget and as "Our Hero" in the DOOM II cast. In a two-player game,
+  each player has the face, sounds and sprites of their own skin, and sees
+  the other's sprites.
 * As with autoload, the shareware DOOM gets no skins. With PC speaker sound
   effects, the player keeps the game's sounds.
 
@@ -206,6 +208,55 @@ a map (as Crispy Doom names saves), gets Crispy Doom's default name: the map,
 plus the WAD for a PWAD's map ("MAP12", "MAP12 (SCYTHE)"). With the keyboard,
 Enter on a slot asks for a name as usual.
 
+## Local multiplayer (splitscreen)
+
+Two players can play on one screen, split in two. Until the game's menus
+get items of their own for it, a local game is set up in Setup (see below),
+with two items of its main menu:
+
+* **Local players**: 1 (single player) or 2.
+* **Game mode**: the game types of Crispy Doom's network games:
+  Co-operative, Deathmatch (weapons stay), Deathmatch 2.0 (weapons are taken
+  and items come back after 30 seconds) and Deathmatch 3.0 (weapons stay,
+  items come back).
+
+"Save parameters and launch DOOM" (or Level Warp's "Launch DOOM") saves
+them in `crispy-doom.cfg`. From then on, every new game (New Game in the
+game's menu, a level warp) is a local game of that many players and that
+mode, until Local players is set back to 1. A loaded savegame keeps the
+players it was saved with: a single player savegame plays alone, a
+two-player one plays with two, whatever Setup says. Demos always play alone.
+
+* **Player 1** plays with the keyboard, the mouse and the gamepad of port 1,
+  as in single player; **player 2** with the gamepad of port 2 (Quick
+  Menu > Controls > Port 2 Controls: Device Type Gamepad, the default). It
+  has the buttons of the table above, reassignable there, and follows the
+  same Input core options (dead zone, sensitivities, invert look, free
+  look, always run). L3 toggles always run for player 2 alone.
+* Either player's Start opens the game's menu, which pauses the game. Player
+  2 moves through it with the D-Pad or the left stick, B selects, A goes
+  back. Cheats typed on the keyboard are player 1's. There is no chat, and
+  the spy key (F12) does nothing.
+* Core option Multiplayer > **2P Screen Layout**: Horizontal (player 1
+  above, player 2 below) or Vertical (player 1 on the left, player 2 on
+  the right), changed at once.
+* Each view has its player's weapon and a HUD in its corners: the face on
+  the player's color (the face of their skin), health, armor, the ammo of
+  the weapon in hand, the keys, and the frags in deathmatch. Each player
+  has their own messages, crosshair, automap (Tab for player 1, Select on
+  each gamepad: one player can look at the map while the other plays) and
+  screen tints (damage, item pickups, radiation suit). Screen Size and the
+  status bar do not apply to split views.
+* Co-operative games have the multiplayer things of the maps; a dead player
+  comes back at their start with Use, and the game goes on. In deathmatch,
+  players start on the deathmatch starts (on maps with fewer than four, the
+  player starts too) and come back on one of them. Monsters are in both
+  modes, as in Doom.
+* Sounds are heard from the player nearer to them; each player's own sounds
+  (weapon, pain, pickups) are heard as theirs.
+* Savegames, Load Game, Save Game and quicksaves work as in single player.
+  The intermission screen marks both players as "you".
+
 ## Setup
 
 With the core option General > **Boot Into Setup** turned on, loading a game
@@ -216,6 +267,8 @@ Crispy Doom, built into the core, with what still applies in RetroArch:
   and automap keys...).
 * **Configure Mouse**: mouse on/off, speeds and button bindings.
 * **Accessibility**: the accessibility options of Crispy Doom.
+* **Local players** and **Game mode**: a local multiplayer game (see Local
+  multiplayer).
 * **Save parameters and launch DOOM**: saves the configuration and starts
   the game.
 * **Warp to level** (F2 in Chocolate Doom and Crispy Doom; a menu item here,
@@ -255,8 +308,7 @@ apply immediately.
 | Category | Option | Values (default first) |
 | --- | --- | --- |
 | General | Boot Into Setup | OFF, ON |
-| Gameplay | Player Skin | Default, then the skins found (see Skins) |
-| | Player View/Weapon Bobbing | Full, 75%, OFF |
+| Gameplay | Player View/Weapon Bobbing | Full, 75%, OFF |
 | | Weapon Attack Alignment | OFF, Centered, Bobbing |
 | | Weapon Recoil Pitch | OFF, ON |
 | | Vertical Aiming | Autoaim, Direct, Both |
@@ -309,6 +361,9 @@ apply immediately.
 | | Playback Timer Direction | Forward, Backward |
 | | Show Demo Progress Bar | OFF, ON |
 | | "Use" Button Timer | OFF, ON |
+| Skins | Player 1 Skin | Default, then the skins found (see Skins) |
+| | Player 2 Skin | Default, then the skins found |
+| Multiplayer | 2P Screen Layout | Horizontal, Vertical |
 | Compatibility | Vanilla Savegame Limit | Enabled, Disabled |
 | | Vanilla Demo Limit | Enabled, Disabled |
 
@@ -330,7 +385,7 @@ works as in Crispy Doom and is saved in its configuration files.
 
 ## Not supported (yet)
 
-* Multiplayer.
+* Network multiplayer, and local games of more than two players.
 * Save states, rewind and run-ahead: use the game's own savegames.
 * Music other than OPL (FM synthesis) emulation: no MIDI, FluidSynth, GUS or
   music packs.

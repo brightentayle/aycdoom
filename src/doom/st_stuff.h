@@ -57,6 +57,16 @@ void ST_Drawer (boolean fullscreen, boolean refresh);
 void ST_Start (void);
 
 #ifdef __LIBRETRO__
+#include "d_player.h"
+#include "v_patch.h"
+
+// [AYCDoom] Local multiplayer: the palette of a player's view and the face
+// of a local player, for the split screen views.
+int ST_PlayerPalette (player_t *player);
+patch_t *ST_LocalFacePatch (int playernum);
+#endif
+
+#ifdef __LIBRETRO__
 void ST_Refresh (void);
 #endif
 

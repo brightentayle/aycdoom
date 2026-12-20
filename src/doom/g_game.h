@@ -37,6 +37,10 @@ void G_InitNew (skill_t skill, int episode, int map);
 // A normal game starts at map 1,
 // but a warp test can start elsewhere
 void G_DeferedInitNew (skill_t skill, int episode, int map);
+#ifdef __LIBRETRO__
+// [AYCDoom] a new game from the menu, with the players chosen in setup
+void G_DeferedInitNewGame (skill_t skill, int episode, int map);
+#endif
 
 void G_DeferedPlayDemo (const char* demo);
 

@@ -258,7 +258,8 @@ void MainMenu(void)
     // [AYCDoom] Display and sound settings are core options, the gamepad
     // is set up in the frontend's Controls menu and network games are not
     // available: only the keyboard, mouse and accessibility settings are
-    // left here.
+    // left here, with the players sharing the screen (local multiplayer,
+    // with the game modes of a network game).
     //
     // Level Warp is a menu item rather than F2, so that a gamepad reaches
     // it.
@@ -269,6 +270,8 @@ void MainMenu(void)
                        (TxtWidgetSignalFunc) ConfigMouse, NULL),
         TXT_NewButton2("Accessibility",
                        (TxtWidgetSignalFunc) AccessibilitySettings, NULL),
+        TXT_NewStrut(0, 1),
+        LocalMultiplayerTable(),
         TXT_NewStrut(0, 1),
         GetLaunchButton(),
         TXT_NewStrut(0, 1),

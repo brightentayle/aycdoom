@@ -16,6 +16,7 @@
 //
 
 #include <stdio.h>
+#include <limits.h>
 #include <stdlib.h>
 
 #include "i_sound.h"
@@ -42,6 +43,7 @@
 
 #ifdef __LIBRETRO__
 #include "r_skins.h"
+#include "d_split.h" // [AYCDoom] local multiplayer
 
 // [AYCDoom] The player whose skin S_StartSoundAsPlayer() plays a sound in.
 static int sound_skin_player = -1;
@@ -700,6 +702,59 @@ static int S_AdjustSoundParams(mobj_t *listener, mobj_t *source,
     return (*vol > 0);
 }
 
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] Who hears a sound: in a local multiplayer game, the player the
+// sound comes from (its own sounds and its weapon's), or else the closest
+// local player. own: heard as the listener's own sound.
+//
+static mobj_t *S_Listener(const mobj_t *origin, boolean *own)
+{
+    mobj_t *best = players[displayplayer].mo;
+    fixed_t best_dist = INT_MAX;
+    int i;
+
+    if (!LOCALGAME || origin == NULL)
+    {
+        *own = origin == NULL
+            || origin == players[displayplayer].mo
+            || origin == players[displayplayer].so; // [crispy] weapon sound source
+        return best;
+    }
+
+    *own = false;
+
+    for (i = 0; i < localplayers; i++)
+    {
+        mobj_t *const mo = players[i].mo;
+        fixed_t adx, ady, dist;
+
+        if (!playeringame[i] || mo == NULL)
+        {
+            continue;
+        }
+
+        if (origin == mo || origin == players[i].so)
+        {
+            *own = true;
+            return mo;
+        }
+
+        adx = abs(mo->x - origin->x);
+        ady = abs(mo->y - origin->y);
+        dist = adx + ady - ((adx < ady ? adx : ady) >> 1);
+
+        if (dist < best_dist)
+        {
+            best_dist = dist;
+            best = mo;
+        }
+    }
+
+    return best;
+}
+#endif
+
 // clamp supplied integer to the range 0 <= x <= 255.
 
 static int Clamp(int x)
@@ -778,6 +833,33 @@ void S_StartSound(void *origin_p, int sfx_id)
 
     // Check to see if it is audible,
     //  and if not, modify the params
+#ifdef __LIBRETRO__
+    // [AYCDoom] heard by the closest local player
+    {
+        boolean own;
+        mobj_t *const listener = S_Listener(origin, &own);
+
+        if (!own)
+        {
+            rc = S_AdjustSoundParams(listener, origin, &volume, &sep);
+
+            if (origin->x == listener->x && origin->y == listener->y)
+            {
+                sep = NORM_SEP;
+            }
+
+            if (!rc)
+            {
+                return;
+            }
+        }
+        else
+        {
+            sep = NORM_SEP;
+        }
+    }
+
+#else
     if (origin && origin != players[displayplayer].mo && origin != players[displayplayer].so) // [crispy] weapon sound source
     {
         rc = S_AdjustSoundParams(players[displayplayer].mo,
@@ -800,6 +882,7 @@ void S_StartSound(void *origin_p, int sfx_id)
     {
         sep = NORM_SEP;
     }
+#endif
 
     // hacks to vary the sfx pitches
     if (sfx_id >= sfx_sawup && sfx_id <= sfx_sawhit)
@@ -957,7 +1040,20 @@ void S_UpdateSounds(mobj_t *listener)
 
                 // check non-local sounds for distance clipping
                 //  or modify their params
+#ifdef __LIBRETRO__
+                // [AYCDoom] heard by the closest local player
+                boolean own = c->origin == NULL || listener == c->origin
+                           || c->origin == players[displayplayer].so;
+
+                if (LOCALGAME)
+                {
+                    listener = S_Listener(c->origin, &own);
+                }
+
+                if (!own)
+#else
                 if (c->origin && listener != c->origin && c->origin != players[displayplayer].so) // [crispy] weapon sound source
+#endif
                 {
                     audible = S_AdjustSoundParams(listener,
                                                   c->origin,

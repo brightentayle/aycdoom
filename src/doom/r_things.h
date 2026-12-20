@@ -43,6 +43,9 @@ extern fixed_t		pspritescale;
 extern fixed_t		pspriteiscale;
 
 extern boolean pspr_interp; // interpolate weapon bobbing
+#ifdef __LIBRETRO__
+extern boolean pspr_interp_view[]; // [AYCDoom] each split screen view's
+#endif
 
 void R_DrawMaskedColumn (column_t* column);
 

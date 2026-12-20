@@ -68,6 +68,22 @@ extern const pixel_t I_MapRGB (const uint8_t r, const uint8_t g, const uint8_t b
 #endif
 
 extern byte gamma2table[18][256];
+
+#ifdef __LIBRETRO__
+// [AYCDoom] Split screen: the palettes of the views of a local multiplayer
+// game (the numbers of PLAYPAL's palettes: damage, item pickups, radiation
+// suit), each a rectangle of the screen. The rest of the screen keeps the
+// palette of I_SetPalette. A count of 0: no views.
+typedef struct
+{
+    int x, y, w, h;
+    int palette;
+} i_viewpalette_t;
+
+#define I_MAX_VIEWPALETTES 4
+
+void I_SetViewPalettes (const i_viewpalette_t *views, int count);
+#endif
 void I_SetGammaTable (void);
 
 extern fixed_t fractionaltic;

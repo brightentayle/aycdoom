@@ -42,6 +42,12 @@ void AM_Drawer (void);
 // if the level is completed while it is up.
 void AM_Stop (void);
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Local multiplayer: automaps in split screen views.
+void AM_SetSplitView (int width, int height);
+void AM_DrawSplitView (int playernum, int x, int y);
+#endif
+
 // [crispy] re-init in G_Responder on toggling spy mode (F12)
 void AM_initVariables (void);
 

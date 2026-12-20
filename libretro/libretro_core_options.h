@@ -31,7 +31,7 @@
 
 // RetroArch has one level of categories, listed in the order in which
 // their first option appears below: General, Gameplay, HUD/Menus,
-// Automap, Video, Audio, Input, Demos, Compatibility.
+// Automap, Video, Audio, Input, Demos, Skins, Multiplayer, Compatibility.
 static struct retro_core_option_v2_category option_cats_us[] =
 {
     {
@@ -42,8 +42,8 @@ static struct retro_core_option_v2_category option_cats_us[] =
     {
         "gameplay",
         "Gameplay",
-        "The player skin, weapon bobbing and recoil, vertical aiming, "
-        "jumping, walking over and under monsters."
+        "Weapon bobbing and recoil, vertical aiming, jumping, walking "
+        "over and under monsters."
     },
     {
         "hud",
@@ -80,6 +80,16 @@ static struct retro_core_option_v2_category option_cats_us[] =
         "demos",
         "Demos",
         "Demo timer and progress bar, \"Use\" button timer."
+    },
+    {
+        "skins",
+        "Skins",
+        "The Doom Legacy skins of the players."
+    },
+    {
+        "multiplayer",
+        "Multiplayer",
+        "How the screen is split between local players."
     },
     {
         "compat",
@@ -185,26 +195,6 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     // -----------------------------------------------------------------
     // Gameplay (Crispness: Tactical, Physical)
     // -----------------------------------------------------------------
-    {
-        // The values after "default" are filled in by libretro.c: the
-        // skins found in <system>/aycdoom/skins/doom.all.
-        "aycdoom_skin",
-        "Gameplay > Player Skin",
-        "Player Skin",
-        "The look and sounds of player 1, from the Doom Legacy skins (WAD "
-        "files with an S_SKIN lump) in <system>/aycdoom/skins/doom.all/: "
-        "the status bar face, the player's sounds (pain, death, "
-        "landing...) and sprites (seen on voodoo dolls, in the Crispy "
-        "HUD's Health widget when gibbed, and as \"Our Hero\" in the "
-        "DOOM II cast). The list is read when content is loaded.",
-        NULL,
-        "gameplay",
-        {
-            { "default", "Default" },
-            { NULL, NULL },
-        },
-        "default"
-    },
     {
         "aycdoom_bobfactor",
         "Gameplay > Player View/Weapon Bobbing",
@@ -1017,6 +1007,65 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "demos",
         OPT_OFF_ON,
         "disabled"
+    },
+
+    // -----------------------------------------------------------------
+    // Skins
+    // -----------------------------------------------------------------
+    // The values after "default" are the skins found in
+    // <system>/aycdoom/skins/doom.all, filled in by libretro.c.
+    {
+        "aycdoom_skin",
+        "Skins > Player 1 Skin",
+        "Player 1 Skin",
+        "The look and sounds of player 1, from the Doom Legacy skins (WAD "
+        "files with an S_SKIN lump) in <system>/aycdoom/skins/doom.all/: "
+        "the status bar face, the player's sounds (pain, death, "
+        "landing...) and sprites (seen by player 2, on voodoo dolls, in "
+        "the Crispy HUD's Health widget when gibbed, and as \"Our Hero\" "
+        "in the DOOM II cast). The list is read when content is loaded.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p2",
+        "Skins > Player 2 Skin",
+        "Player 2 Skin",
+        "The look and sounds of player 2 in a two-player game (Setup: "
+        "Local players), from the same skins as player 1: the face of "
+        "player 2's HUD, player 2's sounds and sprites.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+
+    // -----------------------------------------------------------------
+    // Multiplayer
+    // -----------------------------------------------------------------
+    {
+        "aycdoom_split2p",
+        "Multiplayer > 2P Screen Layout",
+        "2P Screen Layout",
+        "How the screen is split in a two-player game (Setup: Local "
+        "players). Horizontal: player 1 above, player 2 below. Vertical: "
+        "player 1 on the left, player 2 on the right.",
+        NULL,
+        "multiplayer",
+        {
+            { "horizontal", "Horizontal" },
+            { "vertical",   "Vertical" },
+            { NULL, NULL },
+        },
+        "horizontal"
     },
 
     // -----------------------------------------------------------------

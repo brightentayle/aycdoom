@@ -41,6 +41,9 @@
 #include "a11y.h" // [crispy] A11Y
 
 #include "p_mapformat.h" // [crispy] support extended node formats
+#ifdef __LIBRETRO__
+#include "d_split.h" // [AYCDoom] local multiplayer
+#endif
 
 
 
@@ -796,6 +799,42 @@ R_SetViewSize
 //
 // R_ExecuteSetViewSize
 //
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] Local multiplayer (d_split.c): the view tables can be those of
+// a split screen view, the players' views taking turns at their places on
+// the screen (R_InitBufferAt).
+//
+boolean r_splitview = false;
+int r_viewindex = 0;
+
+// Weapon sprites: their scale (in columns, as pspritescale), its inverse,
+// and the row of the view that their ORIGHEIGHT/2 line is drawn at when
+// looking straight ahead.
+fixed_t pspr_scale;
+fixed_t pspr_iscale;
+int pspr_centery;
+
+// [crispy] free look: how far the view's center moves at a pitch.
+static int R_LookShift (int pitch)
+{
+    if (r_splitview)
+    {
+	// as far as in the full screen view, at the view's projection
+	return (pitch * (1 << crispy->hires)) * 11 / 10
+	       * scaledviewwidth_nonwide / NONWIDEWIDTH;
+    }
+
+    return (pitch * (1 << crispy->hires)) * (screenblocks < 11 ? screenblocks : 11) / 10;
+}
+
+static void R_SetViewTables (void);
+
+void R_ExecuteSetViewSize (void)
+{
+    setsizeneeded = false;
+    r_splitview = false;
+#else
 void R_ExecuteSetViewSize (void)
 {
     fixed_t	cosadj;
@@ -806,6 +845,7 @@ void R_ExecuteSetViewSize (void)
     int		startmap; 	
 
     setsizeneeded = false;
+#endif
 
     if (setblocks >= 11) // [crispy] Crispy HUD
     {
@@ -840,6 +880,53 @@ void R_ExecuteSetViewSize (void)
 		scaledviewwidth = scaledviewwidth_nonwide;
 	}
     }
+
+#ifdef __LIBRETRO__
+    R_SetViewTables();
+}
+
+//
+// [AYCDoom] R_SetSplitViewSize
+// The view tables of the split screen views of a local multiplayer game,
+// width x height pixels each. A view as wide as the screen has the
+// projection of the full screen view (only shorter); a narrower one is
+// seen at the original 90 degrees across.
+//
+void R_SetSplitViewSize (int width, int height)
+{
+    fixed_t	s_w, s_h, s_v;
+
+    setsizeneeded = false;
+    r_splitview = true;
+
+    scaledviewwidth = width;
+    scaledviewwidth_nonwide = (width == SCREENWIDTH) ? NONWIDEWIDTH : width;
+    viewheight = height;
+
+    R_SetViewTables();
+
+    // Weapon sprites: as large as the view's width and height allow,
+    // standing on its bottom edge.
+    s_w = (fixed_t) ((int64_t) FRACUNIT * scaledviewwidth_nonwide / ORIGWIDTH);
+    s_h = (fixed_t) ((int64_t) FRACUNIT * viewheight / ORIGHEIGHT);
+    s_v = MIN(s_w, s_h);
+
+    pspr_scale = s_v >> detailshift;
+    pspr_iscale = (fixed_t) (((int64_t) FRACUNIT << FRACBITS) / pspr_scale);
+    pspr_centery = viewheight - (int) (((int64_t) (ORIGHEIGHT / 2) * s_v) >> FRACBITS);
+
+    R_InitBufferAt (0, 0, scaledviewwidth, viewheight);
+}
+
+static void R_SetViewTables (void)
+{
+    fixed_t	cosadj;
+    fixed_t	dy;
+    int		i;
+    int		j;
+    int		level;
+    int		startmap; 	
+#endif
     
     detailshift = setdetail;
     viewwidth = scaledviewwidth>>detailshift;
@@ -876,6 +963,11 @@ void R_ExecuteSetViewSize (void)
     // psprite scales
     pspritescale = FRACUNIT*viewwidth_nonwide/ORIGWIDTH;
     pspriteiscale = FRACUNIT*ORIGWIDTH/viewwidth_nonwide;
+#ifdef __LIBRETRO__
+    pspr_scale = pspritescale;
+    pspr_iscale = pspriteiscale;
+    pspr_centery = viewheight / 2;
+#endif
     
     // thing clipping
     for (i=0 ; i<viewwidth ; i++)
@@ -889,7 +981,11 @@ void R_ExecuteSetViewSize (void)
 	const fixed_t num = (viewwidth_nonwide<<detailshift)/2*FRACUNIT;
 	for (j = 0; j < LOOKDIRS; j++)
 	{
+#ifdef __LIBRETRO__
+	dy = ((i-(viewheight/2 + R_LookShift(j-LOOKDIRMIN)))<<FRACBITS)+FRACUNIT/2;
+#else
 	dy = ((i-(viewheight/2 + ((j-LOOKDIRMIN) * (1 << crispy->hires)) * (screenblocks < 11 ? screenblocks : 11) / 10))<<FRACBITS)+FRACUNIT/2;
+#endif
 	dy = abs(dy);
 	yslopes[j][i] = FixedDiv (num, dy);
 	}
@@ -931,6 +1027,9 @@ void R_ExecuteSetViewSize (void)
     flipviewwidth = flipscreenwidth + (crispy->fliplevels ? (SCREENWIDTH - scaledviewwidth) : 0);
 
     // [crispy] forcefully initialize the status bar backing screen
+#ifdef __LIBRETRO__
+    if (!r_splitview)
+#endif
     ST_refreshBackground(true);
 
     pspr_interp = false; // interpolate weapon bobbing
@@ -1019,7 +1118,12 @@ static inline boolean CheckLocalView(const player_t *player)
     // Don't use localview if a demo is playing.
     !demoplayback &&
     // Don't use localview during a netgame (single-player only).
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local multiplayer game has player 1's mouse here
+    (!netgame || LOCALGAME)
+#else
     !netgame
+#endif
   );
 }
 
@@ -1094,7 +1198,11 @@ void R_SetupFrame (player_t* player)
 	pitch = -LOOKDIRMIN;
 
     // apply new yslope[] whenever "lookdir", "detailshift" or "screenblocks" change
+#ifdef __LIBRETRO__
+    tempCentery = viewheight/2 + R_LookShift(pitch);
+#else
     tempCentery = viewheight/2 + (pitch * (1 << crispy->hires)) * (screenblocks < 11 ? screenblocks : 11) / 10;
+#endif
     if (centery != tempCentery)
     {
         centery = tempCentery;

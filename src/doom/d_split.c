@@ -1,0 +1,688 @@
+//
+// AYCDoom - libretro port of Crispy Doom
+//
+// Local multiplayer: players sharing one screen (splitscreen).
+//
+// Each local player has a view of its own on the screen (two players: the
+// screen split horizontally or vertically, the 2P Screen Layout core
+// option), with a compact HUD made of the status bar's graphics, its own
+// messages, crosshair, automap and palette (damage, item pickups,
+// radiation suit). The views share one set of view tables (they are the
+// same size) and take turns at their places on the screen.
+//
+// This program is free software; you can redistribute it and/or
+// modify it under the terms of the GNU General Public License
+// as published by the Free Software Foundation; either version 2
+// of the License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+
+#ifdef __LIBRETRO__
+
+#include <ctype.h>
+#include <string.h>
+
+#include "am_map.h"
+#include "d_split.h"
+#include "deh_str.h"
+#include "doomdef.h"
+#include "doomstat.h"
+#include "hu_lib.h"
+#include "hu_stuff.h"
+#include "i_swap.h"
+#include "i_video.h"
+#include "m_menu.h"
+#include "m_misc.h"
+#include "p_local.h"
+#include "r_local.h"
+#include "st_stuff.h"
+#include "v_trans.h"
+#include "v_video.h"
+#include "w_wad.h"
+#include "z_zone.h"
+
+split_layout_t split_layout_2p = SPLIT_HORIZONTAL;
+
+void AM_Start (void);
+
+// A view on the screen, in pixels.
+typedef struct
+{
+    int x, y, w, h;
+} splitview_t;
+
+// The local players with their automap open (automapactive: any of them).
+static unsigned int automap_players;
+
+// The messages of each local player.
+typedef struct
+{
+    char text[HU_MAXLINELENGTH + 1];
+    int tics;
+    char center[HU_MAXLINELENGTH + 1];
+    int centertics;
+} splitmessage_t;
+
+static splitmessage_t messages[MAXLOCALPLAYERS];
+
+boolean D_SplitActive(void)
+{
+    return LOCALGAME && gamestate == GS_LEVEL;
+}
+
+// The views of the local players on the screen, and the gap between them
+// (the divider). Returns the number of views.
+static int SplitViews(splitview_t *views, splitview_t *gap)
+{
+    const int divider = 1 << crispy->hires;
+
+    if (split_layout_2p == SPLIT_VERTICAL)
+    {
+        // An even width for the low detail mode's double columns.
+        const int w = ((SCREENWIDTH - divider) / 2) & ~1;
+
+        views[0].x = 0;
+        views[0].y = 0;
+        views[0].w = w;
+        views[0].h = SCREENHEIGHT;
+
+        views[1] = views[0];
+        views[1].x = SCREENWIDTH - w;
+
+        gap->x = w;
+        gap->y = 0;
+        gap->w = SCREENWIDTH - 2 * w;
+        gap->h = SCREENHEIGHT;
+    }
+    else
+    {
+        const int h = (SCREENHEIGHT - divider) / 2;
+
+        views[0].x = 0;
+        views[0].y = 0;
+        views[0].w = SCREENWIDTH;
+        views[0].h = h;
+
+        views[1] = views[0];
+        views[1].y = SCREENHEIGHT - h;
+
+        gap->x = 0;
+        gap->y = h;
+        gap->w = SCREENWIDTH;
+        gap->h = SCREENHEIGHT - 2 * h;
+    }
+
+    return MAXLOCALPLAYERS;
+}
+
+static void FillBlack(const splitview_t *r)
+{
+    if (r->w > 0 && r->h > 0)
+    {
+#ifndef CRISPY_TRUECOLOR
+        V_DrawFilledBox(r->x, r->y, r->w, r->h, 0);
+#else
+        V_DrawFilledBox(r->x, r->y, r->w, r->h, pal_color[0]);
+#endif
+    }
+}
+
+//
+// Automaps
+//
+
+boolean D_SplitAutomapOpen(int player)
+{
+    return automapactive && (automap_players & (1u << player)) != 0;
+}
+
+static void OpenAutomap(int player)
+{
+    if (!automapactive)
+    {
+        automap_players = 0;
+        AM_Start();
+    }
+    else if (player == 0)
+    {
+        // Player 1's automap is the automap's own state: start it afresh.
+        AM_initVariables();
+    }
+
+    automap_players |= 1u << player;
+}
+
+void D_SplitCloseAutomap(int player)
+{
+    if (!D_SplitAutomapOpen(player))
+    {
+        return;
+    }
+
+    automap_players &= ~(1u << player);
+
+    if (automap_players == 0)
+    {
+        AM_Stop();
+    }
+
+    // No interpolation from the weapon's place before the automap.
+    if (player < MAXSPLITVIEWS)
+    {
+        pspr_interp_view[player] = false;
+    }
+}
+
+void D_SplitToggleAutomap(int player)
+{
+    if (D_SplitAutomapOpen(player))
+    {
+        D_SplitCloseAutomap(player);
+    }
+    else
+    {
+        OpenAutomap(player);
+    }
+}
+
+//
+// Messages and palettes
+//
+
+// Each view's palette (damage, item pickups, radiation suit), worked out
+// at tic time like the status bar's, so that a menu or a paused game
+// keeps it.
+static int view_palettes[MAXLOCALPLAYERS];
+
+void D_SplitStart(void)
+{
+    memset(messages, 0, sizeof(messages));
+    memset(view_palettes, 0, sizeof(view_palettes));
+}
+
+void D_SplitTicker(void)
+{
+    int i;
+
+    if (!LOCALGAME)
+    {
+        return;
+    }
+
+    for (i = 0; i < localplayers && i < MAXLOCALPLAYERS; i++)
+    {
+        splitmessage_t *const m = &messages[i];
+        player_t *const p = &players[i];
+
+        view_palettes[i] = playeringame[i] ? ST_PlayerPalette(p) : 0;
+
+        if (m->tics > 0)
+        {
+            m->tics--;
+        }
+
+        if (m->centertics > 0)
+        {
+            m->centertics--;
+        }
+
+        if (showMessages || (i == 0 && message_dontfuckwithme))
+        {
+            if (p->centermessage)
+            {
+                M_StringCopy(m->center, p->centermessage, sizeof(m->center));
+                m->centertics = 5 * TICRATE / 2; // [crispy] 2.5 seconds
+                p->centermessage = NULL;
+            }
+
+            if (p->message)
+            {
+                M_StringCopy(m->text, p->message, sizeof(m->text));
+                m->tics = HU_MSGTIMEOUT;
+                p->message = NULL;
+
+                if (i == 0)
+                {
+                    message_dontfuckwithme = false;
+                }
+            }
+        }
+    }
+}
+
+//
+// The HUD of a view: the status bar's numbers, keys and face, drawn in
+// the corners of the view (320x200 coordinates).
+//
+
+static patch_t *CachePatch(const char *name)
+{
+    return W_CacheLumpName(DEH_String(name), PU_CACHE);
+}
+
+static patch_t *TallNum(int digit)
+{
+    char name[9];
+
+    M_snprintf(name, sizeof(name), "STTNUM%d", digit);
+    return CachePatch(name);
+}
+
+// Draws a number with its last digit ending at x; returns where it starts.
+static int DrawTallNum(int x, int y, int num)
+{
+    const boolean negative = num < 0;
+
+    if (negative)
+    {
+        num = -num;
+    }
+
+    num = MIN(num, 999);
+
+    do
+    {
+        patch_t *const digit = TallNum(num % 10);
+
+        x -= SHORT(digit->width);
+        V_DrawPatch(x, y, digit);
+        num /= 10;
+    } while (num > 0);
+
+    if (negative)
+    {
+        patch_t *const minus = CachePatch("STTMINUS");
+
+        x -= SHORT(minus->width);
+        V_DrawPatch(x, y, minus);
+    }
+
+    return x;
+}
+
+static byte *HUDColor(byte *color)
+{
+    return (crispy->coloredhud & COLOREDHUD_BAR) ? color : NULL;
+}
+
+static byte *HealthColor(const player_t *p)
+{
+    if ((p->cheats & CF_GODMODE) || p->powers[pw_invulnerability])
+        return HUDColor(cr[CR_GRAY]);
+    else if (p->health < 25)
+        return HUDColor(cr[CR_RED]);
+    else if (p->health < 50)
+        return HUDColor(cr[CR_GOLD]);
+    else if (p->health <= 100)
+        return HUDColor(cr[CR_GREEN]);
+    else
+        return HUDColor(cr[CR_BLUE]);
+}
+
+static byte *ArmorColor(const player_t *p)
+{
+    if ((p->cheats & CF_GODMODE) || p->powers[pw_invulnerability])
+        return HUDColor(cr[CR_GRAY]);
+    else if (p->armortype >= 2)
+        return HUDColor(cr[CR_BLUE]);
+    else if (p->armortype == 1)
+        return HUDColor(cr[CR_GREEN]);
+    else
+        return HUDColor(cr[CR_RED]);
+}
+
+static byte *AmmoColor(int ammo, int fullammo)
+{
+    if (ammo < fullammo / 4)
+        return HUDColor(cr[CR_RED]);
+    else if (ammo < fullammo / 2)
+        return HUDColor(cr[CR_GOLD]);
+    else if (ammo <= fullammo)
+        return HUDColor(cr[CR_GREEN]);
+    else
+        return HUDColor(cr[CR_BLUE]);
+}
+
+static int Frags(int playernum)
+{
+    const player_t *const p = &players[playernum];
+    int frags = 0;
+    int i;
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        if (i != playernum)
+            frags += p->frags[i];
+        else
+            frags -= p->frags[i];
+    }
+
+    return frags;
+}
+
+// A line of HUD text (with Crispy's color codes) from x, cut at maxx.
+static void DrawText(int x, int y, int maxx, const char *text)
+{
+    const char *s;
+
+    for (s = text; *s != '\0'; s++)
+    {
+        const int c = toupper((unsigned char) *s);
+
+        if (c == cr_esc)
+        {
+            if (s[1] >= '0' && s[1] <= '0' + CRMAX - 1)
+            {
+                s++;
+                dp_translation = (crispy->coloredhud & COLOREDHUD_TEXT)
+                               ? cr[(int) (*s - '0')] : NULL;
+            }
+        }
+        else if (c >= HU_FONTSTART && c <= '_')
+        {
+            patch_t *const patch = hu_font[c - HU_FONTSTART];
+            const int w = SHORT(patch->width);
+
+            if (x + w > maxx)
+            {
+                break;
+            }
+
+            V_DrawPatch(x, y, patch);
+            x += w;
+        }
+        else
+        {
+            x += 4;
+
+            if (x >= maxx)
+            {
+                break;
+            }
+        }
+    }
+
+    dp_translation = NULL;
+}
+
+static int TextWidth(const char *text)
+{
+    const char *s;
+    int w = 0;
+
+    for (s = text; *s != '\0'; s++)
+    {
+        const int c = toupper((unsigned char) *s);
+
+        if (c == cr_esc)
+        {
+            if (s[1] != '\0')
+            {
+                s++;
+            }
+        }
+        else if (c >= HU_FONTSTART && c <= '_')
+        {
+            w += SHORT(hu_font[c - HU_FONTSTART]->width);
+        }
+        else
+        {
+            w += 4;
+        }
+    }
+
+    return w;
+}
+
+// The key cards and skull keys of a player, in a row ending at x.
+static void DrawKeys(int x, int y, const player_t *p)
+{
+    int i;
+
+    for (i = NUMCARDS / 2 - 1; i >= 0; i--)
+    {
+        const boolean card = p->cards[i];
+        const boolean skull = p->cards[i + 3];
+        char name[9];
+        int num;
+        patch_t *patch;
+
+        if (!card && !skull)
+        {
+            continue;
+        }
+
+        // [crispy] combined card and skull keys, if the PWAD has them
+        num = card ? i : i + 3;
+
+        if (card && skull)
+        {
+            M_snprintf(name, sizeof(name), "STKEYS%d", i + 6);
+
+            if (W_CheckNumForName(DEH_String(name)) >= 0)
+            {
+                num = i + 6;
+            }
+            else
+            {
+                num = i + 3;
+            }
+        }
+
+        M_snprintf(name, sizeof(name), "STKEYS%d", num);
+        patch = CachePatch(name);
+        x -= SHORT(patch->width) + 2;
+        V_DrawPatch(x, y, patch);
+    }
+}
+
+static void DrawCrosshair(int cx, int cy, const player_t *p)
+{
+    extern byte *R_LaserspotColor (void);
+    patch_t *patch;
+
+    if (crispy->crosshair != CROSSHAIR_STATIC
+     || weaponinfo[p->readyweapon].ammo == am_noammo
+     || p->playerstate != PST_LIVE
+     || (automapactive && !crispy->automapoverlay)
+     || menuactive || paused)
+    {
+        return;
+    }
+
+    patch = W_CacheLumpNum(laserpatch[crispy->crosshairtype].l, PU_CACHE);
+
+    dp_translucent = true;
+    dp_translation = R_LaserspotColor();
+
+    V_DrawPatch(cx - laserpatch[crispy->crosshairtype].w,
+                cy - laserpatch[crispy->crosshairtype].h, patch);
+
+    dp_translucent = false;
+    dp_translation = NULL;
+}
+
+static void DrawHUD(int playernum, const splitview_t *view)
+{
+    const player_t *const p = &players[playernum];
+    const splitmessage_t *const m = &messages[playernum];
+    const int vx = (view->x >> crispy->hires) - WIDESCREENDELTA;
+    const int vy = view->y >> crispy->hires;
+    const int vw = view->w >> crispy->hires;
+    const int vh = view->h >> crispy->hires;
+    const int numh = SHORT(TallNum(0)->height);
+    const int digitw = SHORT(TallNum(0)->width);
+    const int bottom = vy + vh - 2 - numh;
+    int x, y, msgmaxx;
+    char name[9];
+    patch_t *patch;
+
+    // The crosshair, in the view's center.
+    DrawCrosshair(vx + vw / 2, vy + vh / 2, p);
+
+    // The face, bottom left, on the player's color (the weapon is in the
+    // middle).
+    M_snprintf(name, sizeof(name), "STFB%d", playernum);
+    V_DrawPatch(vx + 2, vy + vh - 31, CachePatch(name));
+
+    patch = ST_LocalFacePatch(playernum);
+
+    if (patch != NULL)
+    {
+        V_DrawPatch(vx + 2, vy + vh - 32, patch);
+    }
+
+    // Health and armor: next to it, or above it in a narrow view (the
+    // middle of the view's bottom is left to the weapon).
+    if (vw < 2 * vh)
+    {
+        x = vx + 2 + 3 * digitw;
+        y = vy + vh - 32 - 2 - numh;
+    }
+    else
+    {
+        x = vx + 2 + 32 + 2 + 3 * digitw;
+        y = bottom;
+    }
+
+    dp_translation = HealthColor(p);
+    DrawTallNum(x, y, p->health);
+    dp_translation = NULL;
+    V_DrawPatch(x, y, CachePatch("STTPRCNT"));
+
+    dp_translation = ArmorColor(p);
+    DrawTallNum(x, y - numh - 2, p->armorpoints);
+    dp_translation = NULL;
+    V_DrawPatch(x, y - numh - 2, CachePatch("STTPRCNT"));
+
+    // Ammo of the weapon in hand, bottom right, keys above it.
+    if (weaponinfo[p->readyweapon].ammo != am_noammo)
+    {
+        const ammotype_t ammo = weaponinfo[p->readyweapon].ammo;
+
+        dp_translation = AmmoColor(p->ammo[ammo], p->maxammo[ammo]);
+        DrawTallNum(vx + vw - 2, bottom, p->ammo[ammo]);
+        dp_translation = NULL;
+    }
+
+    DrawKeys(vx + vw - 2, bottom - 10, p);
+
+    // Frags, top right.
+    msgmaxx = vx + vw - 2;
+
+    if (deathmatch)
+    {
+        const int frags = Frags(playernum);
+
+        dp_translation = HUDColor(frags < 0 ? cr[CR_RED] :
+                                  frags == 0 ? cr[CR_GOLD] : cr[CR_GREEN]);
+        msgmaxx = DrawTallNum(vx + vw - 2, vy + 2, frags) - 4;
+        dp_translation = NULL;
+    }
+
+    // Messages, top left; the centered one (a secret found) in the middle.
+    if (m->tics > 0)
+    {
+        DrawText(vx + 2, vy + 2, msgmaxx, m->text);
+    }
+
+    if (m->centertics > 0)
+    {
+        const int w = TextWidth(m->center);
+
+        DrawText(vx + MAX(2, (vw - w) / 2), vy + vh / 2 - 24, vx + vw - 2,
+                 m->center);
+    }
+}
+
+//
+// The views
+//
+
+void D_SplitDrawer(void)
+{
+    splitview_t views[MAXLOCALPLAYERS];
+    splitview_t gap;
+    i_viewpalette_t palettes[MAXLOCALPLAYERS];
+    const boolean saved_automapactive = automapactive;
+    int numviews;
+    int i;
+
+    numviews = SplitViews(views, &gap);
+
+    // The view tables for the views' size (the full screen ones come back
+    // with R_ExecuteSetViewSize).
+    if (!r_splitview || scaledviewwidth != views[0].w || viewheight != views[0].h)
+    {
+        R_SetSplitViewSize(views[0].w, views[0].h);
+    }
+
+    AM_SetSplitView(views[0].w, views[0].h);
+
+    for (i = 0; i < numviews; i++)
+    {
+        player_t *const p = &players[i];
+        const splitview_t *const view = &views[i];
+
+        palettes[i].x = view->x;
+        palettes[i].y = view->y;
+        palettes[i].w = view->w;
+        palettes[i].h = view->h;
+        palettes[i].palette = 0;
+
+        if (i >= localplayers || !playeringame[i] || p->mo == NULL)
+        {
+            FillBlack(view);
+            continue;
+        }
+
+        R_InitBufferAt(view->x, view->y, view->w, view->h);
+        r_viewindex = i;
+        automapactive = saved_automapactive
+                     && (automap_players & (1u << i)) != 0;
+
+        // Only the walls seen are marked with the automap open (in the
+        // automap's overlay mode, the view is drawn under it).
+        R_RenderPlayerView(p);
+
+        if (automapactive)
+        {
+            const boolean saved_pspr_interp = pspr_interp;
+
+            AM_DrawSplitView(i, view->x, view->y);
+
+            // The automap stops the weapon's interpolation: this view's.
+            pspr_interp = saved_pspr_interp;
+
+            if (!crispy->automapoverlay)
+            {
+                pspr_interp_view[i] = false;
+            }
+        }
+
+        DrawHUD(i, view);
+
+        palettes[i].palette = view_palettes[i];
+    }
+
+    r_viewindex = 0;
+    automapactive = saved_automapactive;
+
+    FillBlack(&gap);
+
+    I_SetViewPalettes(palettes, numviews);
+}
+
+void D_SplitLeave(void)
+{
+    memset(view_palettes, 0, sizeof(view_palettes));
+    I_SetViewPalettes(NULL, 0);
+    AM_SetSplitView(0, 0);
+    R_ExecuteSetViewSize();
+}
+
+#endif

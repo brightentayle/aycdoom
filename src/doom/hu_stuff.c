@@ -51,6 +51,9 @@
 #include "r_state.h" // [crispy] pal_color
 #include "v_video.h" // [crispy] V_DrawPatch() et al.
 #include "v_trans.h" // [crispy] colored kills/items/secret/etc. messages
+#ifdef __LIBRETRO__
+#include "d_split.h" // [AYCDoom] local multiplayer
+#endif
 
 //
 // Locally used constants, shortcuts.
@@ -1367,12 +1370,21 @@ boolean HU_Responder(event_t *ev)
 	    message_counter = HU_MSGTIMEOUT;
 	    eatkey = true;
 	}
+#ifdef __LIBRETRO__
+	// [AYCDoom] no chat between players sitting together
+	else if (netgame && !demoplayback && !LOCALGAME && ev->data2 == key_multi_msg)
+#else
 	else if (netgame && !demoplayback && ev->data2 == key_multi_msg)
+#endif
 	{
 	    eatkey = true;
             StartChatInput(HU_BROADCAST);
 	}
+#ifdef __LIBRETRO__
+	else if (netgame && !demoplayback && !LOCALGAME && numplayers > 2)
+#else
 	else if (netgame && !demoplayback && numplayers > 2)
+#endif
 	{
 	    for (i=0; i<MAXPLAYERS ; i++)
 	    {

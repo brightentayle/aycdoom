@@ -50,6 +50,9 @@
 #include "dstrings.h"
 
 #include "am_map.h"
+#ifdef __LIBRETRO__
+#include "d_split.h" // [AYCDoom] local multiplayer
+#endif
 extern boolean inhelpscreens; // [crispy]
 
 
@@ -263,7 +266,16 @@ static int 	f_w;
 static int	f_h;
 
 static int 	lightlev; 		// used for funky strobing effect
+#ifdef __LIBRETRO__
+// [AYCDoom] Local multiplayer: an automap is drawn in a player's split
+// screen view, at the view's place on the screen (rows SCREENWIDTH apart).
+static int am_fb_x, am_fb_y;            // the place of the view
+static int am_split_w, am_split_h;      // the size of the views (0: none)
+#define fb (I_VideoBuffer + am_fb_y * SCREENWIDTH + am_fb_x)
+#define AM_FLIPX(xx) (crispy->fliplevels ? f_w - 1 - (xx) : (xx))
+#else
 #define fb I_VideoBuffer // [crispy] simplify
+#endif
 //static pixel_t*	fb; 			// pseudo-frame buffer
 static int 	amclock;
 
@@ -308,6 +320,12 @@ static int64_t old_m_x, old_m_y;
 static fixed_t scale_mtof = (fixed_t)INITSCALEMTOF;
 // used by FTOM to scale from frame-buffer-to-map coords (=1/scale_mtof)
 static fixed_t scale_ftom;
+
+#ifdef __LIBRETRO__
+// [AYCDoom] the scale of the automaps of the local players after player 1
+// (they cannot zoom: the level's initial scale)
+static fixed_t local_scale_mtof = (fixed_t)INITSCALEMTOF;
+#endif
 
 static player_t *plr; // the player represented by an arrow
 
@@ -635,6 +653,14 @@ void AM_LevelInit(boolean reinit)
     f_x = f_y = 0;
     f_w = SCREENWIDTH;
     f_h = SCREENHEIGHT - (ST_HEIGHT << crispy->hires);
+#ifdef __LIBRETRO__
+    // [AYCDoom] a split screen view
+    if (am_split_w > 0)
+    {
+	f_w = am_split_w;
+	f_h = am_split_h;
+    }
+#endif
 
     AM_drawFline = crispy->smoothmap ? AM_drawFline_Smooth : AM_drawFline_Vanilla;
 
@@ -646,6 +672,9 @@ void AM_LevelInit(boolean reinit)
     if (reinit && f_h_old)
     {
 	scale_mtof = scale_mtof * f_h / f_h_old;
+#ifdef __LIBRETRO__
+	local_scale_mtof = local_scale_mtof * f_h / f_h_old;
+#endif
 	AM_drawCrosshair(XHAIRCOLORS, true);
     }
     else
@@ -659,6 +688,20 @@ void AM_LevelInit(boolean reinit)
     if (scale_mtof > max_scale_mtof)
 	scale_mtof = min_scale_mtof;
     scale_ftom = FixedDiv(FRACUNIT, scale_mtof);
+
+#ifdef __LIBRETRO__
+    if (!(reinit && f_h_old))
+    {
+	local_scale_mtof = scale_mtof;
+    }
+    else if (local_scale_mtof > max_scale_mtof || local_scale_mtof < min_scale_mtof)
+    {
+	local_scale_mtof = scale_mtof;
+    }
+
+    // the crosshair of the view's size
+    AM_drawCrosshair(XHAIRCOLORS, true);
+#endif
 
     f_h_old = f_h;
 
@@ -909,6 +952,32 @@ AM_Responder
     }
 
     rc = false;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local multiplayer game: player 1's own automap (its
+    // keys work only while it is open)
+    if (LOCALGAME)
+    {
+        if ((ev->type == ev_joystick && joybautomap >= 0
+             && (ev->data1 & (1 << joybautomap)) != 0)
+         || (ev->type == ev_keydown && ev->data1 == key_map_toggle))
+        {
+            if (ev->type == ev_joystick)
+            {
+                joywait = I_GetTime() + 5;
+            }
+
+            bigstate = 0;
+            D_SplitToggleAutomap(0);
+            return true;
+        }
+
+        if (!D_SplitAutomapOpen(0))
+        {
+            return false;
+        }
+    }
+#endif
 
     if (ev->type == ev_joystick && joybautomap >= 0
         && (ev->data1 & (1 << joybautomap)) != 0)
@@ -1241,7 +1310,16 @@ void AM_Ticker (void)
 //
 void AM_clearFB(int color)
 {
+#ifdef __LIBRETRO__
+    int y;
+
+    for (y = 0; y < f_h; y++)
+    {
+	memset(fb + y * SCREENWIDTH, color, f_w*sizeof(*fb));
+    }
+#else
     memset(fb, color, f_w*f_h*sizeof(*fb));
+#endif
 }
 
 
@@ -1416,7 +1494,11 @@ AM_drawFline_Vanilla
 	return;
     }
 
+#ifdef __LIBRETRO__
+#define PUTDOT_RAW(xx,yy,cc) fb[(yy)*SCREENWIDTH+AM_FLIPX(xx)]=(cc)
+#else
 #define PUTDOT_RAW(xx,yy,cc) fb[(yy)*f_w+(flipscreenwidth[xx])]=(cc)
+#endif
 #ifndef CRISPY_TRUECOLOR
 #define PUTDOT(xx,yy,cc) PUTDOT_RAW(xx,yy,cc)
 #else
@@ -2183,9 +2265,16 @@ void AM_drawMarks(void)
 	    }
 	    fx = (CXMTOF(pt.x) >> crispy->hires) - 1;
 	    fy = (CYMTOF(pt.y) >> crispy->hires) - 2;
+#ifdef __LIBRETRO__
+	    fx_flip = (AM_FLIPX(CXMTOF(pt.x)) >> crispy->hires) - 1;
+	    if (fx >= f_x && fx <= (f_w >> crispy->hires) - w && fy >= f_y && fy <= (f_h >> crispy->hires) - h)
+		V_DrawPatch(fx_flip + (am_fb_x >> crispy->hires) - WIDESCREENDELTA,
+		            fy + (am_fb_y >> crispy->hires), marknums[i]);
+#else
 	    fx_flip = (flipscreenwidth[CXMTOF(pt.x)] >> crispy->hires) - 1;
 	    if (fx >= f_x && fx <= (f_w >> crispy->hires) - w && fy >= f_y && fy <= (f_h >> crispy->hires) - h)
 		V_DrawPatch(fx_flip - WIDESCREENDELTA, fy, marknums[i]);
+#endif
 	}
     }
 
@@ -2304,3 +2393,86 @@ void AM_SetMarkPoints (int n, long *p)
 		markpoints[i].y = (int64_t)*p++;
 	}
 }
+
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] Local multiplayer: automaps in split screen views.
+//
+
+// The size of the views (0, 0: the full screen automap).
+void AM_SetSplitView (int width, int height)
+{
+    if (width == am_split_w && height == am_split_h)
+    {
+	return;
+    }
+
+    am_split_w = width;
+    am_split_h = height;
+
+    if (gamestate == GS_LEVEL && lastlevel == gamemap && lastepisode == gameepisode)
+    {
+	AM_LevelInit(true);
+
+	if (automapactive)
+	{
+	    AM_activateNewScale();
+	}
+    }
+    else
+    {
+	// set up again when next opened
+	lastlevel = -1;
+    }
+}
+
+// Draws the automap of a local player in its view at x, y (the view of the
+// player was rendered last: viewx, viewy and viewangle are the player's).
+// Player 1's automap is the automap's own state; the others follow their
+// player at the level's initial scale.
+void AM_DrawSplitView (int playernum, int x, int y)
+{
+    am_fb_x = x;
+    am_fb_y = y;
+
+    if (playernum == 0)
+    {
+	AM_Drawer();
+    }
+    else
+    {
+	player_t *const saved_plr = plr;
+	const int saved_followplayer = followplayer;
+	const fixed_t saved_scale_mtof = scale_mtof, saved_scale_ftom = scale_ftom;
+	const int64_t saved_m[] = { m_x, m_y, m_x2, m_y2, m_w, m_h,
+	                            prev_m_x, prev_m_y, next_m_x, next_m_y };
+	const mpoint_t saved_paninc_target = m_paninc_target;
+	const mpoint_t saved_mapcenter = mapcenter;
+	const angle_t saved_mapangle = mapangle;
+
+	plr = &players[playernum];
+	followplayer = 1;
+	scale_mtof = local_scale_mtof;
+	scale_ftom = FixedDiv(FRACUNIT, scale_mtof);
+	m_w = FTOM(f_w);
+	m_h = FTOM(f_h);
+	m_paninc_target.x = m_paninc_target.y = 0;
+
+	AM_Drawer();
+
+	plr = saved_plr;
+	followplayer = saved_followplayer;
+	scale_mtof = saved_scale_mtof;
+	scale_ftom = saved_scale_ftom;
+	m_x = saved_m[0]; m_y = saved_m[1]; m_x2 = saved_m[2]; m_y2 = saved_m[3];
+	m_w = saved_m[4]; m_h = saved_m[5];
+	prev_m_x = saved_m[6]; prev_m_y = saved_m[7];
+	next_m_x = saved_m[8]; next_m_y = saved_m[9];
+	m_paninc_target = saved_paninc_target;
+	mapcenter = saved_mapcenter;
+	mapangle = saved_mapangle;
+    }
+
+    am_fb_x = am_fb_y = 0;
+}
+#endif
