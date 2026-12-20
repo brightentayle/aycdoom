@@ -79,6 +79,7 @@ endif
 SOURCES_C := \
    libretro/libretro.c \
    libretro/lr_content.c \
+   libretro/lr_crispness.c \
    libretro/lr_input.c \
    libretro/lr_opl.c \
    libretro/lr_sound.c \
@@ -164,7 +165,7 @@ SOURCES_C += \
    pcsound/pcsound.c
 
 # crispy-doom-setup (src/setup) with its text mode GUI library
-# (textscreen), shown by the "Boot into Setup" core option. Left out: the
+# (textscreen), shown by the "Boot Into Setup" core option. Left out: the
 # gamepad settings (done in the frontend's Controls menu), network games,
 # and the program launcher (libretro/lr_setup.c stands in for these), and
 # the SDL text screen (replaced by libretro/lr_txt.c).

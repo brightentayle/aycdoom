@@ -3,7 +3,7 @@
 //
 // Frame limiter.
 //
-// Game time advances by one frame (1/fps seconds, the Framerate option)
+// Game time advances by one frame (1/fps seconds, the Framerate Limit option)
 // each time the frontend runs the core, so the game speed is the rate at
 // which the frontend calls retro_run(). Normally the frontend holds that
 // rate itself, through VSync or audio synchronization. When it does not

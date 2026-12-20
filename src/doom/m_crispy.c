@@ -350,8 +350,8 @@ static void M_CrispyToggleSkyHook (void)
 void M_CrispyToggleFpsLimit(int choice)
 {
 #ifdef __LIBRETRO__
-    // [AYCDoom] set by the "Framerate" core option
-    LR_CoreOptionHint("Framerate");
+    // [AYCDoom] set by the "Framerate Limit" core option
+    LR_CoreOptionHint("Framerate Limit");
     return;
 #endif
 
@@ -603,8 +603,8 @@ void M_CrispyToggleUncapped(int choice)
     choice = 0;
 
 #ifdef __LIBRETRO__
-    // [AYCDoom] set by the "Framerate" core option
-    LR_CoreOptionHint("Framerate");
+    // [AYCDoom] set by the "Framerate Limit" core option
+    LR_CoreOptionHint("Framerate Limit");
     return;
 #endif
 
@@ -657,31 +657,73 @@ static void M_CrispyToggleWidescreenHook (void)
 }
 
 #ifdef __LIBRETRO__
-// [AYCDoom] apply the video core options (resolution, widescreen, aspect
-// ratio correction) after the current frame, like the menu toggles do
-static int lr_hires, lr_widescreen, lr_aspect_ratio_correct;
+// [AYCDoom] The core options that change the renderer (video mode, smooth
+// lighting, looking up and down) are applied after the current frame, like
+// the menu toggles do. One hook applies all that is pending; it is armed
+// again every frame if another hook (a screenshot) held the slot.
+static boolean lr_videomode_pending, lr_smoothlight_pending, lr_sky_pending;
+static int lr_hires, lr_widescreen, lr_aspect_ratio_correct, lr_smoothlight;
 
-static void M_CrispySetVideoModeHook (void)
+static void M_CrispyLRHook (void)
 {
-    crispy->hires = lr_hires;
-    crispy->widescreen = lr_widescreen;
-    aspect_ratio_correct = lr_aspect_ratio_correct;
+    if (lr_videomode_pending)
+    {
+        lr_videomode_pending = false;
 
-    // [crispy] re-initialize framebuffers, textures and renderer
-    I_ReInitGraphics(REINIT_FRAMEBUFFERS | REINIT_TEXTURES | REINIT_ASPECTRATIO);
-    // [crispy] re-calculate framebuffer coordinates
-    R_ExecuteSetViewSize();
-    // [crispy] re-draw bezel
-    R_FillBackScreen();
-    // [crispy] re-calculate disk icon coordinates
-    EnableLoadingDisk();
-    // [crispy] re-calculate automap coordinates
-    AM_LevelInit(true);
+        crispy->hires = lr_hires;
+        crispy->widescreen = lr_widescreen;
+        aspect_ratio_correct = lr_aspect_ratio_correct;
 
-    // [AYCDoom] the menus are not up to force a redraw of the status bar and
-    // of the view border, so ask for it here
-    ST_Refresh();
-    setsizeneeded = true;
+        // [crispy] re-initialize framebuffers, textures and renderer
+        I_ReInitGraphics(REINIT_FRAMEBUFFERS | REINIT_TEXTURES | REINIT_ASPECTRATIO);
+        // [crispy] re-calculate framebuffer coordinates
+        R_ExecuteSetViewSize();
+        // [crispy] re-draw bezel
+        R_FillBackScreen();
+        // [crispy] re-calculate disk icon coordinates
+        EnableLoadingDisk();
+        // [crispy] re-calculate automap coordinates
+        AM_LevelInit(true);
+
+        // [AYCDoom] the menus are not up to force a redraw of the status
+        // bar and of the view border, so ask for it here
+        ST_Refresh();
+        setsizeneeded = true;
+    }
+
+    if (lr_smoothlight_pending)
+    {
+        lr_smoothlight_pending = false;
+
+        crispy->smoothlight = lr_smoothlight;
+
+#ifdef CRISPY_TRUECOLOR
+        // [crispy] re-calculate amount of colormaps and light tables
+        R_InitColormaps();
+#endif
+        // [crispy] re-calculate the zlight[][] array
+        R_InitLightTables();
+        // [crispy] re-calculate the scalelight[][] array
+        R_ExecuteSetViewSize();
+        // [crispy] re-calculate fake contrast
+        P_SegLengths(true);
+    }
+
+    if (lr_sky_pending)
+    {
+        lr_sky_pending = false;
+
+        M_CrispyToggleSkyHook();
+    }
+}
+
+void M_CrispyLRArmHook (void)
+{
+    if ((lr_videomode_pending || lr_smoothlight_pending || lr_sky_pending)
+        && crispy->post_rendering_hook == NULL)
+    {
+        crispy->post_rendering_hook = M_CrispyLRHook;
+    }
 }
 
 void M_CrispySetVideoMode(int hires, int widescreen, int aspect)
@@ -689,16 +731,33 @@ void M_CrispySetVideoMode(int hires, int widescreen, int aspect)
     lr_hires = hires;
     lr_widescreen = widescreen;
     lr_aspect_ratio_correct = aspect;
+    lr_videomode_pending = true;
 
-    crispy->post_rendering_hook = M_CrispySetVideoModeHook;
+    M_CrispyLRArmHook();
+}
+
+void M_CrispySetSmoothLighting(int smoothlight)
+{
+    lr_smoothlight = smoothlight;
+    lr_smoothlight_pending = true;
+
+    M_CrispyLRArmHook();
+}
+
+// Free look, mouse look and recoil pitch: recenter the view and the sky.
+void M_CrispyResetLook(void)
+{
+    lr_sky_pending = true;
+
+    M_CrispyLRArmHook();
 }
 #endif
 
 void M_CrispyToggleWidescreen(int choice)
 {
 #ifdef __LIBRETRO__
-    // [AYCDoom] set by the "Widescreen" core option
-    LR_CoreOptionHint("Widescreen");
+    // [AYCDoom] set by the "Aspect Ratio" core option
+    LR_CoreOptionHint("Aspect Ratio");
     return;
 #endif
 

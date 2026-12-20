@@ -55,14 +55,32 @@ void I_RunExitFuncs(boolean on_error);
 void LR_ApplyCoreOptions(void);
 char *LR_GetSaveGameDir(const char *iwadname);
 
+// The value of a core option (its default if the frontend has none), and
+// its default value.
+const char *LR_CoreOptionValue(const char *key);
+const char *LR_CoreOptionDefault(const char *key);
+
 // Implemented in the Crispy Doom sources for the libretro build.
 void S_RestartSoundDevices(void);                       // s_sound.c
 void M_CrispySetVideoMode(int hires, int widescreen,
                           int aspect_ratio_correct);    // m_crispy.c
+void M_CrispySetSmoothLighting(int smoothlight);        // m_crispy.c
+void M_CrispyResetLook(void);                           // m_crispy.c
+void M_CrispyLRArmHook(void);                           // m_crispy.c
 void M_LibretroRestart(void);                           // m_menu.c
 
 // Shown when a Crispness menu item is owned by the core options.
 void LR_CoreOptionHint(const char *option);
+
+// ---------------------------------------------------------------------
+// lr_crispness.c - the Crispness menu settings, as core options
+// ---------------------------------------------------------------------
+
+// D_DoomMain() hook, once the game version is known.
+void LR_CrispnessStartup(void);
+
+// The core options changed while the game runs.
+void LR_CrispnessUpdate(void);
 
 // ---------------------------------------------------------------------
 // lr_content.c - IWAD/PWAD handling
@@ -94,7 +112,7 @@ unsigned LR_TimerGetFPS(void);
 void LR_TimerAdvanceFrame(void);
 
 // ---------------------------------------------------------------------
-// lr_setup.c - crispy-doom-setup ("Boot into Setup" core option)
+// lr_setup.c - crispy-doom-setup ("Boot Into Setup" core option)
 // ---------------------------------------------------------------------
 
 #define LR_SETUP_RUNNING 0
@@ -166,7 +184,7 @@ void LR_InputTakeHeldState(void);
 typedef struct
 {
     int deadzone;          // percent of the stick range ignored around center
-    boolean invert_look;   // right stick Y (looking needs Crispness free look)
+    boolean invert_look;   // right stick Y (looking needs Allow Free Look)
 } lr_input_options_t;
 
 extern lr_input_options_t lr_input_options;

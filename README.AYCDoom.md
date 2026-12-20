@@ -4,7 +4,7 @@ AYCDoom is a libretro core, a port of [Crispy Doom](https://github.com/fabiangre
 7.2 to RetroArch and other libretro frontends. Only the Doom game is ported;
 Heretic, Hexen and Strife are not part of the core. The core boots straight
 to the title screen of the game, or into `crispy-doom-setup` first (core
-option "Boot into Setup"). Multiplayer is not implemented.
+option "Boot Into Setup"). Multiplayer is not implemented.
 
 The port lives in `libretro/` and `Makefile.libretro`. The changes it needs in
 the Crispy Doom sources are marked `__LIBRETRO__` and leave the regular Crispy
@@ -117,8 +117,8 @@ Controls > Device Type:
 
 All of these can be reassigned in Quick Menu > Controls > Port 1 Controls,
 which lists them by name. Jumping and free look are off by default, as in
-Crispy Doom: turn on "Allow Jumping" and "Allow Free Look" in the game's
-Options > Crispness menu.
+Crispy Doom: turn on the core options Gameplay > "Allow Jumping" and Input >
+"Allow Free Look".
 
 ### Keyboard + Mouse
 
@@ -141,7 +141,7 @@ codes).
 
 ## Setup
 
-With the core option General > **Boot into Setup** turned on, loading a game
+With the core option General > **Boot Into Setup** turned on, loading a game
 starts `crispy-doom-setup` instead of the game. It is the setup program of
 Crispy Doom, built into the core, with what still applies in RetroArch:
 
@@ -159,27 +159,47 @@ network game pages.
 Setup reads the keyboard, the mouse and the gamepad whatever the port's
 device type. With a gamepad: D-Pad or left stick to move, B to select, A to
 go back, X to clear a binding, L1 / R1 to scroll a page. Use Game Focus to
-bind keys that RetroArch uses as hotkeys. A change of "Boot into Setup"
+bind keys that RetroArch uses as hotkeys. A change of "Boot Into Setup"
 takes effect the next time content is loaded.
 
 ## Core options
 
-Quick Menu > Core Options holds the settings that `crispy-doom-setup` and the
-system-related entries of the Crispness menu handle in Crispy Doom. All of
-them but "Boot into Setup" apply immediately.
+Quick Menu > Core Options holds the settings that `crispy-doom-setup` and
+the Crispness menu of the game handle in Crispy Doom: the core leaves the
+Crispness menu out of the game's Options menu. All options but "Boot Into
+Setup" apply immediately. RetroArch shows one level of categories, so
+Automap and Demos follow General, and HUD/Menus follows Gameplay.
 
 | Category | Option | Values (default first) |
 | --- | --- | --- |
-| General | Boot into Setup | OFF, ON |
+| General | Boot Into Setup | OFF, ON |
+| Automap | Extended Automap Colors | ON, OFF |
+| | Smooth Automap Lines | OFF, ON |
+| | Show Player Coords | Never, In Automap |
+| Demos | Show Demo Timer | OFF, Recording, Playback, Both |
+| | Playback Timer Direction | Forward, Backward |
+| | Show Demo Progress Bar | OFF, ON |
+| | "Use" Button Timer | OFF, ON |
 | Video | Hi-Res Rendering | ON (640x400, shown as 640x480), OFF (320x200, shown as 320x240) |
-| | Widescreen | 16:9, Off (4:3), 16:10, 21:9 |
+| | Aspect Ratio | 16:9, 4:3, 16:10, 21:9 |
 | | Aspect Ratio Correction | Enabled, Disabled |
-| | Framerate | 60 fps, 35 fps (original), 70 to 240 fps |
+| | Framerate Limit | 60 fps, 35 fps (original), 70 to 240 fps |
+| | Enable Translucency | OFF, Projectiles, Items, Both |
+| | Smooth Diminishing Lighting | OFF, ON (ON in the `TRUECOLOR=1` build) |
+| | Apply Brightmaps to | None, Walls, Items, Both |
+| | Colored Blood | OFF, Blood, All |
+| | Randomly Mirrored Corpses | OFF, ON |
 | Audio | Sound Effects | Digital, PC Speaker, Disabled |
 | | Pitch-Shifted Sounds | Disabled, Enabled |
 | | Music | OPL3, OPL2, Disabled |
 | | Sample Rate | 44100 Hz, 11025 to 48000 Hz |
+| | Play Sounds in Full Length | OFF, ON |
+| | Misc. Sound Fixes | ON, OFF |
+| | Sound Channels | 8, 16, 32 |
+| | Mono SFX | OFF, ON |
 | Input | Always Run | Disabled, Enabled |
+| | Allow Free Look | OFF, Spring, Lock |
+| | Permanent Mouse Look | OFF, ON |
 | | Run Centers View | Enabled, Disabled |
 | | Gamepad Stick Dead Zone | 15%, 0% to 30% |
 | | Gamepad Movement / Turn / Look Sensitivity | 10, 0 to 20 |
@@ -187,19 +207,41 @@ them but "Boot into Setup" apply immediately.
 | | Vertical Mouse Movement | Disabled, Enabled |
 | | Double Click Acts as Use | Enabled, Disabled |
 | | Mouse Acceleration and Threshold (Horizontal / Vertical) | 2.0 and 10 / 1.0 and 0 |
+| Gameplay | Player View/Weapon Bobbing | Full, 75%, OFF |
+| | Weapon Attack Alignment | OFF, Centered, Bobbing |
+| | Weapon Recoil Pitch | OFF, ON |
+| | Vertical Aiming | Autoaim, Direct, Both |
+| | Allow Jumping | OFF, Low, High |
+| | Walk Over/Under Monsters | OFF, ON |
+| HUD/Menus | Colorize HUD Elements | OFF, Status Bar, HUD Texts, Both |
+| | Negative Player Health | OFF, ON |
+| | Draw Crosshair | OFF, Static, Projected |
+| | Crosshair Shape | Cross, Chevron, Dot |
+| | Color Indicates Health | OFF, ON |
+| | Highlight on Target | OFF, ON |
+| | Show Level Stats | Never, In Automap, Always, Status Bar |
+| | Level Stats Format | Ratio, Remaining, Percent, Boolean |
+| | Show Level Time | Never, In Automap, Always |
+| | Report Revealed Secrets | OFF, ON, Count |
+| | Default Difficulty | Hurt Me Plenty, the other four skills |
 | Compatibility | Vanilla Savegame Limit | Enabled, Disabled |
 | | Vanilla Demo Limit | Enabled, Disabled |
 
 The game logic always runs at Doom's 35 tics per second; framerates above 35
 show interpolated frames in between (Crispy Doom's uncapped framerate). Set
-the framerate to your display's refresh rate for smooth motion. The core
-holds the selected framerate itself when RetroArch does not (VSync and Audio
-Sync both off), and never slows down fast-forward. In the game's Crispness
-menu, the entries the core options own (high resolution rendering,
-widescreen, framerate) point to Core Options; scaling, VSync and full screen
-are RetroArch's video settings. Everything else in the game's menus (Crispness
-gameplay settings, mouse sensitivity, volumes, screen size...) works as in
-Crispy Doom and is saved in its configuration files.
+the framerate limit to your display's refresh rate for smooth motion. The
+core holds the selected framerate itself when RetroArch does not (VSync and
+Audio Sync both off), and never slows down fast-forward.
+
+Two Crispness entries have no core option, as RetroArch does them: "Enable
+VSync" (Settings > Video > Synchronization) and "Smooth Pixel Scaling"
+(Settings > Video > Scaling, or a shader). Vertical Aiming, Allow Jumping and
+Walk Over/Under Monsters only act in single player games, not while a demo
+records or plays, as in Crispy Doom. Colored Blood and Randomly Mirrored
+Corpses are always off in Chex Quest.
+
+The rest of the game's menus (mouse sensitivity, volumes, screen size...)
+works as in Crispy Doom and is saved in its configuration files.
 
 ## Not supported (yet)
 

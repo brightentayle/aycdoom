@@ -66,7 +66,7 @@ static unsigned message_interface_version = 0;
 // The game was started and has not ended (quit or error) since.
 static boolean game_running = false;
 
-// crispy-doom-setup is shown ("Boot into Setup"); the game starts after.
+// crispy-doom-setup is shown ("Boot Into Setup"); the game starts after.
 static boolean setup_running = false;
 static unsigned setup_frame_count = 0;
 
@@ -322,6 +322,16 @@ static const char *OptionValue(const char *key)
     return value != NULL ? value : DefaultOption(key);
 }
 
+const char *LR_CoreOptionValue(const char *key)
+{
+    return OptionValue(key);
+}
+
+const char *LR_CoreOptionDefault(const char *key)
+{
+    return DefaultOption(key);
+}
+
 static boolean OptionEnabled(const char *key)
 {
     return !strcmp(OptionValue(key), "enabled");
@@ -535,6 +545,7 @@ static void ApplyOptionChanges(void)
     }
 
     ApplySimpleOptions(&o);
+    LR_CrispnessUpdate();
 
     if (o.sfx_device != options.sfx_device
      || o.music_device != options.music_device || o.opl3 != options.opl3)
@@ -897,7 +908,7 @@ bool retro_load_game(const struct retro_game_info *game)
     error_occurred = false;
     quit_requested = false;
 
-    // "Boot into Setup": crispy-doom-setup first, the game after it.
+    // "Boot Into Setup": crispy-doom-setup first, the game after it.
     if (OptionEnabled("aycdoom_boot_setup"))
     {
         if (!RunGuarded(LR_SetupStart))
@@ -1010,6 +1021,9 @@ static void RunOneFrame(void)
         return;
     }
 
+    // Settings waiting for the end of a frame (m_crispy.c).
+    M_CrispyLRArmHook();
+
     LR_TimerAdvanceFrame();
     D_RunFrame();
 }
@@ -1094,7 +1108,7 @@ static void OutputAudio(boolean silent)
 }
 
 // ---------------------------------------------------------------------
-// Setup ("Boot into Setup")
+// Setup ("Boot Into Setup")
 // ---------------------------------------------------------------------
 
 // Options changed while setup is shown: the game has not started, only

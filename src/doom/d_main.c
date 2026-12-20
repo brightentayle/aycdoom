@@ -1753,6 +1753,11 @@ void D_DoomMain (void)
     D_IdentifyVersion();
     InitGameVersion();
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] the Crispness settings are core options
+    LR_CrispnessStartup();
+#endif
+
     // Check which IWAD variant we are using.
 
     if (W_CheckNumForName("FREEDOOM") >= 0)

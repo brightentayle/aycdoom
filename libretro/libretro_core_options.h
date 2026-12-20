@@ -4,10 +4,11 @@
 // Core option definitions (RetroArch: Quick Menu > Core Options).
 //
 // These hold the baseline settings of crispy-doom-setup (video mode,
-// sound devices, analog/mouse tuning, compatibility). Game controls are
-// not here: the gamepad is rebound in Quick Menu > Controls, and the
-// keyboard and mouse bindings are Crispy Doom's own, set in its setup
-// program (General > Boot into Setup).
+// sound devices, analog/mouse tuning, compatibility) and all the settings
+// of Crispy Doom's Crispness menu, which the core leaves out. Game
+// controls are not here: the gamepad is rebound in Quick Menu > Controls,
+// and the keyboard and mouse bindings are Crispy Doom's own, set in its
+// setup program (General > Boot Into Setup).
 //
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -28,29 +29,58 @@
 
 #include "libretro.h"
 
+// RetroArch has one level of categories, listed in the order in which
+// their first option appears below: General, Automap, Demos, Video,
+// Audio, Input, Gameplay, HUD/Menus, Compatibility. Automap and Demos
+// belong with General, HUD/Menus with Gameplay.
 static struct retro_core_option_v2_category option_cats_us[] =
 {
     {
         "general",
         "General",
-        "What the core starts with."
+        "How the core starts. The Automap and Demos categories follow."
+    },
+    {
+        "automap",
+        "Automap",
+        "Automap colors and lines, player coordinates."
+    },
+    {
+        "demos",
+        "Demos",
+        "Demo timer and progress bar, \"Use\" button timer."
     },
     {
         "video",
         "Video",
-        "Rendering resolution, widescreen, aspect ratio and framerate."
+        "Rendering resolution, aspect ratio, framerate limit, "
+        "translucency, lighting, brightmaps, blood and corpses."
     },
     {
         "audio",
         "Audio",
-        "Sound effects device, music synthesizer and output sample rate."
+        "Sound effects device, music synthesizer, sample rate, sound "
+        "channels and Crispy Doom's sound fixes."
     },
     {
         "input",
-        "Input Settings",
-        "Running, gamepad stick tuning and mouse acceleration. Game "
-        "controls are bound in Quick Menu > Controls (gamepad) or in "
-        "Setup (keyboard and mouse, see General > Boot into Setup)."
+        "Input",
+        "Running, free look, mouse look, gamepad stick tuning and mouse "
+        "acceleration. Game controls are bound in Quick Menu > Controls "
+        "(gamepad) or in Setup (keyboard and mouse, see General > Boot "
+        "Into Setup)."
+    },
+    {
+        "gameplay",
+        "Gameplay",
+        "Weapon bobbing and recoil, vertical aiming, jumping, walking "
+        "over and under monsters. The HUD/Menus category follows."
+    },
+    {
+        "hud",
+        "HUD/Menus",
+        "HUD colors, crosshair, level stats and time, secret messages "
+        "and the default difficulty."
     },
     {
         "compat",
@@ -79,6 +109,15 @@ static struct retro_core_option_v2_category option_cats_us[] =
     { \
         { "disabled", "OFF" }, \
         { "enabled",  "ON" }, \
+        { NULL, NULL }, \
+    }
+
+// Crispy Doom's "never / in Automap / always" HUD widget settings.
+#define OPT_WIDGET \
+    { \
+        { "off",     "Never" }, \
+        { "automap", "In Automap" }, \
+        { "always",  "Always" }, \
         { NULL, NULL }, \
     }
 
@@ -115,6 +154,16 @@ static struct retro_core_option_v2_category option_cats_us[] =
         { NULL, NULL }, \
     }
 
+// Crispy Doom's own default: smooth lighting is on in the true color build.
+#ifdef CRISPY_TRUECOLOR
+#define SMOOTHLIGHT_DEFAULT "enabled"
+#else
+#define SMOOTHLIGHT_DEFAULT "disabled"
+#endif
+
+// The options from "aycdoom_extautomap" on are the settings of Crispy
+// Doom's Crispness menu (see lr_crispness.c); their defaults are Crispy
+// Doom's.
 static struct retro_core_option_v2_definition option_defs_us[] =
 {
     // -----------------------------------------------------------------
@@ -122,8 +171,8 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     // -----------------------------------------------------------------
     {
         "aycdoom_boot_setup",
-        "General > Boot into Setup",
-        "Boot into Setup",
+        "General > Boot Into Setup",
+        "Boot Into Setup",
         "ON starts with crispy-doom-setup, to set up the keyboard and "
         "mouse controls and the accessibility options; its \"Save "
         "parameters and launch DOOM\" button then starts the game. OFF "
@@ -135,7 +184,104 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
 
     // -----------------------------------------------------------------
-    // Video
+    // Automap (Crispness: Navigational)
+    // -----------------------------------------------------------------
+    {
+        "aycdoom_extautomap",
+        "Automap > Extended Automap Colors",
+        "Extended Automap Colors",
+        "More colors in the automap: locked doors in the color of their "
+        "key, exits, teleporters and revealed secret sectors.",
+        NULL,
+        "automap",
+        OPT_OFF_ON,
+        "enabled"
+    },
+    {
+        "aycdoom_smoothmap",
+        "Automap > Smooth Automap Lines",
+        "Smooth Automap Lines",
+        "Draw the automap with anti-aliased lines.",
+        NULL,
+        "automap",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_playercoords",
+        "Automap > Show Player Coords",
+        "Show Player Coords",
+        "Show the map coordinates and the angle of the player in the "
+        "automap.",
+        NULL,
+        "automap",
+        {
+            { "off",     "Never" },
+            { "automap", "In Automap" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+
+    // -----------------------------------------------------------------
+    // Demos (Crispness: Demos)
+    // -----------------------------------------------------------------
+    {
+        "aycdoom_demotimer",
+        "Demos > Show Demo Timer",
+        "Show Demo Timer",
+        "Show the time of the demo being recorded, played back, or both.",
+        NULL,
+        "demos",
+        {
+            { "off",      "OFF" },
+            { "record",   "Recording" },
+            { "playback", "Playback" },
+            { "both",     "Both" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_demotimerdir",
+        "Demos > Playback Timer Direction",
+        "Playback Timer Direction",
+        "Count the playback timer up from the start of the demo, or down "
+        "to its end. Needs Show Demo Timer set to Playback or Both.",
+        NULL,
+        "demos",
+        {
+            { "forward",  "Forward" },
+            { "backward", "Backward" },
+            { NULL, NULL },
+        },
+        "forward"
+    },
+    {
+        "aycdoom_demobar",
+        "Demos > Show Demo Progress Bar",
+        "Show Demo Progress Bar",
+        "Show how far a demo has played, as a bar at the bottom of the "
+        "screen.",
+        NULL,
+        "demos",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_btusetimer",
+        "Demos > \"Use\" Button Timer",
+        "\"Use\" Button Timer",
+        "Pressing Use shows the level time at that moment for 2.5 "
+        "seconds, for timing runs.",
+        NULL,
+        "demos",
+        OPT_OFF_ON,
+        "disabled"
+    },
+
+    // -----------------------------------------------------------------
+    // Video (Crispness: Rendering, Visual)
     // -----------------------------------------------------------------
     {
         "aycdoom_hires",
@@ -144,7 +290,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Crispy Doom's high resolution rendering. OFF renders the "
         "original 320x200 picture, shown as 320x240 with aspect ratio "
         "correction. ON renders twice as many pixels each way: 640x400, "
-        "shown as 640x480. Widescreen widens either one.",
+        "shown as 640x480. A wider Aspect Ratio widens either one.",
         NULL,
         "video",
         OPT_OFF_ON,
@@ -152,14 +298,14 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
     {
         "aycdoom_widescreen",
-        "Video > Widescreen",
-        "Widescreen",
-        "Show more of the scene to the sides instead of a 4:3 picture. "
-        "Needs Aspect Ratio Correction.",
+        "Video > Aspect Ratio",
+        "Aspect Ratio",
+        "Shape of the picture: the wider ratios show more of the scene to "
+        "the sides. Needs Aspect Ratio Correction.",
         NULL,
         "video",
         {
-            { "off",   "Off (4:3)" },
+            { "off",   "4:3" },
             { "16:10", NULL },
             { "16:9",  NULL },
             { "21:9",  NULL },
@@ -172,8 +318,8 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Video > Aspect Ratio Correction",
         "Aspect Ratio Correction",
         "Stretch the picture vertically by 20% as on the original 4:3 "
-        "displays. When disabled, pixels are square and widescreen is "
-        "off.",
+        "displays. When disabled, pixels are square and the Aspect Ratio "
+        "setting has no effect.",
         NULL,
         "video",
         OPT_ENABLED_DISABLED,
@@ -181,8 +327,8 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
     {
         "aycdoom_framerate",
-        "Video > Framerate",
-        "Framerate",
+        "Video > Framerate Limit",
+        "Framerate Limit",
         "Frames per second shown. The game runs at 35 tics per second "
         "whatever the setting: higher rates show interpolated frames in "
         "between (Crispy Doom's uncapped framerate). Match your display's "
@@ -206,9 +352,83 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         },
         "60"
     },
+    {
+        "aycdoom_translucency",
+        "Video > Enable Translucency",
+        "Enable Translucency",
+        "Draw projectiles (fireballs, plasma), some items (such as the "
+        "Soul Sphere), or both, partly see-through.",
+        NULL,
+        "video",
+        {
+            { "off",         "OFF" },
+            { "projectiles", "Projectiles" },
+            { "items",       "Items" },
+            { "both",        "Both" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_smoothlight",
+        "Video > Smooth Diminishing Lighting",
+        "Smooth Diminishing Lighting",
+        "Light fades with distance in fine steps instead of the visible "
+        "bands of the original.",
+        NULL,
+        "video",
+        OPT_OFF_ON,
+        SMOOTHLIGHT_DEFAULT
+    },
+    {
+        "aycdoom_brightmaps",
+        "Video > Apply Brightmaps to",
+        "Apply Brightmaps to",
+        "Keep the glowing parts of wall textures (lamps, switches, "
+        "screens) and of items at full brightness in dark places.",
+        NULL,
+        "video",
+        {
+            { "off",     "None" },
+            { "walls",   "Walls" },
+            { "items",   "Items" },
+            { "both",    "Both" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_coloredblood",
+        "Video > Colored Blood",
+        "Colored Blood",
+        "Blood: monsters bleed in their own color (blue Cacodemons, green "
+        "Barons and Hell Knights). All: in addition, Spectres bleed "
+        "Spectre-like blood and Lost Souls bleed puffs. Always off in "
+        "Chex Quest.",
+        NULL,
+        "video",
+        {
+            { "off",   "OFF" },
+            { "blood", "Blood" },
+            { "all",   "All" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_flipcorpses",
+        "Video > Randomly Mirrored Corpses",
+        "Randomly Mirrored Corpses",
+        "Mirror corpses, blood and death animations at random, for "
+        "variety. Always off in Chex Quest.",
+        NULL,
+        "video",
+        OPT_OFF_ON,
+        "disabled"
+    },
 
     // -----------------------------------------------------------------
-    // Audio
+    // Audio (Crispness: Audible)
     // -----------------------------------------------------------------
     {
         "aycdoom_sfx",
@@ -270,9 +490,58 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         },
         "44100"
     },
+    {
+        "aycdoom_soundfull",
+        "Audio > Play Sounds in Full Length",
+        "Play Sounds in Full Length",
+        "Let sounds play to the end: the weapons get their own sound "
+        "source, so firing does not cut off the player's other sounds, "
+        "and boss sounds play out.",
+        NULL,
+        "audio",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_soundfix",
+        "Audio > Misc. Sound Fixes",
+        "Misc. Sound Fixes",
+        "Fix sound bugs of the original game, mostly around doors and "
+        "locked doors.",
+        NULL,
+        "audio",
+        OPT_OFF_ON,
+        "enabled"
+    },
+    {
+        "aycdoom_sndchannels",
+        "Audio > Sound Channels",
+        "Sound Channels",
+        "How many sound effects can play at the same time. Has no effect "
+        "on the PC Speaker.",
+        NULL,
+        "audio",
+        {
+            { "8",  NULL },
+            { "16", NULL },
+            { "32", NULL },
+            { NULL, NULL },
+        },
+        "8"
+    },
+    {
+        "aycdoom_soundmono",
+        "Audio > Mono SFX",
+        "Mono SFX",
+        "Play all sound effects in mono instead of stereo.",
+        NULL,
+        "audio",
+        OPT_OFF_ON,
+        "disabled"
+    },
 
     // -----------------------------------------------------------------
-    // Input settings (bindings live in Quick Menu > Controls)
+    // Input (bindings live in Quick Menu > Controls)
     // -----------------------------------------------------------------
     {
         "aycdoom_always_run",
@@ -284,6 +553,35 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         NULL,
         "input",
         OPT_DISABLED_ENABLED,
+        "disabled"
+    },
+    {
+        "aycdoom_freelook",
+        "Input > Allow Free Look",
+        "Allow Free Look",
+        "Look up and down with the Look Up, Look Down and Center View "
+        "controls, the right stick of the gamepad and the Mouse Look "
+        "button. Spring: the view recenters when they are released. "
+        "Lock: the view stays where it was left.",
+        NULL,
+        "input",
+        {
+            { "off",    "OFF" },
+            { "spring", "Spring" },
+            { "lock",   "Lock" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_mouselook",
+        "Input > Permanent Mouse Look",
+        "Permanent Mouse Look",
+        "Moving the mouse forward and backward always looks up and down, "
+        "without holding the Mouse Look button.",
+        NULL,
+        "input",
+        OPT_OFF_ON,
         "disabled"
     },
     {
@@ -341,7 +639,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Input > Gamepad Look Sensitivity",
         "Gamepad Look Sensitivity",
         "Up/down look speed of the right stick (10 is normal). Looking "
-        "needs Free Look enabled in the Crispness menu.",
+        "needs Allow Free Look.",
         NULL,
         "input",
         OPT_SENSITIVITY,
@@ -419,6 +717,256 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "input",
         OPT_THRESHOLD,
         "0"
+    },
+
+    // -----------------------------------------------------------------
+    // Gameplay (Crispness: Tactical, Physical)
+    // -----------------------------------------------------------------
+    {
+        "aycdoom_bobfactor",
+        "Gameplay > Player View/Weapon Bobbing",
+        "Player View/Weapon Bobbing",
+        "How much the view and the weapon bob while walking.",
+        NULL,
+        "gameplay",
+        {
+            { "full", "Full" },
+            { "75",   "75%" },
+            { "off",  "OFF" },
+            { NULL, NULL },
+        },
+        "full"
+    },
+    {
+        "aycdoom_centerweapon",
+        "Gameplay > Weapon Attack Alignment",
+        "Weapon Attack Alignment",
+        "Where the weapon is while firing. OFF: where its bobbing left "
+        "it, as in the original. Centered: back in the middle. Bobbing: "
+        "it keeps bobbing. Has no effect with bobbing OFF.",
+        NULL,
+        "gameplay",
+        {
+            { "off",      "OFF" },
+            { "centered", "Centered" },
+            { "bobbing",  "Bobbing" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_pitch",
+        "Gameplay > Weapon Recoil Pitch",
+        "Weapon Recoil Pitch",
+        "The view kicks up a little when firing.",
+        NULL,
+        "gameplay",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_freeaim",
+        "Gameplay > Vertical Aiming",
+        "Vertical Aiming",
+        "Autoaim: the aim assistance of the original. Direct: shots go "
+        "where the player looks. Both: autoaim, or where the player looks "
+        "when no target is lined up. Single player only (not in demos).",
+        NULL,
+        "gameplay",
+        {
+            { "autoaim", "Autoaim" },
+            { "direct",  "Direct" },
+            { "both",    "Both" },
+            { NULL, NULL },
+        },
+        "autoaim"
+    },
+    {
+        "aycdoom_jump",
+        "Gameplay > Allow Jumping",
+        "Allow Jumping",
+        "Jump with the Jump control. Single player only (not in demos).",
+        NULL,
+        "gameplay",
+        {
+            { "off",  "OFF" },
+            { "low",  "Low" },
+            { "high", "High" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_overunder",
+        "Gameplay > Walk Over/Under Monsters",
+        "Walk Over/Under Monsters",
+        "The player can walk over and under monsters and other things "
+        "instead of being blocked as if they reached from floor to "
+        "ceiling. Single player only (not in demos).",
+        NULL,
+        "gameplay",
+        OPT_OFF_ON,
+        "disabled"
+    },
+
+    // -----------------------------------------------------------------
+    // HUD/Menus (Crispness: Crosshair, and some of Visual, Tactical and
+    // Navigational)
+    // -----------------------------------------------------------------
+    {
+        "aycdoom_coloredhud",
+        "HUD/Menus > Colorize HUD Elements",
+        "Colorize HUD Elements",
+        "Color the numbers of the status bar by value (health, armor, "
+        "ammo), the HUD texts, or both.",
+        NULL,
+        "hud",
+        {
+            { "off",       "OFF" },
+            { "statusbar", "Status Bar" },
+            { "texts",     "HUD Texts" },
+            { "both",      "Both" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_neghealth",
+        "HUD/Menus > Negative Player Health",
+        "Negative Player Health",
+        "The status bar shows health below zero when the player dies.",
+        NULL,
+        "hud",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_crosshair",
+        "HUD/Menus > Draw Crosshair",
+        "Draw Crosshair",
+        "Static: in the middle of the screen. Projected: where the shots "
+        "will go, following the vertical aim.",
+        NULL,
+        "hud",
+        {
+            { "off",       "OFF" },
+            { "static",    "Static" },
+            { "projected", "Projected" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_crosshairtype",
+        "HUD/Menus > Crosshair Shape",
+        "Crosshair Shape",
+        "Shape of the crosshair.",
+        NULL,
+        "hud",
+        {
+            { "cross",   "Cross" },
+            { "chevron", "Chevron" },
+            { "dot",     "Dot" },
+            { NULL, NULL },
+        },
+        "cross"
+    },
+    {
+        "aycdoom_crosshairhealth",
+        "HUD/Menus > Color Indicates Health",
+        "Color Indicates Health",
+        "The color of the crosshair shows the player's health.",
+        NULL,
+        "hud",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_crosshairtarget",
+        "HUD/Menus > Highlight on Target",
+        "Highlight on Target",
+        "The crosshair lights up when it is over a monster.",
+        NULL,
+        "hud",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_automapstats",
+        "HUD/Menus > Show Level Stats",
+        "Show Level Stats",
+        "Show the kills, items and secrets of the level. Status Bar: in "
+        "one line above the status bar.",
+        NULL,
+        "hud",
+        {
+            { "off",       "Never" },
+            { "automap",   "In Automap" },
+            { "always",    "Always" },
+            { "statusbar", "Status Bar" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_statsformat",
+        "HUD/Menus > Level Stats Format",
+        "Level Stats Format",
+        "Ratio: found/total. Remaining: how many are left. Percent: the "
+        "percentage found. Boolean: whether all were found.",
+        NULL,
+        "hud",
+        {
+            { "ratio",     "Ratio" },
+            { "remaining", "Remaining" },
+            { "percent",   "Percent" },
+            { "boolean",   "Boolean" },
+            { NULL, NULL },
+        },
+        "ratio"
+    },
+    {
+        "aycdoom_leveltime",
+        "HUD/Menus > Show Level Time",
+        "Show Level Time",
+        "Show the time spent in the level.",
+        NULL,
+        "hud",
+        OPT_WIDGET,
+        "off"
+    },
+    {
+        "aycdoom_secretmessage",
+        "HUD/Menus > Report Revealed Secrets",
+        "Report Revealed Secrets",
+        "Show a message when a secret is found. Count: also how many of "
+        "the level's secrets have been found.",
+        NULL,
+        "hud",
+        {
+            { "off",   "OFF" },
+            { "on",    "ON" },
+            { "count", "Count" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_defaultskill",
+        "HUD/Menus > Default Difficulty",
+        "Default Difficulty",
+        "Difficulty selected first in the New Game menu.",
+        NULL,
+        "hud",
+        {
+            { "itytd",     "I'm Too Young to Die" },
+            { "hntr",      "Hey, Not Too Rough" },
+            { "hmp",       "Hurt Me Plenty" },
+            { "uv",        "Ultra-Violence" },
+            { "nightmare", "Nightmare!" },
+            { NULL, NULL },
+        },
+        "hmp"
     },
 
     // -----------------------------------------------------------------

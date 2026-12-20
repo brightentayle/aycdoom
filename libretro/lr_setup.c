@@ -1,7 +1,7 @@
 //
 // AYCDoom - libretro port of Crispy Doom
 //
-// crispy-doom-setup inside the core ("Boot into Setup" core option).
+// crispy-doom-setup inside the core ("Boot Into Setup" core option).
 //
 // The setup program (src/setup) is built into the core without its
 // gamepad and network parts: the gamepad is set up in the frontend's

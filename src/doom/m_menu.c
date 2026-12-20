@@ -264,6 +264,7 @@ static void M_StartMessage(const char *string, void *routine, boolean input);
 static void M_ClearMenus (void);
 
 // [crispy] Crispness menu
+#ifndef __LIBRETRO__ // [AYCDoom] the Crispness settings are core options
 static void M_CrispnessCur(int choice);
 static void M_CrispnessNext(int choice);
 static void M_CrispnessPrev(int choice);
@@ -271,6 +272,7 @@ static void M_DrawCrispness1(void);
 static void M_DrawCrispness2(void);
 static void M_DrawCrispness3(void);
 static void M_DrawCrispness4(void);
+#endif
 
 
 
@@ -400,7 +402,9 @@ enum
     option_empty1,
     mousesens,
     soundvol,
+#ifndef __LIBRETRO__ // [AYCDoom] the Crispness settings are core options
     crispness, // [crispy] Crispness menu
+#endif
     opt_end
 } options_e;
 
@@ -413,7 +417,9 @@ menuitem_t OptionsMenu[]=
     {-1,"",0,'\0'},
     {1,"M_MSENS",	M_Mouse,'m', "Mouse Sensitivity"}, // [crispy] mouse sensitivity menu
     {1,"M_SVOL",	M_Sound,'s', "Sound Volume"},
+#ifndef __LIBRETRO__
     {1,"M_CRISPY",	M_CrispnessCur,'c', "Crispness"} // [crispy] Crispness menu
+#endif
 };
 
 menu_t  OptionsDef =
@@ -460,6 +466,7 @@ static menu_t  MouseDef =
     0
 };
 
+#ifndef __LIBRETRO__ // [AYCDoom] the Crispness settings are core options
 // [crispy] Crispness menu
 enum
 {
@@ -685,6 +692,7 @@ static menu_t *CrispnessMenus[] =
 };
 
 static int crispness_cur;
+#endif
 
 //
 // Read This! MENU 1 & 2
@@ -1497,6 +1505,7 @@ static void M_DrawCrispnessBackground(void)
 	inhelpscreens = true;
 }
 
+#ifndef __LIBRETRO__ // [AYCDoom] the Crispness settings are core options
 static char crispy_menu_text[48];
 
 static void M_DrawCrispnessHeader(const char *item)
@@ -1668,6 +1677,8 @@ static void M_DrawCrispness4(void)
     dp_translation = NULL;
 }
 
+#endif
+
 void M_Options(int choice)
 {
     M_SetupNextMenu(&OptionsDef);
@@ -1691,6 +1702,7 @@ static void M_Mouse(int choice)
     M_SetupNextMenu(&MouseDef);
 }
 
+#ifndef __LIBRETRO__ // [AYCDoom] the Crispness settings are core options
 static void M_CrispnessCur(int choice)
 {
     M_SetupNextMenu(CrispnessMenus[crispness_cur]);
@@ -1715,6 +1727,7 @@ static void M_CrispnessPrev(int choice)
 
     M_CrispnessCur(0);
 }
+#endif
 
 
 //
@@ -3052,13 +3065,16 @@ boolean M_Responder (event_t* ev)
     else if (key == KEY_PGUP)
     {
 	currentMenu->lastOn = itemOn;
+#ifndef __LIBRETRO__
 	if (currentMenu == CrispnessMenus[crispness_cur])
 	{
 	    M_CrispnessPrev(0);
 	    S_StartSoundOptional(NULL, sfx_mnuact, sfx_swtchn); // [NS] Optional menu sounds.
 	    return true;
 	}
-	else if (currentMenu == &LoadDef || currentMenu == &SaveDef)
+	else
+#endif
+	if (currentMenu == &LoadDef || currentMenu == &SaveDef)
 	{
 	    if (savepage > 0)
 	    {
@@ -3073,13 +3089,16 @@ boolean M_Responder (event_t* ev)
     else if (key == KEY_PGDN)
     {
 	currentMenu->lastOn = itemOn;
+#ifndef __LIBRETRO__
 	if (currentMenu == CrispnessMenus[crispness_cur])
 	{
 	    M_CrispnessNext(0);
 	    S_StartSoundOptional(NULL, sfx_mnuact, sfx_swtchn); // [NS] Optional menu sounds.
 	    return true;
 	}
-	else if (currentMenu == &LoadDef || currentMenu == &SaveDef)
+	else
+#endif
+	if (currentMenu == &LoadDef || currentMenu == &SaveDef)
 	{
 	    if (savepage < savepage_max)
 	    {
@@ -3284,6 +3303,7 @@ void M_Drawer (void)
 
     
     // DRAW SKULL
+#ifndef __LIBRETRO__
     if (currentMenu == CrispnessMenus[crispness_cur])
     {
 	char item[4];
@@ -3292,6 +3312,7 @@ void M_Drawer (void)
 	dp_translation = NULL;
     }
     else
+#endif
     V_DrawPatchDirect(x + SKULLXOFF, currentMenu->y - 5 + itemOn*LINEHEIGHT,
 		      W_CacheLumpName(DEH_String(skullName[whichSkull]),
 				      PU_CACHE));
