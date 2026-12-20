@@ -42,8 +42,8 @@ static struct retro_core_option_v2_category option_cats_us[] =
     {
         "gameplay",
         "Gameplay",
-        "Weapon bobbing and recoil, vertical aiming, jumping, walking "
-        "over and under monsters."
+        "The player skin, weapon bobbing and recoil, vertical aiming, "
+        "jumping, walking over and under monsters."
     },
     {
         "hud",
@@ -185,6 +185,26 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     // -----------------------------------------------------------------
     // Gameplay (Crispness: Tactical, Physical)
     // -----------------------------------------------------------------
+    {
+        // The values after "default" are filled in by libretro.c: the
+        // skins found in <system>/aycdoom/skins/doom.all.
+        "aycdoom_skin",
+        "Gameplay > Player Skin",
+        "Player Skin",
+        "The look and sounds of player 1, from the Doom Legacy skins (WAD "
+        "files with an S_SKIN lump) in <system>/aycdoom/skins/doom.all/: "
+        "the status bar face, the player's sounds (pain, death, "
+        "landing...) and sprites (seen on voodoo dolls, in the Crispy "
+        "HUD's Health widget when gibbed, and as \"Our Hero\" in the "
+        "DOOM II cast). The list is read when content is loaded.",
+        NULL,
+        "gameplay",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
     {
         "aycdoom_bobfactor",
         "Gameplay > Player View/Weapon Bobbing",

@@ -43,6 +43,7 @@
 #include "m_controls.h"
 #include "m_menu.h"
 #include "m_misc.h"
+#include "r_skins.h"
 
 #include "lr_private.h"
 #include "lr_txt.h"
@@ -283,6 +284,9 @@ typedef struct
     // Compatibility
     int vanilla_savegame_limit;
     int vanilla_demo_limit;
+
+    // Gameplay
+    char skin[SKIN_NAME_LEN];
 } core_options_t;
 
 static core_options_t options;
@@ -420,6 +424,9 @@ static void ReadCoreOptions(core_options_t *o)
         o->mouse_accel_y = 1.0f;
     }
 
+    // Gameplay
+    M_StringCopy(o->skin, OptionValue("aycdoom_skin"), sizeof(o->skin));
+
     // HUD/Menus
     value = OptionValue("aycdoom_menulayout");
     if (!strcmp(value, "doom"))
@@ -477,6 +484,7 @@ static void ApplySimpleOptions(const core_options_t *o)
     vanilla_demo_limit = o->vanilla_demo_limit;
 
     M_SetMainMenuLayout(o->menu_layout);
+    R_SetPlayerSkin(0, o->skin);
 
     LR_InputApplyOptions();
 }
@@ -677,6 +685,132 @@ static char *GetAutoloadRoot(void)
     return root;
 }
 
+// ---------------------------------------------------------------------
+// Skins
+// ---------------------------------------------------------------------
+
+// The values of the "Player Skin" option after "default": the skins of
+// <system>/aycdoom/skins/doom.all, as many as an option can list.
+#define MAX_SKIN_VALUES (RETRO_NUM_CORE_OPTION_VALUES_MAX - 2)
+
+static char skin_values[MAX_SKIN_VALUES][SKIN_NAME_LEN];
+static char skin_labels[MAX_SKIN_VALUES][SKIN_NAME_LEN];
+static int num_skin_values;
+static char *listed_skins_dir = NULL;   // the folder the option lists
+static char *skins_dir = NULL;          // the folder the game reads
+
+// <system>/aycdoom/skins/doom.all: the skins of the Doom games (the
+// skins of other games will go in folders of their own). NULL without a
+// system directory.
+static char *SystemSkinsDir(retro_environment_t cb, boolean make)
+{
+    const char *dir = NULL;
+    char *base;
+    char *aycdoom;
+    char *skins;
+    char *result;
+
+    if (!cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &dir)
+     || dir == NULL || dir[0] == '\0')
+    {
+        return NULL;
+    }
+
+    base = StripTrailingSeparators(dir);
+    aycdoom = M_StringJoin(base, DIR_SEPARATOR_S, "aycdoom", NULL);
+    skins = M_StringJoin(aycdoom, DIR_SEPARATOR_S, "skins", NULL);
+    result = M_StringJoin(skins, DIR_SEPARATOR_S, "doom.all", NULL);
+
+    if (make)
+    {
+        M_MakeDirectory(base);
+        M_MakeDirectory(aycdoom);
+        M_MakeDirectory(skins);
+        M_MakeDirectory(result);
+    }
+
+    free(skins);
+    free(aycdoom);
+    free(base);
+
+    return result;
+}
+
+// Without a system directory: <save root>/skins/doom.all.
+static char *GetSkinsDir(void)
+{
+    char *dir = SystemSkinsDir(lr_environ_cb, true);
+    char *skins;
+
+    if (dir != NULL)
+    {
+        return dir;
+    }
+
+    skins = M_StringJoin(save_root, "skins", NULL);
+    dir = M_StringJoin(skins, DIR_SEPARATOR_S, "doom.all", NULL);
+    M_MakeDirectory(skins);
+    M_MakeDirectory(dir);
+    free(skins);
+
+    return dir;
+}
+
+static void AddSkinValue(const char *value, const char *label, void *data)
+{
+    if (num_skin_values < MAX_SKIN_VALUES)
+    {
+        M_StringCopy(skin_values[num_skin_values], value, SKIN_NAME_LEN);
+        M_StringCopy(skin_labels[num_skin_values], label, SKIN_NAME_LEN);
+        num_skin_values++;
+    }
+}
+
+// Lists the skins of a folder (NULL: none) as the values of the "Player
+// Skin" option, after "default".
+static void ListSkinValues(const char *dir)
+{
+    struct retro_core_option_v2_definition *def;
+    int i;
+
+    for (def = option_defs_us; def->key != NULL; def++)
+    {
+        if (!strcmp(def->key, "aycdoom_skin"))
+        {
+            break;
+        }
+    }
+
+    if (def->key == NULL)
+    {
+        return;
+    }
+
+    free(listed_skins_dir);
+    listed_skins_dir = dir != NULL ? M_StringDuplicate(dir) : NULL;
+    num_skin_values = 0;
+
+    if (dir != NULL)
+    {
+        R_ListSkins(dir, AddSkinValue, NULL);
+    }
+
+    for (i = 0; i < num_skin_values; i++)
+    {
+        def->values[i + 1].value = skin_values[i];
+        def->values[i + 1].label = skin_labels[i];
+    }
+
+    def->values[num_skin_values + 1].value = NULL;
+    def->values[num_skin_values + 1].label = NULL;
+}
+
+// Called by D_DoomMain().
+const char *LR_GetSkinsDir(void)
+{
+    return skins_dir;
+}
+
 const char *LR_GetContentDeh(void)
 {
     return content.deh;
@@ -779,6 +913,17 @@ void retro_set_environment(retro_environment_t cb)
     lr_environ_cb = cb;
 
     cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no_game);
+
+    // The skins are listed before the options are first set: a frontend
+    // that is given other values later forgets a chosen value that the
+    // first list did not have.
+    {
+        char *dir = SystemSkinsDir(cb, false);
+
+        ListSkinValues(dir);
+        free(dir);
+    }
+
     libretro_set_core_options(cb, &categories_supported);
     LR_InputRegisterControls();
 }
@@ -866,6 +1011,8 @@ void retro_deinit(void)
     free(autoload_root);
     autoload_root = NULL;
     lr_autoload_dir = NULL;
+    free(skins_dir);
+    skins_dir = NULL;
 }
 
 void retro_set_controller_port_device(unsigned port, unsigned device)
@@ -956,6 +1103,20 @@ bool retro_load_game(const struct retro_game_info *game)
     autoload_root = GetAutoloadRoot();
     lr_autoload_dir = autoload_root;
     LR_Log(RETRO_LOG_INFO, "Autoload: %s\n", autoload_root);
+
+    // Skins: list them again if they are not where the option looked.
+    skins_dir = GetSkinsDir();
+
+    if (listed_skins_dir == NULL || strcmp(listed_skins_dir, skins_dir))
+    {
+        bool categories_supported;
+
+        ListSkinValues(skins_dir);
+        libretro_set_core_options(lr_environ_cb, &categories_supported);
+    }
+
+    LR_Log(RETRO_LOG_INFO, "Skins: %s (%d listed)\n", skins_dir,
+           num_skin_values);
 
     ReadCoreOptions(&options);
     LR_TimerInit(options.fps);

@@ -32,6 +32,9 @@
 #include "w_wad.h"
 
 #include "r_local.h"
+#ifdef __LIBRETRO__
+#include "r_skins.h"
+#endif
 
 #include "doomstat.h"
 
@@ -642,7 +645,13 @@ void R_ProjectSprite (mobj_t* thing)
 	I_Error ("R_ProjectSprite: invalid sprite number %i ",
 		 thing->sprite);
 #endif
+#ifdef __LIBRETRO__
+    // [AYCDoom] a player (or a voodoo doll of one) in the player's skin
+    sprdef = R_PlayerSprites(thing->sprite, thing->frame & FF_FRAMEMASK,
+                             thing->player ? thing->player - players : -1);
+#else
     sprdef = &sprites[thing->sprite];
+#endif
     // [crispy] the TNT1 sprite is not supposed to be rendered anyway
     if (!sprdef->numframes && thing->sprite == SPR_TNT1)
     {

@@ -64,6 +64,9 @@
 #include "sounds.h"
 
 #include "v_trans.h" // [crispy] colored cheat messages
+#ifdef __LIBRETRO__
+#include "r_skins.h" // [AYCDoom] skins
+#endif
 
 extern int screenblocks; // [crispy] for the Crispy HUD
 extern boolean inhelpscreens; // [crispy] prevent palette changes
@@ -1820,7 +1823,13 @@ static inline void ST_DrawGibbedPlayerSprites (void)
 	spriteframe_t *sprframe;
 	patch_t *patch;
 
+#ifdef __LIBRETRO__
+	// [AYCDoom] in the player's skin
+	sprdef = R_PlayerSprites(state->sprite, state->frame & FF_FRAMEMASK,
+	                         plyr - players);
+#else
 	sprdef = &sprites[state->sprite];
+#endif
 
 	// [crispy] the TNT1 sprite is not supposed to be rendered anyway
 	if (!sprdef->numframes && plyr->mo->sprite == SPR_TNT1)
@@ -1956,6 +1965,10 @@ void ST_diffDraw(void)
     ST_drawWidgets(false);
 }
 
+#ifdef __LIBRETRO__
+static void ST_updateSkinFaces(void);
+#endif
+
 void ST_Drawer (boolean fullscreen, boolean refresh)
 {
   
@@ -1977,6 +1990,11 @@ void ST_Drawer (boolean fullscreen, boolean refresh)
 
     if (crispy->screenshot == 2)
         return;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the faces of the skin of the player in view
+    ST_updateSkinFaces();
+#endif
 
     // [crispy] translucent HUD
     if (st_crispyhud && (screenblocks % 3 == 2))
@@ -2113,6 +2131,42 @@ void ST_loadGraphics(void)
 {
     ST_loadUnloadGraphics(ST_loadCallback);
 }
+
+#ifdef __LIBRETRO__
+// [AYCDoom] Skins: the status bar faces of the skin of the player in view
+// (those it has; the game's own for the others).
+static int st_faceskin;         // R_PlayerSkinId() of the faces shown
+static int st_faceskinplayer;
+
+static void ST_skinFaceCallback(const char *lumpname, patch_t **variable)
+{
+    int lump;
+
+    if (variable < faces || variable >= faces + ST_NUMFACES)
+    {
+        return;
+    }
+
+    lump = R_SkinFaceLump(st_faceskinplayer, lumpname);
+    *variable = lump >= 0 ? W_CacheLumpNum(lump, PU_STATIC)
+                          : W_CacheLumpName(lumpname, PU_STATIC);
+}
+
+static void ST_updateSkinFaces(void)
+{
+    const int skin = R_PlayerSkinId(displayplayer);
+
+    if (skin == st_faceskin)
+    {
+        return;
+    }
+
+    st_faceskin = skin;
+    st_faceskinplayer = displayplayer;
+    ST_loadUnloadGraphics(ST_skinFaceCallback);
+    st_firsttime = true;
+}
+#endif
 
 void ST_loadData(void)
 {

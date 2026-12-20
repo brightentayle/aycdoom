@@ -59,6 +59,10 @@ char *LR_GetSaveGameDir(const char *iwadname);
 // it after the DEHACKED lumps of the WADs.
 const char *LR_GetContentDeh(void);
 
+// The folder of the skins of the Doom games (or NULL): D_DoomMain() passes
+// it to R_InitSkins().
+const char *LR_GetSkinsDir(void);
+
 // The value of a core option (its default if the frontend has none), and
 // its default value.
 const char *LR_CoreOptionValue(const char *key);

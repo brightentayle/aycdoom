@@ -82,6 +82,40 @@ needs a fresh start of the core, as Crispy Doom keeps its state in global
 variables: RetroArch reloads the core when it loads other content, and a
 frontend that does not gets a message asking for a restart.
 
+## Skins
+
+The core plays Doom Legacy skins: WAD files with an `S_SKIN` lump, a
+status bar face, player sprites and player sounds. They go in
+`<system>/aycdoom/skins/doom.all/`, a folder the core makes next to the
+autoload one (without a system folder from the frontend:
+`<savefiles>/AYCDoom/skins/doom.all/`). The skins of the other games will
+get folders of their own there, as their graphics use other palettes.
+
+Quick Menu > Core Options > Gameplay > Player Skin picks the skin of
+player 1, by the skin's name (`name` in `S_SKIN`, or else the file's name).
+The list is read when content is loaded, so skins added to the folder show
+up at the next load; it holds up to 126 skins. A different skin applies
+immediately.
+
+* The `S_SKIN` keys read are `name`, `face` (the three letters that replace
+  `STF` in the status bar face graphics), the sounds `dsplpain`,
+  `dspldeth`, `dspdiehi`, `dsoof`, `dsnoway`, `dsslop`, `dspunch` and
+  `dsradio`, and the ZDoom keys `sprite` (the sprite prefix) and `game`
+  (a skin for Heretic, Hexen or another game is left out). Without
+  `sprite`, the sprites are those that follow `S_SKIN`, as in Doom Legacy.
+  `dsjump` and `dsouch` are Doom Legacy sounds Doom has no use for.
+* A WAD can hold several skins. A skin with no name gets the file's name,
+  and a skin whose name is taken is left out (the log says why).
+* Frames, faces and sounds a skin lacks are the game's own.
+* A skin's lumps only serve the skin: they never replace the game's
+  graphics, sounds, palette or DEHACKED patches, and only the chosen skin
+  is loaded.
+* In single player, the face and the sounds are what you see and hear most.
+  The sprites show on voodoo dolls, on the gibbed player of the Crispy HUD's
+  Health widget and as "Our Hero" in the DOOM II cast.
+* As with autoload, the shareware DOOM gets no skins. With PC speaker sound
+  effects, the player keeps the game's sounds.
+
 ## Where files go
 
 Everything goes to RetroArch's "savefiles" folder (Settings > Directory >
@@ -94,8 +128,9 @@ into folders named after the core, that folder is used as it is.
 | `AYCDoom/savegames/<iwad>/` | Savegames of an IWAD on its own |
 | `AYCDoom/savegames/<iwad>/<pwad>/` | Savegames of a PWAD, kept apart for each PWAD |
 
-The autoload folders are in RetroArch's "system" folder instead:
-`<system>/aycdoom/autoload/` (see above).
+The autoload and skin folders are in RetroArch's "system" folder instead:
+`<system>/aycdoom/autoload/` and `<system>/aycdoom/skins/doom.all/` (see
+above).
 
 The core options override the matching settings of the configuration files.
 The game's own screenshot key, if you bind one, saves PCX files in
@@ -220,7 +255,8 @@ apply immediately.
 | Category | Option | Values (default first) |
 | --- | --- | --- |
 | General | Boot Into Setup | OFF, ON |
-| Gameplay | Player View/Weapon Bobbing | Full, 75%, OFF |
+| Gameplay | Player Skin | Default, then the skins found (see Skins) |
+| | Player View/Weapon Bobbing | Full, 75%, OFF |
 | | Weapon Attack Alignment | OFF, Centered, Bobbing |
 | | Weapon Recoil Pitch | OFF, ON |
 | | Vertical Aiming | Autoaim, Direct, Both |

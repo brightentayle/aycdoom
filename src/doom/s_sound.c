@@ -40,6 +40,13 @@
 #include "g_game.h" // [crispy] demo_gotonextlvl
 #include "d_pwad.h" // [crispy] masterlevel kex music (MLK)
 
+#ifdef __LIBRETRO__
+#include "r_skins.h"
+
+// [AYCDoom] The player whose skin S_StartSoundAsPlayer() plays a sound in.
+static int sound_skin_player = -1;
+#endif
+
 // when to clip out sounds
 // Does not fit the large outdoor areas.
 
@@ -734,6 +741,22 @@ void S_StartSound(void *origin_p, int sfx_id)
 
     sfx = &S_sfx[sfx_id];
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] a sound of a player (pain, death, landing...) in the
+    // sound of the player's skin
+    {
+        sfxinfo_t *const skin_sfx =
+            R_SkinSound(sound_skin_player >= 0 ? sound_skin_player
+                                               : R_SoundOriginPlayer(origin),
+                        sfx_id);
+
+        if (skin_sfx != NULL)
+        {
+            sfx = skin_sfx;
+        }
+    }
+#endif
+
     // Initialize sound parameters
     pitch = NORM_PITCH;
     if (sfx->link)
@@ -835,9 +858,29 @@ void S_StartSoundOnce (void *origin_p, int sfx_id)
     S_StartSound(origin_p, sfx_id);
 }
 
+#ifdef __LIBRETRO__
+void S_StartSoundAsPlayer(void *origin_p, int sfx_id, int player)
+{
+    sound_skin_player = player;
+    S_StartSound(origin_p, sfx_id);
+    sound_skin_player = -1;
+}
+#endif
+
 // [NS] Try to play an optional sound.
 void S_StartSoundOptional(void *origin_p, int sfx_id, int old_sfx_id)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] A skin's own sound wins over the optional sound: Doom
+    // Legacy skins have "oof" for landing and for locked doors.
+    if (old_sfx_id != -1
+     && R_SkinSound(R_SoundOriginPlayer(origin_p), old_sfx_id) != NULL)
+    {
+        S_StartSound(origin_p, old_sfx_id);
+        return;
+    }
+#endif
+
     if (I_GetSfxLumpNum(&S_sfx[sfx_id]) != -1)
     {
         S_StartSound(origin_p, sfx_id);

@@ -80,6 +80,12 @@ void S_ResumeSound(void);
 // [NS] Optional sound effects.
 void S_StartSoundOptional(void *origin, int sound_id, int old_sound_id);
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Starts a sound as if it came from a player, in the sounds of
+// the player's skin.
+void S_StartSoundAsPlayer(void *origin, int sound_id, int player);
+#endif
+
 //
 // Updates music & sounds
 //

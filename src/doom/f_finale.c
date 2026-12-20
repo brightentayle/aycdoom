@@ -37,6 +37,9 @@
 
 #include "doomstat.h"
 #include "r_state.h"
+#ifdef __LIBRETRO__
+#include "r_skins.h" // [AYCDoom] skins
+#endif
 #include "m_controls.h" // [crispy] key_*
 #include "m_misc.h" // [crispy] M_StringDuplicate()
 #include "m_random.h" // [crispy] Crispy_Random()
@@ -752,6 +755,18 @@ boolean F_CastResponder (event_t* ev)
     }
     castframes = 0;
     castattacking = false;
+#ifdef __LIBRETRO__
+    // [AYCDoom] "Our Hero" dies with the sounds of the player's skin
+    if (castorder[castnum].type == MT_PLAYER)
+    {
+        if (xdeath && mobjinfo[MT_PLAYER].xdeathstate)
+            S_StartSoundAsPlayer (NULL, sfx_slop, consoleplayer);
+        else
+        if (mobjinfo[MT_PLAYER].deathsound)
+            S_StartSoundAsPlayer (NULL, F_RandomizeSound(mobjinfo[MT_PLAYER].deathsound), consoleplayer);
+    }
+    else
+#endif
     if (xdeath && mobjinfo[castorder[castnum].type].xdeathstate)
         S_StartSound (NULL, sfx_slop);
     else
@@ -837,7 +852,15 @@ void F_CastDrawer (void)
     F_CastPrint (DEH_String(castorder[castnum].name));
     
     // draw the current frame in the middle of the screen
+#ifdef __LIBRETRO__
+    // [AYCDoom] "Our Hero" in the skin of the player
+    sprdef = R_PlayerSprites(caststate->sprite,
+                             caststate->frame & FF_FRAMEMASK,
+                             castorder[castnum].type == MT_PLAYER
+                             ? consoleplayer : -1);
+#else
     sprdef = &sprites[caststate->sprite];
+#endif
     // [crispy] the TNT1 sprite is not supposed to be rendered anyway
     if (!sprdef->numframes && caststate->sprite == SPR_TNT1)
     {
