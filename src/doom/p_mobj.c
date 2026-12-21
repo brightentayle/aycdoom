@@ -919,6 +919,9 @@ void P_SpawnPlayer (mapthing_t* mthing)
 		
     mobj->angle	= ANG45 * (mthing->angle/45);
     mobj->player = p;
+#ifdef __LIBRETRO__
+    mobj->skinplayer = mthing->type; // [AYCDoom] the player's skin
+#endif
     mobj->health = p->health;
 
     p->mo = mobj;

@@ -116,6 +116,9 @@ up to 126 skins. A different skin applies immediately.
   Health widget and as "Our Hero" in the DOOM II cast. In a local
   multiplayer game, each player has the face, sounds and sprites of their
   own skin, and sees the others' sprites.
+* A player's body keeps the player's skin after the player respawns: the
+  rest of the death animation, the corpse left on the ground and the death
+  scream are those of the skin, in savegames too.
 * As with autoload, the shareware DOOM gets no skins. With PC speaker sound
   effects, the player keeps the game's sounds.
 * Skins are drawn for DOOM's palette. A game with a palette (`PLAYPAL`) of
@@ -281,7 +284,8 @@ players, whatever Setup says.
 * **Demos** of more than one player (co-operative or deathmatch demos, as
   recorded by Doom's network games; up to four players) play back split
   the same way, with a view, a HUD, messages and screen tints for each
-  player. Single-player demos play as before.
+  player. When such a demo ends, the screen wipe to what comes next starts
+  from the demo's last split frame. Single-player demos play as before.
 
 ## Setup
 
@@ -386,9 +390,9 @@ apply immediately.
 | | Playback Timer Direction | Forward, Backward |
 | | Show Demo Progress Bar | OFF, ON |
 | | "Use" Button Timer | OFF, ON |
-| Skins | Player 1 Skin | Default, then the skins found (see Skins) |
+| Skins | Preserve Original PLAYPAL | Disabled, Enabled |
+| | Player 1 Skin | Default, then the skins found (see Skins) |
 | | Player 2 / 3 / 4 Skin | Default, then the skins found |
-| | Preserve Original PLAYPAL | Disabled, Enabled |
 | Multiplayer | 2P Screen Layout | Horizontal, Vertical |
 | Compatibility | Vanilla Savegame Limit | Enabled, Disabled |
 | | Vanilla Demo Limit | Enabled, Disabled |

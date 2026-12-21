@@ -192,6 +192,7 @@ boolean D_Display (void)
     boolean			redrawsbar;
 #ifdef __LIBRETRO__
     boolean			split;
+    static boolean		split_demo = false;
 #endif
 		
     redrawsbar = false;
@@ -222,6 +223,23 @@ boolean D_Display (void)
     // [AYCDoom] a local multiplayer game: the screen split between the
     // players' views (D_SplitDrawer)
     split = gamestate == GS_LEVEL && gametic && D_SplitActive();
+
+    // A multiplayer demo that has just ended keeps its last frame on the
+    // screen (and its views' palettes), until the next page or demo wipes
+    // it away: no frame of the level in a single view in between.
+    if (split)
+    {
+	split_demo = demoplayback;
+    }
+    else if (split_demo && advancedemo && gamestate == GS_LEVEL
+          && wipegamestate == GS_LEVEL)
+    {
+	return false;
+    }
+    else
+    {
+	split_demo = false;
+    }
 
     if (!split && r_splitview)
     {

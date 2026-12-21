@@ -646,9 +646,10 @@ void R_ProjectSprite (mobj_t* thing)
 		 thing->sprite);
 #endif
 #ifdef __LIBRETRO__
-    // [AYCDoom] a player (or a voodoo doll of one) in the player's skin
+    // [AYCDoom] a player (or a voodoo doll of one, or the corpse a player
+    // left behind) in the player's skin
     sprdef = R_PlayerSprites(thing->sprite, thing->frame & FF_FRAMEMASK,
-                             thing->player ? thing->player - players : -1);
+                             R_MobjSkinPlayer(thing));
 #else
     sprdef = &sprites[thing->sprite];
 #endif

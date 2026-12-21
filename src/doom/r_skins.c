@@ -1294,6 +1294,21 @@ static const skin_t *PlayerSkin(int player)
     return &skins[player_skin[player] - 1];
 }
 
+int R_MobjSkinPlayer(const mobj_t *mo)
+{
+    if (mo->player != NULL)
+    {
+        return mo->player - players;
+    }
+
+    if (mo->skinplayer > 0 && mo->skinplayer <= MAXPLAYERS)
+    {
+        return mo->skinplayer - 1;
+    }
+
+    return -1;
+}
+
 spritedef_t *R_PlayerSprites(int sprite, int frame, int player)
 {
     const skin_t *skin;
@@ -1365,12 +1380,12 @@ int R_SoundOriginPlayer(const void *origin)
         }
     }
 
-    // A voodoo doll. (Sector sound origins are no mobjs: they do not run
+    // A voodoo doll, or a corpse that a player left behind when
+    // respawning. (Sector sound origins are no mobjs: they do not run
     // P_MobjThinker.)
-    if (mo->thinker.function.acp1 == (actionf_p1) P_MobjThinker
-     && mo->player != NULL)
+    if (mo->thinker.function.acp1 == (actionf_p1) P_MobjThinker)
     {
-        return mo->player - players;
+        return R_MobjSkinPlayer(mo);
     }
 
     return -1;

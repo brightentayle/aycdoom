@@ -484,6 +484,46 @@ static void P_ReadDeathmatch (const char *key)
 		deathmatch = BETWEEN(0, 3, value);
 	}
 }
+
+// [AYCDoom] the corpses that players left behind, in their skins
+// (mobj->skinplayer)
+
+static void P_WritePlayerCorpse (const char *key)
+{
+	thinker_t *th;
+
+	for (th = thinkercap.next; th != &thinkercap; th = th->next)
+	{
+		const mobj_t *mo = (const mobj_t *) th;
+
+		if (th->function.acp1 == (actionf_p1) P_MobjThinker
+		    && mo->player == NULL && mo->skinplayer > 0)
+		{
+			M_snprintf(line, MAX_LINE_LEN, "%s %d %d\n",
+			           key,
+			           P_ThinkerToIndex(th),
+			           mo->skinplayer);
+			fputs(line, save_stream);
+		}
+	}
+}
+
+static void P_ReadPlayerCorpse (const char *key)
+{
+	int index, skinplayer;
+	mobj_t *mo;
+
+	if (sscanf(line, "%s %d %d\n",
+	           string,
+	           &index,
+	           &skinplayer) == 3 &&
+	    !strncmp(string, key, MAX_STRING_LEN) &&
+	    (mo = (mobj_t *) P_IndexToThinker(index)) != NULL &&
+	    skinplayer > 0 && skinplayer <= MAXPLAYERS)
+	{
+		mo->skinplayer = skinplayer;
+	}
+}
 #endif
 
 typedef struct
@@ -512,6 +552,7 @@ static const extsavegdata_t extsavegdata[] =
 	{"musinfo", P_WriteMusInfo, P_ReadMusInfo, 0},
 #ifdef __LIBRETRO__
 	{"deathmatch", P_WriteDeathmatch, P_ReadDeathmatch, 0},
+	{"playercorpse", P_WritePlayerCorpse, P_ReadPlayerCorpse, 1},
 #endif
 };
 

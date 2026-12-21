@@ -1013,6 +1013,25 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     // -----------------------------------------------------------------
     // Skins
     // -----------------------------------------------------------------
+    {
+        "aycdoom_skin_doompal",
+        "Skins > Preserve Original PLAYPAL",
+        "Preserve Original PLAYPAL",
+        "Show the skins in the colors they were drawn in, those of DOOM's "
+        "palette, when the game's own palette (PLAYPAL) differs, as with "
+        "some custom IWADs: the skins' sprites and status bar faces are "
+        "drawn in the game's closest colors, the players' colors (green, "
+        "gray, brown, red) included. No change with DOOM's own palette.",
+        NULL,
+        "skins",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+
     // The values after "default" are the skins found in
     // <system>/aycdoom/skins/doom.all, filled in by libretro.c.
     {
@@ -1022,9 +1041,10 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "The look and sounds of player 1, from the Doom Legacy skins (WAD "
         "files with an S_SKIN lump) in <system>/aycdoom/skins/doom.all/: "
         "the status bar face, the player's sounds (pain, death, "
-        "landing...) and sprites (seen by the other players, on voodoo dolls, in "
-        "the Crispy HUD's Health widget when gibbed, and as \"Our Hero\" "
-        "in the DOOM II cast). The list is read when content is loaded.",
+        "landing...) and sprites (seen by the other players, on the "
+        "player's corpses and voodoo dolls, in the Crispy HUD's Health "
+        "widget when gibbed, and as \"Our Hero\" in the DOOM II cast). "
+        "The list is read when content is loaded.",
         NULL,
         "skins",
         {
@@ -1076,24 +1096,6 @@ static struct retro_core_option_v2_definition option_defs_us[] =
             { NULL, NULL },
         },
         "default"
-    },
-    {
-        "aycdoom_skin_doompal",
-        "Skins > Preserve Original PLAYPAL",
-        "Preserve Original PLAYPAL",
-        "Show the skins in the colors they were drawn in, those of DOOM's "
-        "palette, when the game's own palette (PLAYPAL) differs, as with "
-        "some custom IWADs: the skins' sprites and status bar faces are "
-        "drawn in the game's closest colors, the players' colors (green, "
-        "gray, brown, red) included. No change with DOOM's own palette.",
-        NULL,
-        "skins",
-        {
-            { "disabled", NULL },
-            { "enabled",  NULL },
-            { NULL, NULL },
-        },
-        "disabled"
     },
 
     // -----------------------------------------------------------------

@@ -412,6 +412,11 @@ static void saveg_read_mobj_t(mobj_t *str)
         str->player = NULL;
     }
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] a player's corpse: in the extended savegame data
+    str->skinplayer = pl > 0 ? pl : 0;
+#endif
+
     // int lastlook;
     str->lastlook = saveg_read32();
 

@@ -300,6 +300,13 @@ typedef struct mobj_s
     fixed_t		oldz;
     angle_t		oldangle;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Skins: the player (number + 1) whose body this is, kept
+    // when the player respawns and leaves the body behind as a corpse.
+    // 0: none.
+    int			skinplayer;
+#endif
+
 } mobj_t;
 
 

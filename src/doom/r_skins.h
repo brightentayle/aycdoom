@@ -50,6 +50,10 @@ void R_SetPlayerSkin(int player, const char *name);
 // same while the player keeps that skin.
 int R_PlayerSkinId(int player);
 
+// The player whose skin a thing shows (-1: none): the player of a player's
+// body or voodoo doll, or the player who left a corpse behind.
+int R_MobjSkinPlayer(const struct mobj_s *mo);
+
 // The sprite frames to draw for a thing with this sprite and frame,
 // belonging to this player (-1: none): the player's skin for the player
 // sprite, otherwise the game's own.
