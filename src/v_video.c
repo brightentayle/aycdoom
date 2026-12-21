@@ -508,10 +508,18 @@ void V_DrawPatchFlipped(int x, int y, patch_t *patch)
                 // [crispy] too high
                 if (top++ >= 0)
                 {
-#ifndef CRISPY_TRUECOLOR
-                    *dest = source[srccol >> FRACBITS];
+#ifdef __LIBRETRO__
+                    // [AYCDoom] with dp_translation, as V_DrawPatch()
+                    const byte px = dp_translation
+                                  ? dp_translation[source[srccol >> FRACBITS]]
+                                  : source[srccol >> FRACBITS];
 #else
-                    *dest = pal_color[source[srccol >> FRACBITS]];
+                    const byte px = source[srccol >> FRACBITS];
+#endif
+#ifndef CRISPY_TRUECOLOR
+                    *dest = px;
+#else
+                    *dest = pal_color[px];
 #endif
                 }
                 srccol += dyi;

@@ -52,7 +52,7 @@
 #include "d_split.h"
 
 // [AYCDoom] the players of a local game are all marked as "you"
-#define WI_IsMe(i) ((i) == me || IS_SPLIT_PLAYER(&players[i]))
+#define WI_IsMe(i) ((i) == me || D_SplitPlayerShown(i))
 #else
 #define WI_IsMe(i) ((i) == me)
 #endif

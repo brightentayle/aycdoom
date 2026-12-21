@@ -3094,10 +3094,11 @@ G_DeferedInitNew
 void G_DoNewGame (void) 
 {
 #ifdef __LIBRETRO__
-    // [AYCDoom] a new game has the players chosen in setup; restarting or
-    // skipping a level keeps those of the game in progress
-    int numplayers = local_players;
-    int gamemode = local_gamemode;
+    // [AYCDoom] restarting or skipping a level keeps the players of the
+    // game in progress; any other new game is single player (a local
+    // multiplayer game starts from Setup's Level Warp, d_main.c)
+    int numplayers = 1;
+    int gamemode = 0;
 
     if (newgame_keepplayers && usergame && !demoplayback)
     {
@@ -3129,11 +3130,14 @@ void G_DoNewGame (void)
 } 
 
 #ifdef __LIBRETRO__
-// [AYCDoom] a new game started from the menu: the players chosen in setup
+// [AYCDoom] a new game started from the main menu: single player, and
+// Setup's Local players and Game mode go back to 1 and Co-operative
 void G_DeferedInitNewGame (skill_t skill, int episode, int map)
 {
     G_DeferedInitNew(skill, episode, map);
     newgame_keepplayers = false;
+    local_players = 1;
+    local_gamemode = 0;
 }
 #endif
 

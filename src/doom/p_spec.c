@@ -1191,7 +1191,7 @@ void P_PlayerInSpecialSector (player_t* player)
 	// [crispy] show centered "Secret Revealed!" message
 #ifdef __LIBRETRO__
 	if (showMessages && crispy->secretmessage
-	 && (player == &players[consoleplayer] || IS_SPLIT_PLAYER(player)))
+	 && (player == &players[consoleplayer] || D_SplitPlayerShown(player - players)))
 #else
 	if (showMessages && crispy->secretmessage && player == &players[consoleplayer])
 #endif

@@ -25,12 +25,5 @@ void SetPlayerNameDefault(void);
 
 void BindMultiplayerVariables(void);
 
-#ifdef __LIBRETRO__
-#include "txt_table.h"
-
-// [AYCDoom] The "Local players" and "Game mode" items of the main menu.
-txt_table_t *LocalMultiplayerTable(void);
-#endif
-
 #endif /* #ifndef SETUP_MULTIPLAYER_H */
 

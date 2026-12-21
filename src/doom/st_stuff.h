@@ -61,9 +61,10 @@ void ST_Start (void);
 #include "v_patch.h"
 
 // [AYCDoom] Local multiplayer: the palette of a player's view and the face
-// of a local player, for the split screen views.
+// of a local player, for the split screen views (with the translation to
+// draw the face with: see R_SkinTranslation()).
 int ST_PlayerPalette (player_t *player);
-patch_t *ST_LocalFacePatch (int playernum);
+patch_t *ST_LocalFacePatch (int playernum, byte **translation);
 #endif
 
 #ifdef __LIBRETRO__

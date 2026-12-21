@@ -370,6 +370,10 @@ void I_GetScreenDimensions(void)
                 w = 21;
                 h = 9;
                 break;
+            case RATIO_3_2:
+                w = 3;
+                h = 2;
+                break;
             default:
                 break;
         }

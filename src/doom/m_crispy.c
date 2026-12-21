@@ -176,6 +176,7 @@ multiitem_t multiitem_widescreen[NUM_RATIOS] =
     {RATIO_16_10, "16:10"},
     {RATIO_16_9, "16:9"},
     {RATIO_21_9, "21:9"},
+    {RATIO_3_2, "3:2"}, // [AYCDoom]
 };
 
 extern void AM_LevelInit (boolean reinit);

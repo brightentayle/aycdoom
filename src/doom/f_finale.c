@@ -871,10 +871,17 @@ void F_CastDrawer (void)
     flip = (boolean)sprframe->flip[castangle] ^ castflip; // [crispy] turnable cast, flippable death sequence
 			
     patch = W_CacheLumpNum (lump+firstspritelump, PU_CACHE);
+#ifdef __LIBRETRO__
+    // [AYCDoom] a skin in Doom's colors
+    dp_translation = R_SkinTranslation(lump + firstspritelump, 0);
+#endif
     if (flip)
 	V_DrawPatchFlipped(ORIGWIDTH/2, 170, patch);
     else
 	V_DrawPatch(ORIGWIDTH/2, 170, patch);
+#ifdef __LIBRETRO__
+    dp_translation = NULL;
+#endif
 }
 
 

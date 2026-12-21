@@ -954,10 +954,12 @@ AM_Responder
     rc = false;
 
 #ifdef __LIBRETRO__
-    // [AYCDoom] a local multiplayer game: player 1's own automap (its
-    // keys work only while it is open)
-    if (LOCALGAME)
+    // [AYCDoom] split screen: player 1's own automap (its keys work only
+    // while it is open)
+    if (D_SplitActive())
     {
+	const int first = D_SplitFirstPlayer();
+
         if ((ev->type == ev_joystick && joybautomap >= 0
              && (ev->data1 & (1 << joybautomap)) != 0)
          || (ev->type == ev_keydown && ev->data1 == key_map_toggle))
@@ -968,11 +970,11 @@ AM_Responder
             }
 
             bigstate = 0;
-            D_SplitToggleAutomap(0);
+            D_SplitToggleAutomap(first);
             return true;
         }
 
-        if (!D_SplitAutomapOpen(0))
+        if (!D_SplitAutomapOpen(first))
         {
             return false;
         }
@@ -2426,17 +2428,18 @@ void AM_SetSplitView (int width, int height)
     }
 }
 
-// Draws the automap of a local player in its view at x, y (the view of the
+// Draws the automap of a player in its view at x, y (the view of the
 // player was rendered last: viewx, viewy and viewangle are the player's).
-// Player 1's automap is the automap's own state; the others follow their
-// player at the level's initial scale.
-void AM_DrawSplitView (int playernum, int x, int y)
+// The first view's automap (player 1's) is the automap's own state; the
+// others follow their player at the level's initial scale.
+void AM_DrawSplitView (int playernum, boolean own, int x, int y)
 {
     am_fb_x = x;
     am_fb_y = y;
 
-    if (playernum == 0)
+    if (own)
     {
+	plr = &players[playernum];
 	AM_Drawer();
     }
     else

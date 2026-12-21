@@ -3,12 +3,15 @@
 //
 // Local multiplayer: players sharing one screen (splitscreen).
 //
-// The players of a local game are players 0 to localplayers - 1. The game
-// runs as a network game (netgame is true: co-operative or deathmatch
-// rules, multiplayer things, respawning), with the comforts of a game on
-// one machine: the menu pauses it, games can be loaded, levels restarted.
-// Player 1 has the keyboard, the mouse and the gamepad of port 1; player 2
-// the gamepad of port 2.
+// The players of a local game are players 0 to localplayers - 1 (up to
+// four). The game runs as a network game (netgame is true: co-operative or
+// deathmatch rules, multiplayer things, respawning), with the comforts of a
+// game on one machine: the menu pauses it, games can be loaded, levels
+// restarted. Player 1 has the keyboard, the mouse and the gamepad of port
+// 1; players 2 to 4 the gamepads of ports 2 to 4.
+//
+// Multiplayer demos are watched the same way, a view for each player in
+// them, their game running as recorded.
 //
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -31,10 +34,11 @@
 #include "d_ticcmd.h"
 #include "m_fixed.h"
 
-#define MAXLOCALPLAYERS 2
+#define MAXLOCALPLAYERS 4
 
-// Setup's choices, kept in the configuration file: the players sharing
-// the screen when a game starts (1 or 2), and the game mode of a local
+// Setup's choices (Level Warp), kept in the configuration file: the
+// players sharing the screen when a game starts (1 to 4), and the game
+// mode of a local
 // multiplayer game (the deathmatch value: 0 co-operative, 1 deathmatch,
 // 2 deathmatch 2.0, 3 deathmatch 3.0).
 extern int local_players;
@@ -46,7 +50,8 @@ extern int localplayers;
 
 #define LOCALGAME (localplayers > 1)
 
-// True for a player of a local multiplayer game.
+// True for a player of a local multiplayer game (its game logic; for the
+// views, D_SplitPlayers).
 #define IS_SPLIT_PLAYER(p) \
     (localplayers > 1 && (p) - players >= 0 && (p) - players < localplayers)
 
@@ -100,8 +105,20 @@ void G_BuildLocalTiccmd(ticcmd_t *cmd, int maketic, int player);
 
 // d_split.c
 
-// True while the screen is split (a local game shows a level).
+// The players shown on the screen, a view each: those of a local game, or
+// of a multiplayer demo (up to MAXSPLITVIEWS). Fills in list (when not
+// NULL) and returns their number, 0 when the screen is not split.
+int D_SplitPlayers(int *list);
+
+// True while the screen is split (a local game or a multiplayer demo shows
+// a level).
 boolean D_SplitActive(void);
+
+// True for a player with a view of their own on the split screen.
+boolean D_SplitPlayerShown(int playernum);
+
+// The player of the first view, whose automap is the automap's own.
+int D_SplitFirstPlayer(void);
 
 // Draws the views of the players and their HUDs (D_Display).
 void D_SplitDrawer(void);
@@ -114,7 +131,8 @@ void D_SplitLeave(void);
 void D_SplitStart(void);
 void D_SplitTicker(void);
 
-// Automap of a local player (automapactive: any of them has one open).
+// Automap of a player on the split screen (automapactive: any of them has
+// one open).
 boolean D_SplitAutomapOpen(int player);
 void D_SplitToggleAutomap(int player);
 void D_SplitCloseAutomap(int player);

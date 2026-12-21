@@ -1,14 +1,19 @@
 //
 // AYCDoom - libretro port of Crispy Doom
 //
-// Local multiplayer: players sharing one screen (splitscreen).
+// Splitscreen: the players of a local multiplayer game, or of a
+// multiplayer demo, sharing one screen.
 //
-// Each local player has a view of its own on the screen (two players: the
-// screen split horizontally or vertically, the 2P Screen Layout core
-// option), with a compact HUD made of the status bar's graphics, its own
-// messages, crosshair, automap and palette (damage, item pickups,
-// radiation suit). The views share one set of view tables (they are the
-// same size) and take turns at their places on the screen.
+// Each player has a view of its own on the screen (two players: the screen
+// split horizontally or vertically, the 2P Screen Layout core option;
+// three: player 1 on the top half, players 2 and 3 on the quarters below;
+// four: a quarter each), with a compact HUD made of the status bar's
+// graphics, its own messages, crosshair, automap and palette (damage, item
+// pickups, radiation suit). The views take turns at their places on the
+// screen; the view tables are set up again when the next view has another
+// size.
+//
+// A demo is only watched this way: its game runs as recorded.
 //
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -55,10 +60,11 @@ typedef struct
     int x, y, w, h;
 } splitview_t;
 
-// The local players with their automap open (automapactive: any of them).
+// The players with their automap open (automapactive: any of them), one
+// bit each.
 static unsigned int automap_players;
 
-// The messages of each local player.
+// The messages of each player.
 typedef struct
 {
     char text[HU_MAXLINELENGTH + 1];
@@ -67,56 +73,156 @@ typedef struct
     int centertics;
 } splitmessage_t;
 
-static splitmessage_t messages[MAXLOCALPLAYERS];
+static splitmessage_t messages[MAXPLAYERS];
+
+// Each player's palette (damage, item pickups, radiation suit), worked out
+// at tic time like the status bar's, so that a menu or a paused game
+// keeps it.
+static int view_palettes[MAXPLAYERS];
+
+//
+// The players on the screen
+//
+
+int D_SplitPlayers(int *list)
+{
+    int n = 0;
+    int i;
+
+    if (LOCALGAME)
+    {
+        for (i = 0; i < localplayers && i < MAXSPLITVIEWS; i++)
+        {
+            if (list != NULL)
+            {
+                list[n] = i;
+            }
+
+            n++;
+        }
+    }
+    else if (demoplayback)
+    {
+        // A multiplayer demo: the players in it, in their order.
+        for (i = 0; i < MAXPLAYERS && n < MAXSPLITVIEWS; i++)
+        {
+            if (playeringame[i])
+            {
+                if (list != NULL)
+                {
+                    list[n] = i;
+                }
+
+                n++;
+            }
+        }
+    }
+
+    return n > 1 ? n : 0;
+}
 
 boolean D_SplitActive(void)
 {
-    return LOCALGAME && gamestate == GS_LEVEL;
+    return gamestate == GS_LEVEL && D_SplitPlayers(NULL) > 1;
 }
 
-// The views of the local players on the screen, and the gap between them
-// (the divider). Returns the number of views.
-static int SplitViews(splitview_t *views, splitview_t *gap)
+boolean D_SplitPlayerShown(int playernum)
+{
+    int list[MAXSPLITVIEWS];
+    int n = D_SplitPlayers(list);
+    int i;
+
+    for (i = 0; i < n; i++)
+    {
+        if (list[i] == playernum)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// The player of the first view (player 1), whose automap is the automap's
+// own state, opened with the keyboard and player 1's gamepad.
+int D_SplitFirstPlayer(void)
+{
+    int list[MAXSPLITVIEWS];
+
+    return D_SplitPlayers(list) > 0 ? list[0] : consoleplayer;
+}
+
+// The views of the players on the screen, and the gaps between them (the
+// dividers, up to two). Returns the number of views.
+static int SplitViews(int numviews, splitview_t *views, splitview_t *gaps,
+                      int *numgaps)
 {
     const int divider = 1 << crispy->hires;
+    // halves of the screen, an even width for the low detail mode's
+    // double columns
+    const int w = ((SCREENWIDTH - divider) / 2) & ~1;
+    const int h = (SCREENHEIGHT - divider) / 2;
+    // the bars between the halves
+    const splitview_t hbar = { 0, h, SCREENWIDTH, SCREENHEIGHT - 2 * h };
+    const splitview_t vbar = { w, 0, SCREENWIDTH - 2 * w, SCREENHEIGHT };
+    const splitview_t top = { 0, 0, SCREENWIDTH, h };
+    const splitview_t left = { 0, 0, w, SCREENHEIGHT };
+    const splitview_t quarter = { 0, 0, w, h };
+    int i;
 
-    if (split_layout_2p == SPLIT_VERTICAL)
+    *numgaps = 1;
+
+    if (numviews <= 2)
     {
-        // An even width for the low detail mode's double columns.
-        const int w = ((SCREENWIDTH - divider) / 2) & ~1;
+        if (split_layout_2p == SPLIT_VERTICAL)
+        {
+            // player 1 on the left, player 2 on the right
+            views[0] = left;
+            views[1] = left;
+            views[1].x = SCREENWIDTH - w;
+            gaps[0] = vbar;
+        }
+        else
+        {
+            // player 1 above, player 2 below
+            views[0] = top;
+            views[1] = top;
+            views[1].y = SCREENHEIGHT - h;
+            gaps[0] = hbar;
+        }
 
-        views[0].x = 0;
-        views[0].y = 0;
-        views[0].w = w;
-        views[0].h = SCREENHEIGHT;
+        return 2;
+    }
 
-        views[1] = views[0];
-        views[1].x = SCREENWIDTH - w;
+    for (i = 0; i < 4; i++)
+    {
+        views[i] = quarter;
+        views[i].x = (i & 1) ? SCREENWIDTH - w : 0;
+        views[i].y = (i & 2) ? SCREENHEIGHT - h : 0;
+    }
 
-        gap->x = w;
-        gap->y = 0;
-        gap->w = SCREENWIDTH - 2 * w;
-        gap->h = SCREENHEIGHT;
+    gaps[0] = hbar;
+
+    if (numviews == 3)
+    {
+        // player 1 on the top half, players 2 and 3 on the quarters below
+        views[0] = top;
+        views[1] = views[2];
+        views[2] = views[3];
+        gaps[1] = vbar;
+        gaps[1].y = SCREENHEIGHT - h;
+        gaps[1].h = h;
     }
     else
     {
-        const int h = (SCREENHEIGHT - divider) / 2;
-
-        views[0].x = 0;
-        views[0].y = 0;
-        views[0].w = SCREENWIDTH;
-        views[0].h = h;
-
-        views[1] = views[0];
-        views[1].y = SCREENHEIGHT - h;
-
-        gap->x = 0;
-        gap->y = h;
-        gap->w = SCREENWIDTH;
-        gap->h = SCREENHEIGHT - 2 * h;
+        // a quarter each
+        gaps[1] = vbar;
+        numviews = 4;
     }
 
-    return MAXLOCALPLAYERS;
+    *numgaps = 2;
+
+    return numviews;
 }
 
 static void FillBlack(const splitview_t *r)
@@ -147,7 +253,7 @@ static void OpenAutomap(int player)
         automap_players = 0;
         AM_Start();
     }
-    else if (player == 0)
+    else if (player == D_SplitFirstPlayer())
     {
         // Player 1's automap is the automap's own state: start it afresh.
         AM_initVariables();
@@ -158,6 +264,9 @@ static void OpenAutomap(int player)
 
 void D_SplitCloseAutomap(int player)
 {
+    int list[MAXSPLITVIEWS];
+    int n, i;
+
     if (!D_SplitAutomapOpen(player))
     {
         return;
@@ -171,9 +280,14 @@ void D_SplitCloseAutomap(int player)
     }
 
     // No interpolation from the weapon's place before the automap.
-    if (player < MAXSPLITVIEWS)
+    n = D_SplitPlayers(list);
+
+    for (i = 0; i < n; i++)
     {
-        pspr_interp_view[player] = false;
+        if (list[i] == player)
+        {
+            pspr_interp_view[i] = false;
+        }
     }
 }
 
@@ -193,11 +307,6 @@ void D_SplitToggleAutomap(int player)
 // Messages and palettes
 //
 
-// Each view's palette (damage, item pickups, radiation suit), worked out
-// at tic time like the status bar's, so that a menu or a paused game
-// keeps it.
-static int view_palettes[MAXLOCALPLAYERS];
-
 void D_SplitStart(void)
 {
     memset(messages, 0, sizeof(messages));
@@ -206,19 +315,19 @@ void D_SplitStart(void)
 
 void D_SplitTicker(void)
 {
+    int list[MAXSPLITVIEWS];
+    const int n = D_SplitPlayers(list);
     int i;
 
-    if (!LOCALGAME)
+    for (i = 0; i < n; i++)
     {
-        return;
-    }
+        const int playernum = list[i];
+        splitmessage_t *const m = &messages[playernum];
+        player_t *const p = &players[playernum];
+        const boolean first = (i == 0);
 
-    for (i = 0; i < localplayers && i < MAXLOCALPLAYERS; i++)
-    {
-        splitmessage_t *const m = &messages[i];
-        player_t *const p = &players[i];
-
-        view_palettes[i] = playeringame[i] ? ST_PlayerPalette(p) : 0;
+        view_palettes[playernum] = playeringame[playernum]
+                                 ? ST_PlayerPalette(p) : 0;
 
         if (m->tics > 0)
         {
@@ -230,7 +339,7 @@ void D_SplitTicker(void)
             m->centertics--;
         }
 
-        if (showMessages || (i == 0 && message_dontfuckwithme))
+        if (showMessages || (first && message_dontfuckwithme))
         {
             if (p->centermessage)
             {
@@ -245,7 +354,7 @@ void D_SplitTicker(void)
                 m->tics = HU_MSGTIMEOUT;
                 p->message = NULL;
 
-                if (i == 0)
+                if (first)
                 {
                     message_dontfuckwithme = false;
                 }
@@ -529,12 +638,14 @@ static void DrawHUD(int playernum, const splitview_t *view)
     M_snprintf(name, sizeof(name), "STFB%d", playernum);
     V_DrawPatch(vx + 2, vy + vh - 31, CachePatch(name));
 
-    patch = ST_LocalFacePatch(playernum);
+    patch = ST_LocalFacePatch(playernum, &dp_translation);
 
     if (patch != NULL)
     {
         V_DrawPatch(vx + 2, vy + vh - 32, patch);
     }
+
+    dp_translation = NULL;
 
     // Health and armor: next to it, or above it in a narrow view (the
     // middle of the view's bottom is left to the weapon).
@@ -605,27 +716,22 @@ static void DrawHUD(int playernum, const splitview_t *view)
 
 void D_SplitDrawer(void)
 {
-    splitview_t views[MAXLOCALPLAYERS];
-    splitview_t gap;
-    i_viewpalette_t palettes[MAXLOCALPLAYERS];
+    static int last_w[MAXSPLITVIEWS], last_h[MAXSPLITVIEWS];
+    int list[MAXSPLITVIEWS];
+    splitview_t views[MAXSPLITVIEWS];
+    splitview_t gaps[2];
+    i_viewpalette_t palettes[MAXSPLITVIEWS];
     const boolean saved_automapactive = automapactive;
-    int numviews;
+    const int numplayers = D_SplitPlayers(list);
+    int numviews, numgaps;
     int i;
 
-    numviews = SplitViews(views, &gap);
-
-    // The view tables for the views' size (the full screen ones come back
-    // with R_ExecuteSetViewSize).
-    if (!r_splitview || scaledviewwidth != views[0].w || viewheight != views[0].h)
-    {
-        R_SetSplitViewSize(views[0].w, views[0].h);
-    }
-
-    AM_SetSplitView(views[0].w, views[0].h);
+    numviews = SplitViews(numplayers, views, gaps, &numgaps);
 
     for (i = 0; i < numviews; i++)
     {
-        player_t *const p = &players[i];
+        const int playernum = i < numplayers ? list[i] : -1;
+        player_t *const p = playernum >= 0 ? &players[playernum] : NULL;
         const splitview_t *const view = &views[i];
 
         palettes[i].x = view->x;
@@ -634,16 +740,31 @@ void D_SplitDrawer(void)
         palettes[i].h = view->h;
         palettes[i].palette = 0;
 
-        if (i >= localplayers || !playeringame[i] || p->mo == NULL)
+        if (p == NULL || !playeringame[playernum] || p->mo == NULL)
         {
             FillBlack(view);
             continue;
         }
 
+        // The view tables for the view's size (the full screen ones come
+        // back with R_ExecuteSetViewSize). A view whose size changed does
+        // not interpolate its weapon from its former place.
+        if (!r_splitview || scaledviewwidth != view->w || viewheight != view->h)
+        {
+            R_SetSplitViewSize(view->w, view->h);
+        }
+
+        if (last_w[i] != view->w || last_h[i] != view->h)
+        {
+            last_w[i] = view->w;
+            last_h[i] = view->h;
+            pspr_interp_view[i] = false;
+        }
+
         R_InitBufferAt(view->x, view->y, view->w, view->h);
         r_viewindex = i;
         automapactive = saved_automapactive
-                     && (automap_players & (1u << i)) != 0;
+                     && (automap_players & (1u << playernum)) != 0;
 
         // Only the walls seen are marked with the automap open (in the
         // automap's overlay mode, the view is drawn under it).
@@ -653,7 +774,8 @@ void D_SplitDrawer(void)
         {
             const boolean saved_pspr_interp = pspr_interp;
 
-            AM_DrawSplitView(i, view->x, view->y);
+            AM_SetSplitView(view->w, view->h);
+            AM_DrawSplitView(playernum, i == 0, view->x, view->y);
 
             // The automap stops the weapon's interpolation: this view's.
             pspr_interp = saved_pspr_interp;
@@ -664,15 +786,18 @@ void D_SplitDrawer(void)
             }
         }
 
-        DrawHUD(i, view);
+        DrawHUD(playernum, view);
 
-        palettes[i].palette = view_palettes[i];
+        palettes[i].palette = view_palettes[playernum];
     }
 
     r_viewindex = 0;
     automapactive = saved_automapactive;
 
-    FillBlack(&gap);
+    for (i = 0; i < numgaps; i++)
+    {
+        FillBlack(&gaps[i]);
+    }
 
     I_SetViewPalettes(palettes, numviews);
 }

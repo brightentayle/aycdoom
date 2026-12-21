@@ -704,17 +704,19 @@ static int S_AdjustSoundParams(mobj_t *listener, mobj_t *source,
 
 #ifdef __LIBRETRO__
 //
-// [AYCDoom] Who hears a sound: in a local multiplayer game, the player the
-// sound comes from (its own sounds and its weapon's), or else the closest
-// local player. own: heard as the listener's own sound.
+// [AYCDoom] Who hears a sound: on a split screen, the player the sound
+// comes from (its own sounds and its weapon's), or else the closest player
+// on the screen. own: heard as the listener's own sound.
 //
 static mobj_t *S_Listener(const mobj_t *origin, boolean *own)
 {
     mobj_t *best = players[displayplayer].mo;
     fixed_t best_dist = INT_MAX;
-    int i;
+    int list[MAXSPLITVIEWS];
+    const int n = D_SplitActive() ? D_SplitPlayers(list) : 0;
+    int k;
 
-    if (!LOCALGAME || origin == NULL)
+    if (n == 0 || origin == NULL)
     {
         *own = origin == NULL
             || origin == players[displayplayer].mo
@@ -724,8 +726,9 @@ static mobj_t *S_Listener(const mobj_t *origin, boolean *own)
 
     *own = false;
 
-    for (i = 0; i < localplayers; i++)
+    for (k = 0; k < n; k++)
     {
+        const int i = list[k];
         mobj_t *const mo = players[i].mo;
         fixed_t adx, ady, dist;
 
@@ -1041,11 +1044,11 @@ void S_UpdateSounds(mobj_t *listener)
                 // check non-local sounds for distance clipping
                 //  or modify their params
 #ifdef __LIBRETRO__
-                // [AYCDoom] heard by the closest local player
+                // [AYCDoom] heard by the closest player on the screen
                 boolean own = c->origin == NULL || listener == c->origin
                            || c->origin == players[displayplayer].so;
 
-                if (LOCALGAME)
+                if (D_SplitActive())
                 {
                     listener = S_Listener(c->origin, &own);
                 }

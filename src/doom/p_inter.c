@@ -212,8 +212,8 @@ P_GiveWeapon
 	player->message = DEH_String(WeaponPickupMessages[weapon]);
 
 #ifdef __LIBRETRO__
-	// [AYCDoom] every player sharing the screen hears its pickups
-	if (player == &players[displayplayer] || IS_SPLIT_PLAYER(player))
+	// [AYCDoom] every player on the screen hears its pickups
+	if (player == &players[displayplayer] || D_SplitPlayerShown(player - players))
 #else
 	if (player == &players[displayplayer])
 #endif
@@ -725,7 +725,7 @@ P_TouchSpecialThing
     P_RemoveMobj (special);
     player->bonuscount += BONUSADD;
 #ifdef __LIBRETRO__
-    if (player == &players[displayplayer] || IS_SPLIT_PLAYER(player))
+    if (player == &players[displayplayer] || D_SplitPlayerShown(player - players))
 #else
     if (player == &players[displayplayer])
 #endif

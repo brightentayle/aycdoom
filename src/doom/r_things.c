@@ -822,6 +822,21 @@ void R_ProjectSprite (mobj_t* thing)
 	}
     }
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] a skin in Doom's colors (and in the player's color)
+    if (sprdef != &sprites[thing->sprite])
+    {
+	byte *const skintr = R_SkinTranslation(lump + firstspritelump,
+	        (thing->flags & MF_TRANSLATION) >> MF_TRANSSHIFT);
+
+	if (skintr != NULL)
+	{
+	    vis->translation = skintr;
+	    vis->mobjflags &= ~MF_TRANSLATION;
+	}
+    }
+#endif
+
 #ifdef CRISPY_TRUECOLOR
     // [crispy] translucent sprites
     if (thing->flags & MF_TRANSLUCENT)
@@ -1127,8 +1142,8 @@ void R_DrawPSprite (pspdef_t* psp, psprnum_t psprnum) // [crispy] differentiate 
     {
         static int     oldx1_v[MAXSPLITVIEWS], x1_saved_v[MAXSPLITVIEWS];
         static fixed_t oldtexturemid_v[MAXSPLITVIEWS], texturemid_saved_v[MAXSPLITVIEWS];
-        static int     oldlump_v[MAXSPLITVIEWS] = { -1, -1 };
-        static int     oldgametic_v[MAXSPLITVIEWS] = { -1, -1 };
+        static int     oldlump_v[MAXSPLITVIEWS] = { -1, -1, -1, -1 };
+        static int     oldgametic_v[MAXSPLITVIEWS] = { -1, -1, -1, -1 };
         const int      v = BETWEEN(0, MAXSPLITVIEWS - 1, r_viewindex);
         int i;
 

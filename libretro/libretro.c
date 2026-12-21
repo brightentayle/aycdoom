@@ -252,7 +252,7 @@ void NET_WaitForLaunch(void)
 
 typedef struct
 {
-    // Video
+    // Visuals
     int hires;
     int widescreen;         // RATIO_*
     int aspect_correction;
@@ -286,14 +286,36 @@ typedef struct
     int vanilla_savegame_limit;
     int vanilla_demo_limit;
 
-    // Skins: players 1 and 2
-    char skin[2][SKIN_NAME_LEN];
+    // Skins: players 1 to 4
+    char skin[MAXLOCALPLAYERS][SKIN_NAME_LEN];
+    int skin_doompal;
 
     // Multiplayer
     split_layout_t split2p;
 } core_options_t;
 
 static core_options_t options;
+
+// The skin options of players 1 to 4.
+static const char *const skin_option_keys[MAXLOCALPLAYERS] =
+{
+    "aycdoom_skin", "aycdoom_skin_p2", "aycdoom_skin_p3", "aycdoom_skin_p4",
+};
+
+static boolean IsSkinOption(const char *key)
+{
+    int i;
+
+    for (i = 0; i < MAXLOCALPLAYERS; i++)
+    {
+        if (!strcmp(key, skin_option_keys[i]))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
 
 static const char *GetOption(const char *key)
 {
@@ -358,12 +380,15 @@ static int OptionInt(const char *key)
 static void ReadCoreOptions(core_options_t *o)
 {
     const char *value;
+    int i;
 
-    // Video
+    // Visuals
     o->hires = strcmp(OptionValue("aycdoom_hires"), "disabled") != 0;
 
     value = OptionValue("aycdoom_widescreen");
-    if (!strcmp(value, "16:10"))
+    if (!strcmp(value, "3:2"))
+        o->widescreen = RATIO_3_2;
+    else if (!strcmp(value, "16:10"))
         o->widescreen = RATIO_16_10;
     else if (!strcmp(value, "16:9"))
         o->widescreen = RATIO_16_9;
@@ -429,8 +454,12 @@ static void ReadCoreOptions(core_options_t *o)
     }
 
     // Skins
-    M_StringCopy(o->skin[0], OptionValue("aycdoom_skin"), sizeof(o->skin[0]));
-    M_StringCopy(o->skin[1], OptionValue("aycdoom_skin_p2"), sizeof(o->skin[1]));
+    for (i = 0; i < MAXLOCALPLAYERS; i++)
+    {
+        M_StringCopy(o->skin[i], OptionValue(skin_option_keys[i]),
+                     sizeof(o->skin[i]));
+    }
+    o->skin_doompal = OptionEnabled("aycdoom_skin_doompal");
 
     // Multiplayer
     o->split2p = !strcmp(OptionValue("aycdoom_split2p"), "vertical")
@@ -472,6 +501,8 @@ static void ApplyAlwaysRun(const core_options_t *o)
 
 static void ApplySimpleOptions(const core_options_t *o)
 {
+    int i;
+
     snd_pitchshift = o->pitch_shift;
 
     runcentering = o->run_centers_view;
@@ -493,8 +524,11 @@ static void ApplySimpleOptions(const core_options_t *o)
     vanilla_demo_limit = o->vanilla_demo_limit;
 
     M_SetMainMenuLayout(o->menu_layout);
-    R_SetPlayerSkin(0, o->skin[0]);
-    R_SetPlayerSkin(1, o->skin[1]);
+    for (i = 0; i < MAXLOCALPLAYERS; i++)
+    {
+        R_SetPlayerSkin(i, o->skin[i]);
+    }
+    R_SetSkinDoomPalette(o->skin_doompal);
 
     split_layout_2p = o->split2p;
 
@@ -796,7 +830,7 @@ static void ListSkinValues(const char *dir)
 
     for (def = option_defs_us; def->key != NULL; def++)
     {
-        if (strcmp(def->key, "aycdoom_skin") && strcmp(def->key, "aycdoom_skin_p2"))
+        if (!IsSkinOption(def->key))
         {
             continue;
         }

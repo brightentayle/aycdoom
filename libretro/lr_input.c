@@ -926,29 +926,49 @@ static void PostGamepadEvent(void)
 }
 
 // ---------------------------------------------------------------------
-// The gamepad of player 2 (port 2), in a local multiplayer game
+// The gamepads of players 2 to 4 (ports 2 to 4), in a local multiplayer
+// game
 // ---------------------------------------------------------------------
 
-static boolean pad2_enabled = true;
-static padstate_t pad2;
-static uint32_t pad2_prev_buttons;
-
-// Menu presses (VB_FIRE confirm, VB_USE back, VB_MENU), latched until
-// the menu has seen them, as player 1's.
-static unsigned int latched2_vbuttons;
-
-static void ClearLocalPad(void)
+typedef struct
 {
-    memset(&localpads[1], 0, sizeof(localpads[1]));
+    boolean enabled;            // the port's device type is not None
+    padstate_t pad;
+    uint32_t prev_buttons;
+
+    // Menu presses (VB_FIRE confirm, VB_USE back, VB_MENU), latched until
+    // the menu has seen them, as player 1's.
+    unsigned int latched_vbuttons;
+} localport_t;
+
+static localport_t localports[MAXLOCALPLAYERS] = {
+    { false }, { true }, { true }, { true },
+};
+
+static void ClearLocalPad(int player)
+{
+    memset(&localpads[player], 0, sizeof(localpads[player]));
 }
 
-// Fills in localpads[1] for G_BuildLocalTiccmd, or latches the presses
-// that work the menu.
-static void UpdateLocalPad(void)
+static void ResetLocalPort(int player)
 {
-    localpad_t *const lp = &localpads[1];
-    const uint32_t buttons = pad2.buttons;
-    const uint32_t pressed = buttons & ~pad2_prev_buttons;
+    localport_t *const lport = &localports[player];
+
+    memset(&lport->pad, 0, sizeof(lport->pad));
+    lport->prev_buttons = 0;
+    lport->latched_vbuttons = 0;
+    ClearLocalPad(player);
+}
+
+// Fills in localpads[player] for G_BuildLocalTiccmd, or latches the
+// presses that work the menu.
+static void UpdateLocalPad(int player)
+{
+    localport_t *const lport = &localports[player];
+    localpad_t *const lp = &localpads[player];
+    const padstate_t *const lpad = &lport->pad;
+    const uint32_t buttons = lpad->buttons;
+    const uint32_t pressed = buttons & ~lport->prev_buttons;
     unsigned int held = 0;
     fixed_t dpad_x = 0, dpad_y = 0;
 
@@ -957,16 +977,16 @@ static void UpdateLocalPad(void)
 
     if (PRESSED(START))
     {
-        latched2_vbuttons |= 1u << VB_MENU;
+        lport->latched_vbuttons |= 1u << VB_MENU;
     }
 
     if (menuactive)
     {
         // B confirms, A goes back.
-        if (PRESSED(B)) latched2_vbuttons |= 1u << VB_FIRE;
-        if (PRESSED(A)) latched2_vbuttons |= 1u << VB_USE;
+        if (PRESSED(B)) lport->latched_vbuttons |= 1u << VB_FIRE;
+        if (PRESSED(A)) lport->latched_vbuttons |= 1u << VB_USE;
 
-        ClearLocalPad();
+        ClearLocalPad(player);
         return;
     }
 
@@ -993,10 +1013,10 @@ static void UpdateLocalPad(void)
 #undef PRESSED
 
     lp->held = held;
-    lp->turn = BETWEEN(-FRACUNIT, FRACUNIT, AxisToFixed(pad2.rx) + dpad_x);
-    lp->move = BETWEEN(-FRACUNIT, FRACUNIT, AxisToFixed(pad2.ly) + dpad_y);
-    lp->strafe = AxisToFixed(pad2.lx);
-    lp->look = AxisToFixed(pad2.ry);
+    lp->turn = BETWEEN(-FRACUNIT, FRACUNIT, AxisToFixed(lpad->rx) + dpad_x);
+    lp->move = BETWEEN(-FRACUNIT, FRACUNIT, AxisToFixed(lpad->ly) + dpad_y);
+    lp->strafe = AxisToFixed(lpad->lx);
+    lp->look = AxisToFixed(lpad->ry);
 
     if (lr_input_options.invert_look)
     {
@@ -1004,48 +1024,54 @@ static void UpdateLocalPad(void)
     }
 }
 
-static void PollLocalPad(void)
+static void PollLocalPads(void)
 {
-    if (!pad2_enabled || !LOCALGAME)
-    {
-        memset(&pad2, 0, sizeof(pad2));
-        pad2_prev_buttons = 0;
-        latched2_vbuttons = 0;
-        ClearLocalPad();
-        return;
-    }
+    int player;
 
-    ReadPad(1, &pad2);
-    UpdateLocalPad();
-    pad2_prev_buttons = pad2.buttons;
+    for (player = 1; player < MAXLOCALPLAYERS; player++)
+    {
+        localport_t *const lport = &localports[player];
+
+        if (!lport->enabled || player >= localplayers)
+        {
+            ResetLocalPort(player);
+            continue;
+        }
+
+        ReadPad(player, &lport->pad);
+        UpdateLocalPad(player);
+        lport->prev_buttons = lport->pad.buttons;
+    }
 }
 
-// Player 2 in the menu (M_LocalPadResponder): opening it, and while it is
-// open, moving through it, confirming and going back.
-static void PostLocalPadEvent(void)
+// Players 2 to 4 in the menu (M_LocalPadResponder): opening it, and while
+// it is open, moving through it, confirming and going back.
+static void PostLocalPadEvent(int player)
 {
+    localport_t *const lport = &localports[player];
+    const padstate_t *const lpad = &lport->pad;
     event_t ev;
     int dpad = JOY_DIR_NONE;
 
-    if (!menuactive && !(latched2_vbuttons & (1u << VB_MENU)))
+    if (!menuactive && !(lport->latched_vbuttons & (1u << VB_MENU)))
     {
-        latched2_vbuttons = 0;
+        lport->latched_vbuttons = 0;
         return;
     }
 
-    if (pad2.buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_UP))    dpad |= JOY_DIR_UP;
-    if (pad2.buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_DOWN))  dpad |= JOY_DIR_DOWN;
-    if (pad2.buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_LEFT))  dpad |= JOY_DIR_LEFT;
-    if (pad2.buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_RIGHT)) dpad |= JOY_DIR_RIGHT;
+    if (lpad->buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_UP))    dpad |= JOY_DIR_UP;
+    if (lpad->buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_DOWN))  dpad |= JOY_DIR_DOWN;
+    if (lpad->buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_LEFT))  dpad |= JOY_DIR_LEFT;
+    if (lpad->buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_RIGHT)) dpad |= JOY_DIR_RIGHT;
 
     memset(&ev, 0, sizeof(ev));
     ev.type = ev_localpad;
-    ev.data1 = (int) latched2_vbuttons;
+    ev.data1 = (int) lport->latched_vbuttons;
     ev.data6 = (dpad << DPAD_SHIFT)
-             | (StickDirections(pad2.lx, pad2.ly) << LSTICK_SHIFT)
-             | (StickDirections(pad2.rx, pad2.ry) << RSTICK_SHIFT);
+             | (StickDirections(lpad->lx, lpad->ly) << LSTICK_SHIFT)
+             | (StickDirections(lpad->rx, lpad->ry) << RSTICK_SHIFT);
 
-    latched2_vbuttons = 0;
+    lport->latched_vbuttons = 0;
 
     // Nothing to tell the menu.
     if (ev.data1 == 0 && ev.data6 == 0)
@@ -1059,16 +1085,17 @@ static void PostLocalPadEvent(void)
 static void ReleaseGamepad(void)
 {
     event_t ev;
+    int i;
 
     memset(&pad, 0, sizeof(pad));
     pad_prev_buttons = 0;
     latched_vbuttons = 0;
     UpdatePadKeys(false);
 
-    memset(&pad2, 0, sizeof(pad2));
-    pad2_prev_buttons = 0;
-    latched2_vbuttons = 0;
-    ClearLocalPad();
+    for (i = 1; i < MAXLOCALPLAYERS; i++)
+    {
+        ResetLocalPort(i);
+    }
 
     memset(&ev, 0, sizeof(ev));
     ev.type = ev_joystick;
@@ -1117,9 +1144,17 @@ void I_StartTic(void)
             PostGamepadEvent();
         }
 
-        if (pad2_enabled && LOCALGAME)
+        if (LOCALGAME)
         {
-            PostLocalPadEvent();
+            int i;
+
+            for (i = 1; i < localplayers && i < MAXLOCALPLAYERS; i++)
+            {
+                if (localports[i].enabled)
+                {
+                    PostLocalPadEvent(i);
+                }
+            }
         }
     }
 }
@@ -1213,27 +1248,27 @@ static void ReleaseAll(void)
 }
 
 // Port 1's device type: Gamepad, or None to leave the gamepad out. The
-// keyboard and the mouse do not depend on it (LR_InputApplyOptions).
+// keyboard and the mouse do not depend on it (LR_InputApplyOptions). Ports
+// 2 to 4: the gamepads of players 2 to 4 of a local multiplayer game.
 void LR_InputSetDevice(unsigned port, unsigned device)
 {
     boolean enabled = device != RETRO_DEVICE_NONE;
 
-    if (port == 1)
+    if (port >= 1 && port < MAXLOCALPLAYERS)
     {
-        if (enabled != pad2_enabled)
+        localport_t *const lport = &localports[port];
+
+        if (enabled != lport->enabled)
         {
-            LR_Log(RETRO_LOG_INFO, "Player 2 gamepad: %s\n",
+            LR_Log(RETRO_LOG_INFO, "Player %u gamepad: %s\n", port + 1,
                    enabled ? "on" : "off (device type None)");
 
             if (!enabled)
             {
-                memset(&pad2, 0, sizeof(pad2));
-                pad2_prev_buttons = 0;
-                latched2_vbuttons = 0;
-                ClearLocalPad();
+                ResetLocalPort(port);
             }
 
-            pad2_enabled = enabled;
+            lport->enabled = enabled;
         }
 
         return;
@@ -1261,22 +1296,24 @@ void LR_InputSetDevice(unsigned port, unsigned device)
 void LR_InputRegisterControls(void)
 {
     // The keyboard and the mouse are no device type: player one always
-    // has them, next to the gamepad.
-    static const struct retro_controller_description port1_types[] =
+    // has them, next to the gamepad. Ports 2 to 4 are players 2 to 4 of a
+    // local multiplayer game (Setup: Level Warp, Local players); RetroArch
+    // can bind the controls of all 16 ports.
+    static const struct retro_controller_description gamepad_types[] =
     {
         { "Gamepad", LR_DEVICE_GAMEPAD },
     };
 
-    // Port 2: player 2 of a local multiplayer game (Setup: Local players).
-    static const struct retro_controller_description port2_types[] =
+    static const struct retro_controller_info ports[LR_MAX_PORTS + 1] =
     {
-        { "Gamepad", LR_DEVICE_GAMEPAD },
-    };
-
-    static const struct retro_controller_info ports[] =
-    {
-        { port1_types, 1 },
-        { port2_types, 1 },
+        { gamepad_types, 1 }, { gamepad_types, 1 },
+        { gamepad_types, 1 }, { gamepad_types, 1 },
+        { gamepad_types, 1 }, { gamepad_types, 1 },
+        { gamepad_types, 1 }, { gamepad_types, 1 },
+        { gamepad_types, 1 }, { gamepad_types, 1 },
+        { gamepad_types, 1 }, { gamepad_types, 1 },
+        { gamepad_types, 1 }, { gamepad_types, 1 },
+        { gamepad_types, 1 }, { gamepad_types, 1 },
         { NULL, 0 },
     };
 
@@ -1308,8 +1345,14 @@ void LR_InputRegisterControls(void)
 
     static const struct retro_input_descriptor descriptors[] =
     {
-        PORT_DESCRIPTORS(0),
-        PORT_DESCRIPTORS(1),
+        PORT_DESCRIPTORS(0),  PORT_DESCRIPTORS(1),
+        PORT_DESCRIPTORS(2),  PORT_DESCRIPTORS(3),
+        PORT_DESCRIPTORS(4),  PORT_DESCRIPTORS(5),
+        PORT_DESCRIPTORS(6),  PORT_DESCRIPTORS(7),
+        PORT_DESCRIPTORS(8),  PORT_DESCRIPTORS(9),
+        PORT_DESCRIPTORS(10), PORT_DESCRIPTORS(11),
+        PORT_DESCRIPTORS(12), PORT_DESCRIPTORS(13),
+        PORT_DESCRIPTORS(14), PORT_DESCRIPTORS(15),
         { 0, 0, 0, 0, NULL },
     };
 
@@ -1341,7 +1384,7 @@ void LR_InputPoll(void)
         pad_prev_buttons = pad.buttons;
     }
 
-    PollLocalPad();
+    PollLocalPads();
 
     if (kbm_enabled)
     {

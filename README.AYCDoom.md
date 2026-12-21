@@ -4,7 +4,8 @@ AYCDoom is a libretro core, a port of [Crispy Doom](https://github.com/fabiangre
 7.2 to RetroArch and other libretro frontends. Only the Doom game is ported;
 Heretic, Hexen and Strife are not part of the core. The core boots straight
 to the title screen of the game, or into `crispy-doom-setup` first (core
-option "Boot Into Setup"). Multiplayer is not implemented.
+option "Boot Into Setup"). Up to four players can play on one screen (local
+multiplayer); network multiplayer is not implemented.
 
 The port lives in `libretro/` and `Makefile.libretro`. The changes it needs in
 the Crispy Doom sources are marked `__LIBRETRO__` and leave the regular Crispy
@@ -91,8 +92,8 @@ autoload one (without a system folder from the frontend:
 `<savefiles>/AYCDoom/skins/doom.all/`). The skins of the other games will
 get folders of their own there, as their graphics use other palettes.
 
-Quick Menu > Core Options > Skins > Player 1 Skin and Player 2 Skin pick
-the skins of the two players (see Local multiplayer), by the skin's name
+Quick Menu > Core Options > Skins > Player 1 Skin to Player 4 Skin pick
+the skins of the players (see Local multiplayer), by the skin's name
 (`name` in `S_SKIN`, or else the file's name). The list is read when content
 is loaded, so skins added to the folder show up at the next load; it holds
 up to 126 skins. A different skin applies immediately.
@@ -112,11 +113,19 @@ up to 126 skins. A different skin applies immediately.
   is loaded.
 * In single player, the face and the sounds are what you see and hear most.
   The sprites show on voodoo dolls, on the gibbed player of the Crispy HUD's
-  Health widget and as "Our Hero" in the DOOM II cast. In a two-player game,
-  each player has the face, sounds and sprites of their own skin, and sees
-  the other's sprites.
+  Health widget and as "Our Hero" in the DOOM II cast. In a local
+  multiplayer game, each player has the face, sounds and sprites of their
+  own skin, and sees the others' sprites.
 * As with autoload, the shareware DOOM gets no skins. With PC speaker sound
   effects, the player keeps the game's sounds.
+* Skins are drawn for DOOM's palette. A game with a palette (`PLAYPAL`) of
+  its own, as some custom IWADs have, shows their pixels in its own colors,
+  often the wrong ones. Skins > **Preserve Original PLAYPAL** shows the skins'
+  sprites and status bar faces in the colors they have in DOOM's palette:
+  each is drawn in the game palette's closest color, after the player's
+  color (green, gray, brown, red) has been applied as Doom does. With DOOM's
+  own palette (or Freedoom's, which has DOOM's colors), nothing changes. The
+  colors of DOOM's palette come from Freedoom's `PLAYPAL` (see Credits).
 
 ## Where files go
 
@@ -210,52 +219,69 @@ Enter on a slot asks for a name as usual.
 
 ## Local multiplayer (splitscreen)
 
-Two players can play on one screen, split in two. Until the game's menus
-get items of their own for it, a local game is set up in Setup (see below),
-with two items of its main menu:
+Up to four players can play on one screen, split in views. Until the game's
+menus get items of their own for it, a local game is set up and started in
+Setup's Level Warp window (see Setup), with two items of its "Multiplayer"
+section:
 
-* **Local players**: 1 (single player) or 2.
+* **Local players**: 1 (single player) to 4.
 * **Game mode**: the game types of Crispy Doom's network games:
   Co-operative, Deathmatch (weapons stay), Deathmatch 2.0 (weapons are taken
   and items come back after 30 seconds) and Deathmatch 3.0 (weapons stay,
   items come back).
 
-"Save parameters and launch DOOM" (or Level Warp's "Launch DOOM") saves
-them in `crispy-doom.cfg`. From then on, every new game (New Game in the
-game's menu, a level warp) is a local game of that many players and that
-mode, until Local players is set back to 1. A loaded savegame keeps the
-players it was saved with: a single player savegame plays alone, a
-two-player one plays with two, whatever Setup says. Demos always play alone.
+Level Warp's **Launch DOOM** saves them in `crispy-doom.cfg` and starts a
+local game of that many players and that mode at the chosen level. Within
+that game, what restarts or skips a level (the IDCLEV cheat, Crispy Doom's
+"restart level" and "next level" keys) keeps the players. **New Game in the game's main menu
+always starts a single-player game**, and sets Local players and Game mode
+back to 1 and Co-operative. A loaded savegame keeps the players it was saved
+with: a single-player savegame plays alone, a multiplayer one with its
+players, whatever Setup says.
 
 * **Player 1** plays with the keyboard, the mouse and the gamepad of port 1,
-  as in single player; **player 2** with the gamepad of port 2 (Quick
-  Menu > Controls > Port 2 Controls: Device Type Gamepad, the default). It
-  has the buttons of the table above, reassignable there, and follows the
-  same Input core options (dead zone, sensitivities, invert look, free
-  look, always run). L3 toggles always run for player 2 alone.
-* Either player's Start opens the game's menu, which pauses the game. Player
-  2 moves through it with the D-Pad or the left stick, B selects, A goes
+  as in single player; **players 2, 3 and 4** with the gamepads of ports 2,
+  3 and 4 (Quick Menu > Controls > Port N Controls: Device Type Gamepad, the
+  default). They have the buttons of the table above, reassignable there,
+  and follow the same Input core options (dead zone, sensitivities, invert
+  look, free look, always run). L3 toggles always run for that player alone.
+  RetroArch can bind the controls of 16 ports; ports 5 to 16 are not used
+  yet.
+* Any player's Start opens the game's menu, which pauses the game. Players
+  2 to 4 move through it with the D-Pad or the left stick, B selects, A goes
   back. Cheats typed on the keyboard are player 1's. There is no chat, and
   the spy key (F12) does nothing.
-* Core option Multiplayer > **2P Screen Layout**: Horizontal (player 1
-  above, player 2 below) or Vertical (player 1 on the left, player 2 on
-  the right), changed at once.
+* The screen layouts:
+  * 2 players: core option Multiplayer > **2P Screen Layout**, Horizontal
+    (player 1 above, player 2 below) or Vertical (player 1 on the left,
+    player 2 on the right), changed at once.
+  * 3 players: player 1 above, across the screen; players 2 and 3 below, on
+    the left and on the right.
+  * 4 players: a quarter of the screen each, players 1 and 2 above, 3 and 4
+    below.
+
+  In every layout the sky reaches the top of each view, as on a full
+  screen.
 * Each view has its player's weapon and a HUD in its corners: the face on
   the player's color (the face of their skin), health, armor, the ammo of
   the weapon in hand, the keys, and the frags in deathmatch. Each player
   has their own messages, crosshair, automap (Tab for player 1, Select on
-  each gamepad: one player can look at the map while the other plays) and
+  each gamepad: one player can look at the map while the others play) and
   screen tints (damage, item pickups, radiation suit). Screen Size and the
   status bar do not apply to split views.
 * Co-operative games have the multiplayer things of the maps; a dead player
   comes back at their start with Use, and the game goes on. In deathmatch,
   players start on the deathmatch starts (on maps with fewer than four, the
-  player starts too) and come back on one of them. Monsters are in both
+  player starts too) and come back on one of them. Monsters are in all
   modes, as in Doom.
-* Sounds are heard from the player nearer to them; each player's own sounds
-  (weapon, pain, pickups) are heard as theirs.
+* Sounds are heard from the player nearest to them; each player's own
+  sounds (weapon, pain, pickups) are heard as theirs.
 * Savegames, Load Game, Save Game and quicksaves work as in single player.
-  The intermission screen marks both players as "you".
+  The intermission screen marks every local player as "you".
+* **Demos** of more than one player (co-operative or deathmatch demos, as
+  recorded by Doom's network games; up to four players) play back split
+  the same way, with a view, a HUD, messages and screen tints for each
+  player. Single-player demos play as before.
 
 ## Setup
 
@@ -267,15 +293,14 @@ Crispy Doom, built into the core, with what still applies in RetroArch:
   and automap keys...).
 * **Configure Mouse**: mouse on/off, speeds and button bindings.
 * **Accessibility**: the accessibility options of Crispy Doom.
-* **Local players** and **Game mode**: a local multiplayer game (see Local
-  multiplayer).
 * **Save parameters and launch DOOM**: saves the configuration and starts
   the game.
 * **Warp to level** (F2 in Chocolate Doom and Crispy Doom; a menu item here,
   so that a gamepad reaches it): the Level Warp window. Pick the skill, the
-  level (a grid of the levels that the IWAD and PWAD hold, MAP33 included)
-  and the monster options, then **Launch DOOM** saves the configuration and
-  runs the game at that level. The skill starts at the core option
+  level (a grid of the levels that the IWAD and PWAD hold, MAP33 included),
+  the monster options and, under Multiplayer, **Local players** and **Game
+  mode** (see Local multiplayer), then **Launch DOOM** saves the
+  configuration and runs the game at that level. The skill starts at the core option
   HUD/Menus > "Default Difficulty". As in every window of Setup, the bar at
   the bottom shows ESC=Close and ENTER=Select: Esc (A on a gamepad) closes
   the window, Enter (B) selects.
@@ -329,8 +354,8 @@ apply immediately.
 | Automap | Extended Automap Colors | ON, OFF |
 | | Smooth Automap Lines | OFF, ON |
 | | Show Player Coords | Never, In Automap |
-| Video | Hi-Res Rendering | ON (640x400, shown as 640x480), OFF (320x200, shown as 320x240) |
-| | Aspect Ratio | 16:9, 4:3, 16:10, 21:9 |
+| Visuals | Hi-Res Rendering | ON (640x400, shown as 640x480), OFF (320x200, shown as 320x240) |
+| | Aspect Ratio | 16:9, 4:3, 3:2, 16:10, 21:9 |
 | | Aspect Ratio Correction | Enabled, Disabled |
 | | Framerate Limit | 60 fps, 35 fps (original), 70 to 240 fps |
 | | Enable Translucency | OFF, Projectiles, Items, Both |
@@ -362,7 +387,8 @@ apply immediately.
 | | Show Demo Progress Bar | OFF, ON |
 | | "Use" Button Timer | OFF, ON |
 | Skins | Player 1 Skin | Default, then the skins found (see Skins) |
-| | Player 2 Skin | Default, then the skins found |
+| | Player 2 / 3 / 4 Skin | Default, then the skins found |
+| | Preserve Original PLAYPAL | Disabled, Enabled |
 | Multiplayer | 2P Screen Layout | Horizontal, Vertical |
 | Compatibility | Vanilla Savegame Limit | Enabled, Disabled |
 | | Vanilla Demo Limit | Enabled, Disabled |
@@ -385,9 +411,47 @@ works as in Crispy Doom and is saved in its configuration files.
 
 ## Not supported (yet)
 
-* Network multiplayer, and local games of more than two players.
+* Network multiplayer.
 * Save states, rewind and run-ahead: use the game's own savegames.
 * Music other than OPL (FM synthesis) emulation: no MIDI, FluidSynth, GUS or
   music packs.
 * Reassigning keyboard keys from RetroArch (see above).
 * The ENDOOM screen on exit.
+
+## Credits
+
+* [Crispy Doom](https://github.com/fabiangreffrath/crispy-doom), by Fabian
+  Greffrath and contributors, on [Chocolate Doom](https://www.chocolate-doom.org/),
+  by Simon Howard and contributors (GNU GPL, version 2 or later).
+* The colors of DOOM's palette that Skins > Preserve Original PLAYPAL uses
+  are the first palette of the `PLAYPAL` lump of
+  [Freedoom](https://freedoom.github.io/) 0.13.0
+  (`src/doom/freedoom_playpal.h`), under Freedoom's license:
+
+  > Copyright © 2001-2024 Contributors to the Freedoom project. All rights
+  > reserved.
+  >
+  > Redistribution and use in source and binary forms, with or without
+  > modification, are permitted provided that the following conditions are
+  > met:
+  >
+  > * Redistributions of source code must retain the above copyright
+  >   notice, this list of conditions and the following disclaimer.
+  > * Redistributions in binary form must reproduce the above copyright
+  >   notice, this list of conditions and the following disclaimer in the
+  >   documentation and/or other materials provided with the distribution.
+  > * Neither the name of the Freedoom project nor the names of its
+  >   contributors may be used to endorse or promote products derived from
+  >   this software without specific prior written permission.
+  >
+  > THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+  > IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+  > TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+  > PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER
+  > OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+  > EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+  > PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+  > PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+  > LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+  > NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+  > SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

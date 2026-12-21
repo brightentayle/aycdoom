@@ -101,13 +101,13 @@ void SetPlayerNameDefault(void)
 }
 
 //
-// [AYCDoom] Local multiplayer (main menu): the players sharing the screen
-// when a game starts and the game mode of a local multiplayer game,
-// setup's copies of the game's local_players and local_gamemode (see
-// src/doom/d_split.h).
+// [AYCDoom] Local multiplayer (Level Warp): the players sharing the screen
+// and the game mode of a game started there, setup's copies of the game's
+// local_players and local_gamemode (see src/doom/d_split.h). A new game
+// started from the game's main menu sets them back to 1 and Co-operative.
 //
 
-#define SETUP_MAX_LOCAL_PLAYERS 2
+#define SETUP_MAX_LOCAL_PLAYERS 4
 
 static int setup_local_players = 1;
 static int setup_local_gamemode = 0;
@@ -121,7 +121,7 @@ static const char *local_gamemodes[] =
 
 static const char *local_player_counts[SETUP_MAX_LOCAL_PLAYERS] =
 {
-    "1", "2",
+    "1", "2", "3", "4",
 };
 
 static void LocalPlayersChanged(TXT_UNCAST_ARG(widget), void *user_data)
@@ -129,9 +129,9 @@ static void LocalPlayersChanged(TXT_UNCAST_ARG(widget), void *user_data)
     setup_local_players = local_players_index + 1;
 }
 
-txt_table_t *LocalMultiplayerTable(void)
+// The "Local players" and "Game mode" items of the Level Warp window.
+static void AddLocalMultiplayer(txt_window_t *window)
 {
-    txt_table_t *table;
     txt_dropdown_list_t *players;
 
     if (setup_local_players < 1 || setup_local_players > SETUP_MAX_LOCAL_PLAYERS)
@@ -147,10 +147,8 @@ txt_table_t *LocalMultiplayerTable(void)
 
     local_players_index = setup_local_players - 1;
 
-    table = TXT_NewTable(2);
-    TXT_SetColumnWidths(table, 14, 16);
-
-    TXT_AddWidgets(table,
+    TXT_AddWidgets(window,
+                   TXT_NewSeparator("Multiplayer"),
                    TXT_NewLabel("Local players"),
                    players = TXT_NewDropdownList(&local_players_index,
                                                  local_player_counts,
@@ -161,8 +159,6 @@ txt_table_t *LocalMultiplayerTable(void)
                    NULL);
 
     TXT_SignalConnect(players, "changed", LocalPlayersChanged, NULL);
-
-    return table;
 }
 
 void BindMultiplayerVariables(void)
@@ -495,7 +491,7 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
     window = TXT_NewWindow("Level Warp");
 
     TXT_SetTableColumns(window, 2);
-    TXT_SetColumnWidths(window, 12, 6);
+    TXT_SetColumnWidths(window, 14, 6);
 
     // The window's own key bar (ESC=Close, ENTER=Select): Launch DOOM is
     // an item rather than F10, so that a gamepad reaches it.
@@ -516,6 +512,11 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
                    TXT_TABLE_OVERFLOW_RIGHT,
                    TXT_NewCheckBox("Respawning monsters", &respawn),
                    TXT_TABLE_OVERFLOW_RIGHT,
+                   NULL);
+
+    AddLocalMultiplayer(window);
+
+    TXT_AddWidgets(window,
                    TXT_NewSeparator(NULL),
                    TXT_NewButton2("Launch DOOM", StartWarpGame, NULL),
                    TXT_TABLE_OVERFLOW_RIGHT,

@@ -175,6 +175,10 @@ boolean LR_VideoGeometryChanged(void);
 // no device type: player one always has them (see lr_input.c).
 #define LR_DEVICE_GAMEPAD        RETRO_DEVICE_JOYPAD
 
+// The ports announced to the frontend: their controls can be bound for 16
+// players, the game reads the first MAXLOCALPLAYERS (d_split.h).
+#define LR_MAX_PORTS             16
+
 void LR_InputSetCallbacks(retro_input_poll_t poll, retro_input_state_t state);
 void LR_InputSetDevice(unsigned port, unsigned device);
 void LR_InputRegisterControls(void);

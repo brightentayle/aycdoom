@@ -58,7 +58,7 @@ static struct retro_core_option_v2_category option_cats_us[] =
     },
     {
         "video",
-        "Video",
+        "Visuals",
         "Rendering resolution, aspect ratio, framerate limit, "
         "translucency, lighting, brightmaps, blood and corpses."
     },
@@ -84,12 +84,12 @@ static struct retro_core_option_v2_category option_cats_us[] =
     {
         "skins",
         "Skins",
-        "The Doom Legacy skins of the players."
+        "The Doom Legacy skins of players 1 to 4, and their palette."
     },
     {
         "multiplayer",
         "Multiplayer",
-        "How the screen is split between local players."
+        "How the screen is split between players."
     },
     {
         "compat",
@@ -505,7 +505,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     // -----------------------------------------------------------------
     {
         "aycdoom_hires",
-        "Video > Hi-Res Rendering",
+        "Visuals > Hi-Res Rendering",
         "Hi-Res Rendering",
         "Crispy Doom's high resolution rendering. OFF renders the "
         "original 320x200 picture, shown as 320x240 with aspect ratio "
@@ -518,7 +518,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
     {
         "aycdoom_widescreen",
-        "Video > Aspect Ratio",
+        "Visuals > Aspect Ratio",
         "Aspect Ratio",
         "Shape of the picture: the wider ratios show more of the scene to "
         "the sides. Needs Aspect Ratio Correction.",
@@ -526,6 +526,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "video",
         {
             { "off",   "4:3" },
+            { "3:2",   NULL },
             { "16:10", NULL },
             { "16:9",  NULL },
             { "21:9",  NULL },
@@ -535,7 +536,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
     {
         "aycdoom_aspect_correction",
-        "Video > Aspect Ratio Correction",
+        "Visuals > Aspect Ratio Correction",
         "Aspect Ratio Correction",
         "Stretch the picture vertically by 20% as on the original 4:3 "
         "displays. When disabled, pixels are square and the Aspect Ratio "
@@ -547,7 +548,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
     {
         "aycdoom_framerate",
-        "Video > Framerate Limit",
+        "Visuals > Framerate Limit",
         "Framerate Limit",
         "Frames per second shown. The game runs at 35 tics per second "
         "whatever the setting: higher rates show interpolated frames in "
@@ -574,7 +575,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
     {
         "aycdoom_translucency",
-        "Video > Enable Translucency",
+        "Visuals > Enable Translucency",
         "Enable Translucency",
         "Draw projectiles (fireballs, plasma), some items (such as the "
         "Soul Sphere), or both, partly see-through.",
@@ -591,7 +592,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
     {
         "aycdoom_smoothlight",
-        "Video > Smooth Diminishing Lighting",
+        "Visuals > Smooth Diminishing Lighting",
         "Smooth Diminishing Lighting",
         "Light fades with distance in fine steps instead of the visible "
         "bands of the original.",
@@ -602,7 +603,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
     {
         "aycdoom_brightmaps",
-        "Video > Apply Brightmaps to",
+        "Visuals > Apply Brightmaps to",
         "Apply Brightmaps to",
         "Keep the glowing parts of wall textures (lamps, switches, "
         "screens) and of items at full brightness in dark places.",
@@ -619,7 +620,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
     {
         "aycdoom_coloredblood",
-        "Video > Colored Blood",
+        "Visuals > Colored Blood",
         "Colored Blood",
         "Blood: monsters bleed in their own color (blue Cacodemons, green "
         "Barons and Hell Knights). All: in addition, Spectres bleed "
@@ -637,7 +638,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
     {
         "aycdoom_flipcorpses",
-        "Video > Randomly Mirrored Corpses",
+        "Visuals > Randomly Mirrored Corpses",
         "Randomly Mirrored Corpses",
         "Mirror corpses, blood and death animations at random, for "
         "variety. Always off in Chex Quest.",
@@ -1021,7 +1022,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "The look and sounds of player 1, from the Doom Legacy skins (WAD "
         "files with an S_SKIN lump) in <system>/aycdoom/skins/doom.all/: "
         "the status bar face, the player's sounds (pain, death, "
-        "landing...) and sprites (seen by player 2, on voodoo dolls, in "
+        "landing...) and sprites (seen by the other players, on voodoo dolls, in "
         "the Crispy HUD's Health widget when gibbed, and as \"Our Hero\" "
         "in the DOOM II cast). The list is read when content is loaded.",
         NULL,
@@ -1036,9 +1037,10 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "aycdoom_skin_p2",
         "Skins > Player 2 Skin",
         "Player 2 Skin",
-        "The look and sounds of player 2 in a two-player game (Setup: "
-        "Local players), from the same skins as player 1: the face of "
-        "player 2's HUD, player 2's sounds and sprites.",
+        "The look and sounds of player 2 in a local multiplayer game "
+        "(Setup: Level Warp > Local players) or a multiplayer demo, from the "
+        "same skins as player 1: the face of player 2's HUD, player 2's "
+        "sounds and sprites.",
         NULL,
         "skins",
         {
@@ -1046,6 +1048,52 @@ static struct retro_core_option_v2_definition option_defs_us[] =
             { NULL, NULL },
         },
         "default"
+    },
+    {
+        "aycdoom_skin_p3",
+        "Skins > Player 3 Skin",
+        "Player 3 Skin",
+        "The look and sounds of player 3 in a local multiplayer game or a "
+        "multiplayer demo, from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p4",
+        "Skins > Player 4 Skin",
+        "Player 4 Skin",
+        "The look and sounds of player 4 in a local multiplayer game or a "
+        "multiplayer demo, from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_doompal",
+        "Skins > Preserve Original PLAYPAL",
+        "Preserve Original PLAYPAL",
+        "Show the skins in the colors they were drawn in, those of DOOM's "
+        "palette, when the game's own palette (PLAYPAL) differs, as with "
+        "some custom IWADs: the skins' sprites and status bar faces are "
+        "drawn in the game's closest colors, the players' colors (green, "
+        "gray, brown, red) included. No change with DOOM's own palette.",
+        NULL,
+        "skins",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
     },
 
     // -----------------------------------------------------------------
@@ -1055,9 +1103,11 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "aycdoom_split2p",
         "Multiplayer > 2P Screen Layout",
         "2P Screen Layout",
-        "How the screen is split in a two-player game (Setup: Local "
-        "players). Horizontal: player 1 above, player 2 below. Vertical: "
-        "player 1 on the left, player 2 on the right.",
+        "How the screen is split in a two-player game (Setup: Level Warp > "
+        "Local players) or demo. Horizontal: player 1 above, player 2 below. "
+        "Vertical: player 1 on the left, player 2 on the right. Three "
+        "players have the top half for player 1 and the quarters below for "
+        "players 2 and 3; four players a quarter each.",
         NULL,
         "multiplayer",
         {

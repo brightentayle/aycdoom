@@ -268,6 +268,9 @@ static patch_t*		keys[NUMCARDS+3]; // [crispy] support combined card and skull k
 
 // face status patches
 static patch_t*		faces[ST_NUMFACES];
+#ifdef __LIBRETRO__
+static int		facelumps[ST_NUMFACES]; // [AYCDoom] lumps of faces[]
+#endif
 
 // face background
 static patch_t*		faceback[MAXPLAYERS]; // [crispy] killough 3/7/98: make array
@@ -1642,7 +1645,7 @@ typedef struct
     boolean	oldweaponsowned[NUMWEAPONS];
 } st_localface_t;
 
-static st_localface_t st_localfaces[MAXLOCALPLAYERS];
+static st_localface_t st_localfaces[MAXPLAYERS];
 
 #define SWAP_INT(a, b) { const int t_ = (a); (a) = (b); (b) = t_; }
 
@@ -1668,11 +1671,20 @@ static void ST_swapLocalFace(st_localface_t *f)
 static void ST_TickLocalFaces(void)
 {
     player_t *const saved_plyr = plyr;
-    int i, w;
+    int list[MAXSPLITVIEWS];
+    const int n = D_SplitPlayers(list);
+    int k, w;
 
-    for (i = 1; i < localplayers && i < MAXLOCALPLAYERS; i++)
+    for (k = 0; k < n; k++)
     {
+	const int i = list[k];
 	st_localface_t *const f = &st_localfaces[i];
+
+	// the status bar's own face
+	if (&players[i] == saved_plyr)
+	{
+	    continue;
+	}
 
 	if (!playeringame[i] || players[i].mo == NULL)
 	{
@@ -1703,8 +1715,9 @@ static void ST_TickLocalFaces(void)
 }
 
 // The face of a local player (the face patch of the player's skin).
-static patch_t *st_localfacepatches[MAXLOCALPLAYERS][ST_NUMFACES];
-static int st_localfaceskin[MAXLOCALPLAYERS] = { -1, -1 };
+static patch_t *st_localfacepatches[MAXPLAYERS][ST_NUMFACES];
+static int st_localfacelumps[MAXPLAYERS][ST_NUMFACES];
+static int st_localfaceskin[MAXPLAYERS] = { -1, -1, -1, -1 };
 static int st_localfaceplayer;
 
 static void ST_localFaceCallback(const char *lumpname, patch_t **variable)
@@ -1720,15 +1733,18 @@ static void ST_localFaceCallback(const char *lumpname, patch_t **variable)
     st_localfacepatches[st_localfaceplayer][variable - faces] =
 	lump >= 0 ? W_CacheLumpNum(lump, PU_STATIC)
 	          : W_CacheLumpName(lumpname, PU_STATIC);
+    st_localfacelumps[st_localfaceplayer][variable - faces] = lump;
 }
 
 static void ST_loadUnloadGraphics(void (*callback)(const char *lumpname, patch_t **variable));
 
-patch_t *ST_LocalFacePatch(int playernum)
+patch_t *ST_LocalFacePatch(int playernum, byte **translation)
 {
     int skin, index;
 
-    if (playernum < 0 || playernum >= MAXLOCALPLAYERS)
+    *translation = NULL;
+
+    if (playernum < 0 || playernum >= MAXPLAYERS)
     {
 	return NULL;
     }
@@ -1742,9 +1758,14 @@ patch_t *ST_LocalFacePatch(int playernum)
 	st_localfaceskin[playernum] = skin;
     }
 
-    index = playernum == 0 ? st_faceindex : st_localfaces[playernum].st_faceindex;
+    index = &players[playernum] == plyr ? st_faceindex
+                                        : st_localfaces[playernum].st_faceindex;
+    index = BETWEEN(0, ST_NUMFACES - 1, index);
 
-    return st_localfacepatches[playernum][BETWEEN(0, ST_NUMFACES - 1, index)];
+    // A skin's face in Doom's colors.
+    *translation = R_SkinTranslation(st_localfacelumps[playernum][index], 0);
+
+    return st_localfacepatches[playernum][index];
 }
 #endif
 
@@ -2017,7 +2038,15 @@ static inline void ST_DrawGibbedPlayerSprites (void)
 	sprframe = &sprdef->spriteframes[state->frame & FF_FRAMEMASK];
 	patch = W_CacheLumpNum(sprframe->lump[0] + firstspritelump, PU_CACHE);
 
+#ifdef __LIBRETRO__
+	// [AYCDoom] a skin in Doom's colors (and in the player's color)
+	dp_translation = R_SkinTranslation(sprframe->lump[0] + firstspritelump,
+	        (plyr->mo->flags & MF_TRANSLATION) >> MF_TRANSSHIFT);
+
+	if (dp_translation == NULL && (plyr->mo->flags & MF_TRANSLATION))
+#else
 	if (plyr->mo->flags & MF_TRANSLATION)
+#endif
 	{
 		dp_translation = translationtables - 256 +
 		                 ((plyr->mo->flags & MF_TRANSLATION) >> (MF_TRANSSHIFT - 8));
@@ -2112,7 +2141,13 @@ void ST_drawWidgets(boolean refresh)
 		V_CopyRect(ST_FX + WIDESCREENDELTA, 1, st_backing_screen, SHORT(faceback[0]->width), ST_HEIGHT - 1, ST_FX + WIDESCREENDELTA, ST_Y + 1);
     }
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] a skin's face in Doom's colors
+    dp_translation = R_SkinTranslation(
+        facelumps[BETWEEN(0, ST_NUMFACES - 1, st_faceindex)], 0);
+#endif
     STlib_updateMultIcon(&w_faces, refresh);
+    dp_translation = NULL;
 
     for (i=0;i<3;i++)
 	STlib_updateMultIcon(&w_keyboxes[i], refresh);
@@ -2327,6 +2362,7 @@ static void ST_skinFaceCallback(const char *lumpname, patch_t **variable)
     lump = R_SkinFaceLump(st_faceskinplayer, lumpname);
     *variable = lump >= 0 ? W_CacheLumpNum(lump, PU_STATIC)
                           : W_CacheLumpName(lumpname, PU_STATIC);
+    facelumps[variable - faces] = lump;
 }
 
 static void ST_updateSkinFaces(void)

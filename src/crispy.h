@@ -303,6 +303,7 @@ enum
     RATIO_16_10,
     RATIO_16_9,
     RATIO_21_9,
+    RATIO_3_2, // [AYCDoom]
     NUM_RATIOS
 };
 

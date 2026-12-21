@@ -29,7 +29,9 @@
 #include <string.h>
 
 #include "crispy.h"
+#include "deh_str.h"
 #include "doomstat.h"
+#include "freedoom_playpal.h"
 #include "i_glob.h"
 #include "i_sound.h"
 #include "i_swap.h"
@@ -1098,6 +1100,128 @@ static void AddSkin(const char *value, const char *label, const char *path,
     skin->ordinal = ordinal;
 }
 
+// ---------------------------------------------------------------------
+// Skins > Preserve Original PLAYPAL
+// ---------------------------------------------------------------------
+
+// A skin's graphics are drawn for Doom's palette. With a game whose
+// palette has other colors, each color of Doom's palette is drawn as the
+// nearest color of the game's: the graphics go through a color
+// translation (with the player's color applied first, as Doom would).
+
+static boolean keep_doom_palette;
+static int skin_palette_state;          // 0: to work out, 1: not needed,
+                                        // 2: skin_translations[]
+static byte skin_translations[4][256];  // by player color (0: green)
+
+// How far a color of the game's palette may be from Doom's, as the sum of
+// the squares of its red, green and blue differences, and still stand for
+// it: the same palette, as near as matters.
+#define SAME_COLOR_DISTANCE 48
+
+static int ColorDistance(const byte *a, const byte *b)
+{
+    const int dr = a[0] - b[0];
+    const int dg = a[1] - b[1];
+    const int db = a[2] - b[2];
+
+    return dr * dr + dg * dg + db * db;
+}
+
+static void BuildSkinTranslations(void)
+{
+    const byte *gamepal = W_CacheLumpName(DEH_String("PLAYPAL"), PU_STATIC);
+    byte map[256];
+    boolean same = true;
+    int i, color;
+
+    for (i = 0; i < 256; i++)
+    {
+        const byte *want = &freedoom_playpal[i * 3];
+        int best = i;
+        int bestdist = ColorDistance(want, &gamepal[i * 3]);
+        int j;
+
+        if (bestdist > SAME_COLOR_DISTANCE)
+        {
+            for (j = 0; j < 256 && bestdist > 0; j++)
+            {
+                const int dist = ColorDistance(want, &gamepal[j * 3]);
+
+                if (dist < bestdist)
+                {
+                    best = j;
+                    bestdist = dist;
+                }
+            }
+        }
+
+        map[i] = best;
+        same &= (best == i);
+    }
+
+    W_ReleaseLumpName(DEH_String("PLAYPAL"));
+
+    if (same)
+    {
+        skin_palette_state = 1;
+        return;
+    }
+
+    for (color = 0; color < 4; color++)
+    {
+        for (i = 0; i < 256; i++)
+        {
+            const int doomcolor = color ? translationtables[(color - 1) * 256
+                                                            + i]
+                                        : i;
+
+            skin_translations[color][i] = map[doomcolor];
+        }
+    }
+
+    skin_palette_state = 2;
+}
+
+static boolean IsSkinLump(int lump)
+{
+    int i;
+
+    for (i = 0; i < numskinfiles; i++)
+    {
+        if (lump >= skinfiles[i]->first
+         && lump < skinfiles[i]->first + skinfiles[i]->numlumps)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void R_SetSkinDoomPalette(boolean on)
+{
+    keep_doom_palette = on;
+}
+
+byte *R_SkinTranslation(int lump, int color)
+{
+    if (!keep_doom_palette || !skins_ready || !IsSkinLump(lump))
+    {
+        return NULL;
+    }
+
+    if (skin_palette_state == 0)
+    {
+        BuildSkinTranslations();
+    }
+
+    return skin_palette_state == 2 ? skin_translations[BETWEEN(0, 3, color)]
+                                   : NULL;
+}
+
+// ---------------------------------------------------------------------
+
 void R_InitSkins(const char *dir)
 {
     int i;
@@ -1113,6 +1237,7 @@ void R_InitSkins(const char *dir)
     skinfiles = NULL;
     numskinfiles = 0;
     skins_ready = false;
+    skin_palette_state = 0;
     memset(player_skin, 0, sizeof(player_skin));
 
     // As with the autoload folders, the shareware game gets no skins.
