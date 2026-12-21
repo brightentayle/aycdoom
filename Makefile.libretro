@@ -3,6 +3,8 @@
 # Build:   make -f Makefile.libretro
 # Windows: make -f Makefile.libretro platform=win  (MSYS2/MinGW, or cross:
 #          make -f Makefile.libretro platform=win CC=x86_64-w64-mingw32-gcc)
+# ARM Linux (cross): make -f Makefile.libretro CC=aarch64-linux-gnu-gcc
+#          (64-bit) or CC=arm-linux-gnueabihf-gcc (32-bit)
 # macOS:   make -f Makefile.libretro platform=osx
 # Debug:   make -f Makefile.libretro DEBUG=1
 # Options: TRUECOLOR=1 (Crispy Doom's true-color renderer)
@@ -29,6 +31,10 @@ ifeq ($(platform), unix)
    TARGET := $(TARGET_NAME)_libretro.so
    FPIC := -fPIC
    SHARED := -shared -Wl,--version-script=libretro/link.T -Wl,--no-undefined
+   # 64-bit file offsets on 32-bit systems too (armhf): with 32-bit ones,
+   # stat() and readdir() can fail on large inode numbers and directory
+   # offsets, and the core then misses the IWAD next to a PWAD.
+   CFLAGS += -D_FILE_OFFSET_BITS=64
 else ifeq ($(platform), osx)
    TARGET := $(TARGET_NAME)_libretro.dylib
    FPIC := -fPIC
@@ -186,8 +192,11 @@ SETUP_SOURCES_C := \
 
 SOURCES_C += $(SETUP_SOURCES_C)
 
-# Separate objects for each kind of build, so that they never mix.
-OBJDIR := obj-libretro/$(platform)$(if $(filter 1,$(TRUECOLOR)),-truecolor)$(if $(filter 1,$(DEBUG)),-debug)
+# Separate objects for each kind of build, so that they never mix: also
+# one folder for each compiler target (x86_64-linux-gnu, aarch64-linux-gnu,
+# arm-linux-gnueabihf, x86_64-w64-mingw32...), for cross-compiling.
+MACHINE := $(shell $(CC) -dumpmachine 2>/dev/null)
+OBJDIR := obj-libretro/$(platform)$(if $(MACHINE),-$(MACHINE))$(if $(arch),-$(arch))$(if $(filter 1,$(TRUECOLOR)),-truecolor)$(if $(filter 1,$(DEBUG)),-debug)
 OBJECTS := $(addprefix $(OBJDIR)/,$(SOURCES_C:.c=.o))
 DEPS := $(OBJECTS:.o=.d)
 
@@ -199,8 +208,18 @@ $(SETUP_OBJECTS): EXTRA_FLAGS := -include libretro/lr_setup_names.h \
 
 all: $(TARGET)
 
+# Every kind of build makes the same file: it is linked again whenever the
+# last build was of another kind (another target, renderer...), even if it
+# is newer than this kind's objects.
+LAST_BUILD := obj-libretro/last-build
+ifneq ($(shell cat $(LAST_BUILD) 2>/dev/null),$(OBJDIR) $(TARGET))
+.PHONY: $(TARGET)
+endif
+
 $(TARGET): $(OBJECTS)
 	$(CC) $(LDFLAGS) $(SHARED) -o $@ $(OBJECTS) $(LIBS)
+	@mkdir -p $(dir $(LAST_BUILD))
+	@echo "$(OBJDIR) $(TARGET)" > $(LAST_BUILD)
 
 $(OBJDIR)/%.o: %.c
 	@mkdir -p $(dir $@)

@@ -20,16 +20,76 @@ make -f Makefile.libretro
 ```
 
 This makes `aycdoom_libretro.so` on Linux and `aycdoom_libretro.dylib` on
-macOS (`arch=arm64` builds for Apple Silicon). For Windows, build from an
-MSYS2 MinGW64 shell with the same command, or cross-compile from Linux:
+macOS (`arch=arm64` builds for Apple Silicon). Windows and ARM handhelds
+are below.
+
+Options: `DEBUG=1` for a debug build, `TRUECOLOR=1` for Crispy Doom's
+true-color renderer instead of the default 8-bit one. `make -f
+Makefile.libretro clean` removes the build.
+
+Each kind of build (compiler target, renderer, debug) keeps its objects in
+a folder of its own under `obj-libretro/`, so one source tree builds them
+all one after another. They all write the same `aycdoom_libretro.so` (or
+`.dll`), though: copy it away before building the next one.
+
+### Windows (64-bit RetroArch)
+
+From Windows, install [MSYS2](https://www.msys2.org/), open its **MSYS2
+MINGW64** shell, and in the source folder:
+
+```bash
+pacman -S --needed make mingw-w64-x86_64-gcc
+```
+
+```bash
+make -f Makefile.libretro CC=gcc
+```
+
+From Linux or WSL (Ubuntu), cross-compile instead:
+
+```bash
+sudo apt install make gcc-mingw-w64-x86-64
+```
 
 ```bash
 make -f Makefile.libretro platform=win CC=x86_64-w64-mingw32-gcc
 ```
 
-Options: `DEBUG=1` for a debug build, `TRUECOLOR=1` for Crispy Doom's
-true-color renderer instead of the default 8-bit one. `make -f
-Makefile.libretro clean` removes the build.
+Either way the result is `aycdoom_libretro.dll`, which only needs the
+system's own DLLs.
+
+### ARM Linux handhelds (Anbernic RG ARC, RG35XX, RG34XX...)
+
+These run RetroArch on 64-bit ARM Linux: the RG ARC (Rockchip RK3566) and
+the RG35XX Plus/H/SP/Pro, RG34XX, RG28XX, RG40XX and RG CubeXX (Allwinner
+H700). Current firmware (muOS, Knulli, ROCKNIX, Anbernic's own since its
+64-bit update) normally runs 64-bit RetroArch, which needs the `aarch64`
+build. Older stock firmware, and the original RG35XX of 2023 (a 32-bit
+Cortex-A9), run 32-bit RetroArch, which needs the `armhf` build. To tell,
+look at a core already in the device's `cores` folder: `file` (on Linux or
+WSL) says "ELF 64-bit ... ARM aarch64" or "ELF 32-bit ... ARM".
+
+Cross-compile from Ubuntu 20.04, on Linux or in WSL (`wsl --install -d
+Ubuntu-20.04`, or `wsl --install --from-file` with the `.wsl` image from
+releases.ubuntu.com/20.04):
+
+```bash
+sudo apt install make gcc-aarch64-linux-gnu gcc-arm-linux-gnueabihf
+```
+
+```bash
+make -f Makefile.libretro CC=aarch64-linux-gnu-gcc
+```
+
+```bash
+make -f Makefile.libretro CC=arm-linux-gnueabihf-gcc
+```
+
+The first makes the 64-bit core, the second the 32-bit one, both named
+`aycdoom_libretro.so`. Built on Ubuntu 20.04, a core needs glibc 2.29 or
+later on the device (firmware from 2019 on). The compilers of newer Ubuntu
+releases make cores that need glibc 2.33 or 2.34, which older firmware
+lacks: RetroArch then fails to load the core.
 
 To install, copy the core to RetroArch's `cores` folder and
 `libretro/aycdoom_libretro.info` to its `info` folder (see Settings >
