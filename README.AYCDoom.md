@@ -375,8 +375,14 @@ players, whatever Setup says.
   health with armor above it at the bottom left, the ammo with the keys
   above it at the bottom right. With more than eight views, health and
   armor are one number, their sum (up to 400%: 200% health and 200%
-  armor), in the health's color; when the health is below the armor they
-  are shown apart again.
+  armor), in the health's color; when the health is below the armor, the
+  health alone.
+* With five players or more, messages are short: none for pickups; a
+  locked door or switch says the key it needs ("RED KEY?", "BLUE KEY?",
+  "YELLOW KEY?"); a secret found (core option Report Revealed Secrets on) is
+  "SECRET FOUND", an ordinary message instead of one in the middle of the
+  view. In deathmatch, a message takes the place of the frags at the top
+  right while it shows.
 * The players' colors are Doom's green, gray (indigo), brown and red for
   players 1 to 4, and for players 5 to 16, which Doom never had, blue,
   yellow, purple, white, orange, pink, lime, black, sky blue, tan, olive and
@@ -388,16 +394,29 @@ players, whatever Setup says.
   each gamepad: one player can look at the map while the others play) and
   screen tints (damage, item pickups, radiation suit). Screen Size and the
   status bar do not apply to split views.
-* Co-operative games have the multiplayer things of the maps; a dead player
-  comes back at their start with Use, and the game goes on. Doom's maps
+* Co-operative games have the multiplayer things of the maps. Doom's maps
   have the starts of four players: players 5 to 8 start on thing types 4001
   to 4004 (their starts in ZDoom) where a map has them, and otherwise, like
   players 9 to 16, next to player 1, or to another player where there is no
-  room, or else on a free deathmatch start. In deathmatch, players start on
-  the deathmatch starts (on maps with fewer than four, the player starts
-  too) and come back on one of them; when every one is taken (Doom keeps
-  ten), next to another player. Monsters are in all
-  modes, as in Doom.
+  room, or else on a free deathmatch start. A dead player comes back with
+  Use, and the game goes on: at their start, else another player's start
+  (as in Doom), else next to another player or on a free deathmatch start.
+* In deathmatch, players start on the deathmatch starts (on maps with fewer
+  than four, the player starts too) and come back on one of them, at
+  random as in Doom. When the random ones are taken, the players take turns
+  over the starts instead of all piling onto the last one tried: with four
+  starts, player 5 gets start 1, player 6 start 2, and so on (Doom keeps
+  ten starts), or the next free one after it.
+* A player with no room to spawn (every spot taken, by other players or
+  monsters) waits instead of spawning inside something: their view stays at
+  the start of their turn (deathmatch) or at their start (co-op), with only
+  "WAITING TO RESPAWN" in it ("RESPAWNING" with five views or more), no
+  weapon and no HUD. No one sees or hits a waiting player, and monsters
+  leave them alone. They spawn, in a teleport fog, as soon as one of their
+  spots is free, at the first free one in the order above (in deathmatch,
+  the start of their turn first). When several players wait, the lower
+  numbers spawn first. Savegames keep waiting players waiting.
+* Monsters are in all modes, as in Doom.
 * Sounds are heard from the player nearest to them; each player's own
   sounds (weapon, pain, pickups) are heard as theirs.
 * Savegames, Load Game, Save Game and quicksaves work as in single player.

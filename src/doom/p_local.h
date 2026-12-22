@@ -119,6 +119,21 @@ mobj_t* P_SubstNullMobj (mobj_t* th);
 boolean	P_SetMobjState (mobj_t* mobj, statenum_t state);
 void 	P_MobjThinker (mobj_t* mobj);
 mobj_t *Crispy_PlayerSO (int p); // [crispy] weapon sound sources
+#ifdef __LIBRETRO__
+// [AYCDoom] Spots for a player without one (local games): next to another
+// player, or a free deathmatch start (co-op). True, and the spot in *spot
+// (its type the player's), when there is one.
+boolean P_FindSpotNextToPlayers (int playernum, mapthing_t *spot);
+boolean P_FindFreeDeathmatchStart (int playernum, mapthing_t *spot);
+
+// A player without room to spawn waits at the spot (P_PlayerWaiting):
+// P_SpawnWaitingPlayer spawns it so, P_EndWaiting puts it in the map at a
+// spot where P_RoomForWaitingPlayer finds room.
+void P_SpawnWaitingPlayer (mapthing_t *spot);
+boolean P_RoomForWaitingPlayer (int playernum, mapthing_t *spot);
+void P_EndWaiting (int playernum, const mapthing_t *spot);
+boolean P_PlayerWaiting (const player_t *player);
+#endif
 
 void	P_SpawnPuff (fixed_t x, fixed_t y, fixed_t z);
 void 	P_SpawnBlood (fixed_t x, fixed_t y, fixed_t z, int damage, mobj_t* target);

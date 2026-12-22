@@ -94,6 +94,9 @@ void	G_WriteDemoTiccmd (ticcmd_t* cmd);
 void	G_PlayerReborn (int player); 
  
 void	G_DoReborn (int playernum); 
+#ifdef __LIBRETRO__
+static void G_WaitingPlayerSpawns (int playernum); // [AYCDoom]
+#endif
  
 void	G_DoLoadLevel (void); 
 void	G_DoNewGame (void); 
@@ -1753,6 +1756,12 @@ void G_Ticker (void)
     for (i=0 ; i<MAXPLAYERS ; i++) 
 	if (playeringame[i] && players[i].playerstate == PST_REBORN) 
 	    G_DoReborn (i);
+#ifdef __LIBRETRO__
+	// [AYCDoom] and players waiting for room to spawn, in the same turn
+	else if (playeringame[i] && gamestate == GS_LEVEL && !paused
+	      && P_PlayerWaiting (&players[i]))
+	    G_WaitingPlayerSpawns (i);
+#endif
     
     // do things to change the game state
     while (gameaction != ga_nothing) 
@@ -2179,6 +2188,133 @@ G_CheckSpot
 } 
 
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The spots of a local deathmatch game: its deathmatch starts,
+// and the player starts too on a map with fewer than four (vanilla needs
+// four).
+static int G_DeathMatchSpots (mapthing_t *spots)
+{
+    const int selections = deathmatch_p - deathmatchstarts;
+    int numspots = 0;
+    int i;
+
+    for (i = 0; i < selections; i++)
+    {
+        spots[numspots++] = deathmatchstarts[i];
+    }
+
+    for (i = 0; i < MAXPLAYERS && selections < 4; i++)
+    {
+        if (playerstartsingame[i])
+        {
+            spots[numspots++] = playerstarts[i];
+        }
+    }
+
+    if (numspots == 0)
+    {
+        I_Error ("No deathmatch or player starts on this map");
+    }
+
+    return numspots;
+}
+
+// Where a co-op player respawns, the first spot with room in turn: its
+// start, the other players' starts (as vanilla), then (local games) next
+// to another player and the deathmatch starts. 'check' tells if there is
+// room at a spot: G_CheckSpot, or P_RoomForWaitingPlayer for a waiting
+// player, who looks next to the other players less often (it takes
+// time).
+static boolean G_CoopSpot (int playernum,
+                           boolean (*check) (int, mapthing_t *),
+                           boolean nextto, mapthing_t *spot)
+{
+    int i;
+
+    *spot = playerstarts[playernum];
+    spot->type = playernum + 1;
+
+    if (check (playernum, spot))
+    {
+        return true;
+    }
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        // only the starts of this map's players (vanilla's four in other
+        // games)
+        if (LOCALGAME ? i >= localplayers : i >= VANILLA_MAXPLAYERS)
+        {
+            break;
+        }
+
+        *spot = playerstarts[i];
+        spot->type = playernum + 1; // fake as other player
+
+        if (check (playernum, spot))
+        {
+            return true;
+        }
+    }
+
+    if (!LOCALGAME || demorecording)
+    {
+        return false;
+    }
+
+    if (nextto && P_FindSpotNextToPlayers (playernum, spot)
+     && check (playernum, spot))
+    {
+        return true;
+    }
+
+    for (i = 0; i < deathmatch_p - deathmatchstarts; i++)
+    {
+        *spot = deathmatchstarts[i];
+        spot->type = playernum + 1;
+
+        if (check (playernum, spot))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// A waiting player (see P_PlayerWaiting) spawns at a spot with room, if
+// there is one now. Called each tic, the lower numbers first (G_Ticker).
+static void G_WaitingPlayerSpawns (int playernum)
+{
+    mapthing_t spot;
+
+    if (deathmatch)
+    {
+        mapthing_t spots[MAX_DM_STARTS + MAXPLAYERS];
+        const int numspots = G_DeathMatchSpots (spots);
+        int j;
+
+        // in turn from the start of its turn (see G_DeathMatchSpawnPlayer)
+        for (j = 0; j < numspots; j++)
+        {
+            spot = spots[(playernum + j) % numspots];
+            spot.type = playernum + 1;
+
+            if (P_RoomForWaitingPlayer (playernum, &spot))
+            {
+                P_EndWaiting (playernum, &spot);
+                return;
+            }
+        }
+    }
+    else if (G_CoopSpot (playernum, P_RoomForWaitingPlayer,
+                         (leveltime & 7) == 0, &spot))
+    {
+        P_EndWaiting (playernum, &spot);
+    }
+}
+#endif
+
 //
 // G_DeathMatchSpawnPlayer 
 // Spawns a player at one of the random death match spots 
@@ -2191,30 +2327,15 @@ void G_DeathMatchSpawnPlayer (int playernum)
 	 
     selections = deathmatch_p - deathmatchstarts; 
 #ifdef __LIBRETRO__
-    // [AYCDoom] a local game on a map with few deathmatch starts: the
-    // player starts too
-    if (LOCALGAME && selections < 4)
+    // [AYCDoom] local games: maps with fewer than four deathmatch starts
+    // too (see G_DeathMatchSpots), and a player without a free start in 20
+    // tries takes the first free one in turn from the start of its turn
+    // (the players take turns over the starts: with four starts, player 5
+    // has start 1), else waits there for room (see G_WaitingPlayerSpawns)
+    if (LOCALGAME && !demorecording)
     {
         mapthing_t spots[MAX_DM_STARTS + MAXPLAYERS];
-        int numspots = 0;
-
-        for (i = 0; i < selections; i++)
-        {
-            spots[numspots++] = deathmatchstarts[i];
-        }
-
-        for (i = 0; i < MAXPLAYERS; i++)
-        {
-            if (playerstartsingame[i])
-            {
-                spots[numspots++] = playerstarts[i];
-            }
-        }
-
-        if (numspots == 0)
-        {
-            I_Error ("No deathmatch or player starts on this map");
-        }
+        const int numspots = G_DeathMatchSpots (spots);
 
         for (j = 0; j < 20; j++)
         {
@@ -2225,24 +2346,22 @@ void G_DeathMatchSpawnPlayer (int playernum)
             }
         }
 
-        // no free spot in 20 tries: the first free one, else a place next
-        // to another player, else the last spot tried (stuck)
         if (j == 20)
         {
             for (j = 0; j < numspots; j++)
             {
-                if (G_CheckSpot (playernum, &spots[j]))
+                i = (playernum + j) % numspots;
+                if (G_CheckSpot (playernum, &spots[i]))
                 {
                     break;
                 }
             }
 
-            if (j < numspots)
+            if (j == numspots)
             {
-                i = j;
-            }
-            else if (P_SpawnNextToOtherPlayer (playernum))
-            {
+                i = playernum % numspots;
+                spots[i].type = playernum + 1;
+                P_SpawnWaitingPlayer (&spots[i]);
                 return;
             }
         }
@@ -2268,11 +2387,13 @@ void G_DeathMatchSpawnPlayer (int playernum)
  
     // no good spot, so the player will probably get stuck 
 #ifdef __LIBRETRO__
-    // [AYCDoom] players 5 to 16 have no start of their own (and there may
-    // be fewer deathmatch starts than players): a free deathmatch start,
-    // else a place next to another player, else the last spot tried
+    // [AYCDoom] players 5 to 8 of a network game have no start of their
+    // own: a free deathmatch start, else a place next to another player,
+    // else the last spot tried
     if (!playerstartsingame[playernum])
     {
+	mapthing_t spot;
+
 	for (j = 0; j < selections; j++)
 	{
 	    if (G_CheckSpot (playernum, &deathmatchstarts[j]))
@@ -2283,8 +2404,9 @@ void G_DeathMatchSpawnPlayer (int playernum)
 	    }
 	}
 
-	if (P_SpawnNextToOtherPlayer (playernum))
+	if (P_FindSpotNextToPlayers (playernum, &spot))
 	{
+	    P_SpawnPlayer (&spot);
 	    return;
 	}
 
@@ -2308,7 +2430,9 @@ static inline void G_ClearSavename ()
 // 
 void G_DoReborn (int playernum) 
 { 
+#ifndef __LIBRETRO__
     int                             i; 
+#endif
 	 
     if (!netgame)
     {
@@ -2338,6 +2462,32 @@ void G_DoReborn (int playernum)
 	    return; 
 	} 
 		 
+#ifdef __LIBRETRO__
+	// [AYCDoom] the starts, then (local games) next to another player or
+	// a deathmatch start, else waiting at its start for room (see
+	// G_WaitingPlayerSpawns)
+	{
+	    mapthing_t spot;
+
+	    if (G_CoopSpot (playernum, G_CheckSpot, true, &spot))
+	    {
+		P_SpawnPlayer (&spot);
+		return;
+	    }
+
+	    spot = playerstarts[playernum];
+	    spot.type = playernum + 1;
+
+	    if (LOCALGAME && !demorecording)
+	    {
+		P_SpawnWaitingPlayer (&spot);
+		return;
+	    }
+
+	    // he's going to be inside something.  Too bad.
+	    P_SpawnPlayer (&spot);
+	}
+#else
 	if (G_CheckSpot (playernum, &playerstarts[playernum]) ) 
 	{ 
 	    P_SpawnPlayer (&playerstarts[playernum]); 
@@ -2347,12 +2497,6 @@ void G_DoReborn (int playernum)
 	// try to spawn at one of the other players spots 
 	for (i=0 ; i<MAXPLAYERS ; i++)
 	{
-#ifdef __LIBRETRO__
-	    // [AYCDoom] only the starts of this map's players (vanilla's four
-	    // in other games)
-	    if (LOCALGAME ? i >= localplayers : i >= VANILLA_MAXPLAYERS)
-		break;
-#endif
 	    if (G_CheckSpot (playernum, &playerstarts[i]) ) 
 	    { 
 		playerstarts[i].type = playernum+1;	// fake as other player 
@@ -2363,6 +2507,7 @@ void G_DoReborn (int playernum)
 	    // he's going to be inside something.  Too bad.
 	}
 	P_SpawnPlayer (&playerstarts[playernum]); 
+#endif
     } 
 } 
  

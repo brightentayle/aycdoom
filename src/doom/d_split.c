@@ -38,6 +38,7 @@
 #include "deh_str.h"
 #include "doomdef.h"
 #include "doomstat.h"
+#include "dstrings.h"
 #include "hu_lib.h"
 #include "hu_stuff.h"
 #include "i_swap.h"
@@ -377,10 +378,49 @@ void D_SplitStart(void)
     memset(view_palettes, 0, sizeof(view_palettes));
 }
 
+boolean D_SplitShortMessages(void)
+{
+    return D_SplitPlayers(NULL) >= 5;
+}
+
+// The short message for a message, with five players or more: a locked
+// door or switch says the key it needs.
+static const char *ShortMessage(const char *message)
+{
+    static const struct
+    {
+        const char *message;
+        int color;
+        const char *key;
+    } keys[] = {
+        { PD_BLUEK,   CR_BLUE, "BLUE" },
+        { PD_BLUEO,   CR_BLUE, "BLUE" },
+        { PD_REDK,    CR_RED,  "RED" },
+        { PD_REDO,    CR_RED,  "RED" },
+        { PD_YELLOWK, CR_GOLD, "YELLOW" },
+        { PD_YELLOWO, CR_GOLD, "YELLOW" },
+    };
+    static char text[32];
+    unsigned int i;
+
+    for (i = 0; i < arrlen(keys); i++)
+    {
+        if (!strcmp(message, DEH_String(keys[i].message)))
+        {
+            M_snprintf(text, sizeof(text), "%s%s%s KEY?", crstr[keys[i].color],
+                       keys[i].key, crstr[CR_NONE]);
+            return text;
+        }
+    }
+
+    return message;
+}
+
 void D_SplitTicker(void)
 {
     int list[MAXSPLITVIEWS];
     const int n = D_SplitPlayers(list);
+    const boolean shortmessages = (n >= 5);
     int i;
 
     for (i = 0; i < n; i++)
@@ -405,7 +445,15 @@ void D_SplitTicker(void)
 
         if (showMessages || (first && message_dontfuckwithme))
         {
-            if (p->centermessage)
+            // A secret found: in the middle, or a message like the others
+            // with five players or more.
+            if (p->centermessage && shortmessages)
+            {
+                M_StringCopy(m->text, "SECRET FOUND", sizeof(m->text));
+                m->tics = HU_MSGTIMEOUT;
+                p->centermessage = NULL;
+            }
+            else if (p->centermessage)
             {
                 M_StringCopy(m->center, p->centermessage, sizeof(m->center));
                 m->centertics = 5 * TICRATE / 2; // [crispy] 2.5 seconds
@@ -414,7 +462,9 @@ void D_SplitTicker(void)
 
             if (p->message)
             {
-                M_StringCopy(m->text, p->message, sizeof(m->text));
+                M_StringCopy(m->text, shortmessages ? ShortMessage(p->message)
+                                                    : p->message,
+                             sizeof(m->text));
                 m->tics = HU_MSGTIMEOUT;
                 p->message = NULL;
 
@@ -757,11 +807,31 @@ static void DrawHUD(int playernum, const splitview_t *view)
     // one too short for health and armor above the face: no face.
     const boolean noface = vh < 32 + 14
                         || (vw < 2 * vh && vh < 32 + 2 + 2 * (numh + 2) + 12);
-    // More than eight views: health and armor in one number, unless the
-    // health is below the armor.
+    // More than eight views: health and armor in one number, or the health
+    // alone when it is below the armor.
     const boolean combined = HUD_COMBINED && p->health >= p->armorpoints;
     int x, y, msgmaxx;
     patch_t *patch;
+
+    // A player waiting for room to spawn: that alone, in the middle, or as
+    // a message with five views or more.
+    if (P_PlayerWaiting(p))
+    {
+        if (HUD_SMALL)
+        {
+            DrawText(vx + 2, vy + 2, vx + vw - 2, "RESPAWNING");
+        }
+        else
+        {
+            const char *const text = "WAITING TO RESPAWN";
+            const int w = TextWidth(text);
+
+            DrawText(vx + MAX(2, (vw - w) / 2), vy + vh / 2 - 4, vx + vw - 2,
+                     text);
+        }
+
+        return;
+    }
 
     // The crosshair, in the view's center.
     DrawCrosshair(vx + vw / 2, vy + vh / 2, p);
@@ -805,7 +875,7 @@ static void DrawHUD(int playernum, const splitview_t *view)
     dp_translation = NULL;
     DrawHUDPercent(x, y);
 
-    if (!combined)
+    if (!HUD_COMBINED)
     {
         dp_translation = ArmorColor(p);
         DrawHUDNum(x, y - numh - 2, p->armorpoints);
@@ -825,10 +895,11 @@ static void DrawHUD(int playernum, const splitview_t *view)
 
     DrawKeys(vx + vw - 2, bottom - 10, p);
 
-    // Frags, top right.
+    // Frags, top right; with five views or more, not while a message is
+    // shown (it takes the line).
     msgmaxx = vx + vw - 2;
 
-    if (deathmatch)
+    if (deathmatch && !(HUD_SMALL && m->tics > 0))
     {
         const int frags = Frags(playernum);
 

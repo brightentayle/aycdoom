@@ -2106,6 +2106,12 @@ void AM_drawPlayers(void)
 	if (!playeringame[i])
 	    continue;
 
+#ifdef __LIBRETRO__
+	// [AYCDoom] nor players waiting for room to spawn
+	if (P_PlayerWaiting(p))
+	    continue;
+#endif
+
 	if (p->powers[pw_invisibility])
 	    color = 246; // *close* to black
 	else

@@ -308,6 +308,14 @@ void P_PlayerThink (player_t* player)
 	memcpy(player->so, player->mo, sizeof(degenmobj_t));
     }
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] a player waiting for room to spawn does nothing
+    if (P_PlayerWaiting(player))
+    {
+        return;
+    }
+#endif
+
     // fixme: do this in the cheat code
     if (player->cheats & CF_NOCLIP)
 	player->mo->flags |= MF_NOCLIP;

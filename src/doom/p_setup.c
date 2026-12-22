@@ -522,9 +522,10 @@ static boolean PIT_CheckSpotPath (intercept_t *in)
     return true;
 }
 
-// A spot next to player 'nextto' (one that could stand there and walk
-// there), for player 'playernum', who has no start.
-static boolean P_SpawnNextToPlayer (int playernum, int nextto)
+// A spot next to player 'nextto' (one that player could stand on and walk
+// to) for player 'playernum', in *spot.
+static boolean P_FindSpotNextToPlayer (int playernum, int nextto,
+                                       mapthing_t *spot)
 {
     static const int angles[] = { 180, 90, 270, 135, 225, 45, 315, 0 };
     static const int distances[] = { 48, 64, 96, 128 };
@@ -532,7 +533,9 @@ static boolean P_SpawnNextToPlayer (int playernum, int nextto)
     const mapthing_t *const start = &playerstarts[nextto];
     unsigned int d, a;
 
-    if (mo1 == NULL || mo1->player == NULL)
+    // a living player, in the map
+    if (mo1 == NULL || mo1->player == NULL || mo1->health <= 0
+     || P_PlayerWaiting(&players[nextto]))
     {
         return false;
     }
@@ -549,9 +552,8 @@ static boolean P_SpawnNextToPlayer (int playernum, int nextto)
                             * finecosine[angle >> ANGLETOFINESHIFT];
             const fixed_t y = mo1->y + distances[d]
                             * finesine[angle >> ANGLETOFINESHIFT];
-            mapthing_t spot;
 
-            // A spot that player 1 could stand on...
+            // A spot that player could stand on...
             if (!P_CheckPosition(mo1, x, y)
              || tmceilingz - tmfloorz < mo1->height
              || tmfloorz - mo1->z > 24*FRACUNIT)
@@ -566,13 +568,10 @@ static boolean P_SpawnNextToPlayer (int playernum, int nextto)
                 continue;
             }
 
-            spot = *start;
-            spot.x = x >> FRACBITS;
-            spot.y = y >> FRACBITS;
-            spot.type = playernum + 1;
-
-            playerstarts[playernum] = spot;
-            P_SpawnPlayer(&spot);
+            *spot = *start;
+            spot->x = x >> FRACBITS;
+            spot->y = y >> FRACBITS;
+            spot->type = playernum + 1;
 
             return true;
         }
@@ -581,15 +580,17 @@ static boolean P_SpawnNextToPlayer (int playernum, int nextto)
     return false;
 }
 
-// Next to player 1, or else next to another player before this one (the
-// more players, the more room is needed).
-static boolean P_SpawnNextToPlayers (int playernum)
+// Next to player 1, or else next to another player (the more players, the
+// more room is needed). Players not spawned yet have no body (see
+// P_LoadThings).
+boolean P_FindSpotNextToPlayers (int playernum, mapthing_t *spot)
 {
     int i;
 
-    for (i = 0; i < playernum; i++)
+    for (i = 0; i < MAXPLAYERS; i++)
     {
-        if (playeringame[i] && P_SpawnNextToPlayer(playernum, i))
+        if (i != playernum && playeringame[i]
+         && P_FindSpotNextToPlayer(playernum, i, spot))
         {
             return true;
         }
@@ -598,26 +599,25 @@ static boolean P_SpawnNextToPlayers (int playernum)
     return false;
 }
 
-// A free deathmatch start, in a co-op game without room next to the other
-// players.
-static boolean P_SpawnAtDeathmatchStart (int playernum)
+// A free deathmatch start, in a co-op game without room elsewhere.
+boolean P_FindFreeDeathmatchStart (int playernum, mapthing_t *spot)
 {
-    const mapthing_t *spot;
+    const mapthing_t *start;
     int i;
 
-    for (spot = deathmatchstarts; spot < deathmatch_p; spot++)
+    for (start = deathmatchstarts; start < deathmatch_p; start++)
     {
-        const fixed_t x = spot->x << FRACBITS;
-        const fixed_t y = spot->y << FRACBITS;
+        const fixed_t x = start->x << FRACBITS;
+        const fixed_t y = start->y << FRACBITS;
         mobj_t *mo1 = NULL;
-        mapthing_t start;
 
         // not on a player (P_CheckPosition does not see its own thing)...
         for (i = 0; i < MAXPLAYERS; i++)
         {
             mobj_t *const mo = players[i].mo;
 
-            if (i == playernum || !playeringame[i] || mo == NULL)
+            if (i == playernum || !playeringame[i] || mo == NULL
+             || P_PlayerWaiting(&players[i]))
             {
                 continue;
             }
@@ -643,10 +643,8 @@ static boolean P_SpawnAtDeathmatchStart (int playernum)
             continue;
         }
 
-        start = *spot;
-        start.type = playernum + 1;
-        playerstarts[playernum] = start;
-        P_SpawnPlayer(&start);
+        *spot = *start;
+        spot->type = playernum + 1;
 
         return true;
     }
@@ -654,20 +652,100 @@ static boolean P_SpawnAtDeathmatchStart (int playernum)
     return false;
 }
 
-boolean P_SpawnNextToOtherPlayer (int playernum)
+//
+// [AYCDoom] Players waiting for room to spawn (local games). A player
+// whose spots are all taken (by other players, monsters...) does not
+// spawn inside something, as Doom's players do, but waits for one of them
+// to be free, the lower numbers first: its body is kept out of the
+// blockmap and the sectors (not solid, not seen, not shot, no pickups) at
+// the spot it waits at, and does not think. Savegames keep it so, by its
+// flags.
+//
+
+#define WAITING_FLAGS (MF_NOSECTOR | MF_NOBLOCKMAP)
+#define LIVING_FLAGS  (MF_SOLID | MF_SHOOTABLE | MF_PICKUP)
+
+boolean P_PlayerWaiting (const player_t *player)
 {
+    const mobj_t *const mo = player->mo;
+
+    return mo != NULL && mo->player == player
+        && (mo->flags & WAITING_FLAGS) == WAITING_FLAGS;
+}
+
+void P_SpawnWaitingPlayer (mapthing_t *spot)
+{
+    player_t *const p = &players[spot->type - 1];
+    mobj_t *mo;
     int i;
 
-    for (i = 0; i < MAXPLAYERS; i++)
+    P_SpawnPlayer(spot);
+    mo = p->mo;
+
+    P_UnsetThingPosition(mo);
+    mo->flags = (mo->flags & ~LIVING_FLAGS) | WAITING_FLAGS;
+    P_SetThingPosition(mo); // its subsector only
+
+    // no weapon in its view
+    for (i = 0; i < NUMPSPRITES; i++)
     {
-        if (i != playernum && playeringame[i]
-         && P_SpawnNextToPlayer(playernum, i))
-        {
-            return true;
-        }
+        p->psprites[i].state = NULL;
     }
 
-    return false;
+    p->viewz = p->oldviewz = mo->z + p->viewheight;
+}
+
+// Room at the spot for the waiting player: things, walls, the height.
+boolean P_RoomForWaitingPlayer (int playernum, mapthing_t *spot)
+{
+    mobj_t *const mo = players[playernum].mo;
+    const fixed_t x = spot->x << FRACBITS;
+    const fixed_t y = spot->y << FRACBITS;
+    const fixed_t z = mo->z;
+    boolean room;
+
+    // on its floor there (things can be walked over or under)
+    mo->z = R_PointInSubsector(x, y)->sector->floorheight;
+    room = P_CheckPosition(mo, x, y) && tmceilingz - tmfloorz >= mo->height;
+    mo->z = z;
+
+    return room;
+}
+
+// The waiting player spawns at the spot, in a teleport fog, as players
+// respawn.
+void P_EndWaiting (int playernum, const mapthing_t *spot)
+{
+    player_t *const p = &players[playernum];
+    mobj_t *const mo = p->mo;
+    mobj_t *fog;
+    unsigned int an;
+
+    // (out of the blockmap and the sectors: nothing to unlink)
+    mo->flags = (mo->flags & ~WAITING_FLAGS) | LIVING_FLAGS;
+    mo->x = spot->x << FRACBITS;
+    mo->y = spot->y << FRACBITS;
+    P_SetThingPosition(mo);
+    mo->floorz = mo->subsector->sector->floorheight;
+    mo->ceilingz = mo->subsector->sector->ceilingheight;
+    mo->z = mo->floorz;
+    mo->momx = mo->momy = mo->momz = 0;
+    mo->angle = ANG45 * (spot->angle / 45);
+
+    // not interpolated from where it waited
+    mo->oldx = mo->x;
+    mo->oldy = mo->y;
+    mo->oldz = mo->z;
+    mo->oldangle = mo->angle;
+    mo->interp = false;
+    p->viewz = p->oldviewz = mo->z + p->viewheight;
+
+    P_SetupPsprites(p);
+
+    an = mo->angle >> ANGLETOFINESHIFT;
+    fog = P_SpawnMobj(mo->x + 20 * finecosine[an], mo->y + 20 * finesine[an],
+                      mo->z, MT_TFOG);
+    S_StartSound(fog, sfx_telept);
 }
 #endif
 
@@ -688,6 +766,12 @@ void P_LoadThings (int lump)
     // [AYCDoom] the starts of this map only (deathmatch games look at
     // them too, see G_DeathMatchSpawnPlayer)
     memset(playerstartsingame, 0, sizeof(playerstartsingame));
+
+    // and no player's body yet (those of the last map are gone)
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        players[i].mo = NULL;
+    }
 #endif
 
     data = W_CacheLumpNum (lump,PU_STATIC);
@@ -740,14 +824,27 @@ void P_LoadThings (int lump)
             if (playeringame[i] && !playerstartsingame[i])
             {
 #ifdef __LIBRETRO__
-                if (LOCALGAME && i > 0 && player1start
-                 && (P_SpawnNextToPlayers(i) || P_SpawnAtDeathmatchStart(i)))
+                // [AYCDoom] next to another player, or on a free
+                // deathmatch start; else waiting for room, at player 1's
+                // start
+                if (LOCALGAME && i > 0 && player1start)
                 {
+                    mapthing_t spot;
+
+                    if (P_FindSpotNextToPlayers(i, &spot)
+                     || P_FindFreeDeathmatchStart(i, &spot))
+                    {
+                        playerstarts[i] = spot;
+                        P_SpawnPlayer(&spot);
+                    }
+                    else
+                    {
+                        spot = playerstarts[0];
+                        spot.type = i + 1;
+                        playerstarts[i] = spot;
+                        P_SpawnWaitingPlayer(&spot);
+                    }
                     continue;
-                }
-                if (LOCALGAME && i > 0)
-                {
-                    I_Error("P_LoadThings: Player %d start missing, and no room next to the other players", i + 1);
                 }
 #endif
                 I_Error("P_LoadThings: Player %d start missing (vanilla crashes here)", i + 1);

@@ -117,6 +117,10 @@ boolean D_SplitActive(void);
 // True for a player with a view of their own on the split screen.
 boolean D_SplitPlayerShown(int playernum);
 
+// True with five players or more on the screen: short messages, none about
+// pickups (P_TouchSpecialThing).
+boolean D_SplitShortMessages(void);
+
 // The player of the first view, whose automap is the automap's own.
 int D_SplitFirstPlayer(void);
 

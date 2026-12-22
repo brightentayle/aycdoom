@@ -365,8 +365,13 @@ P_GivePower
 //
 // P_TouchSpecialThing
 //
+#ifdef __LIBRETRO__
+static void
+TouchSpecialThing
+#else
 void
 P_TouchSpecialThing
+#endif
 ( mobj_t*	special,
   mobj_t*	toucher )
 {
@@ -731,6 +736,26 @@ P_TouchSpecialThing
 #endif
 	S_StartSoundOptional (NULL, sound, sfx_itemup); // [NS] Fallback to itemup.
 }
+
+#ifdef __LIBRETRO__
+// [AYCDoom] With five players or more on the screen, no messages about
+// pickups.
+void
+P_TouchSpecialThing
+( mobj_t*	special,
+  mobj_t*	toucher )
+{
+    player_t *const player = toucher->player;
+    const char *const message = player != NULL ? player->message : NULL;
+
+    TouchSpecialThing (special, toucher);
+
+    if (player != NULL && D_SplitShortMessages())
+    {
+	player->message = message;
+    }
+}
+#endif
 
 // [crispy]
 static inline boolean CheckDiscountable(mobj_t* target)

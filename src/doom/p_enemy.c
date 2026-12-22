@@ -543,6 +543,12 @@ P_LookForPlayers
 	if (player->health <= 0)
 	    continue;		// dead
 
+#ifdef __LIBRETRO__
+	// [AYCDoom] nor for players waiting for room to spawn
+	if (P_PlayerWaiting (player))
+	    continue;
+#endif
+
 	if (!P_CheckSight (actor, player->mo))
 	    continue;		// out of sight
 			
