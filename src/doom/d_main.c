@@ -2566,7 +2566,7 @@ void D_DoomMain (void)
     P_Init ();
 
 #ifdef __LIBRETRO__
-    // [AYCDoom] Doom Legacy skins of <system>/aycdoom/skins/doom.all, now
+    // [AYCDoom] Doom Legacy skins of <system>/aycdoom/skins/doom-all, now
     // that the player sprite is set up: the chosen ones are loaded.
     R_InitSkins(LR_GetSkinsDir());
     R_SkinsReady();

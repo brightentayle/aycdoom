@@ -3,7 +3,7 @@
 //
 // A skin gives a player other sprites, other status bar faces and other
 // sounds. The skins are read from a folder (for AYCDoom
-// <system>/aycdoom/skins/doom.all/) and kept apart from the game's own
+// <system>/aycdoom/skins/doom-all/) and kept apart from the game's own
 // lumps: none of their lumps can replace a lump of the game, and a skin's
 // lumps are only loaded once it is chosen.
 //

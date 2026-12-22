@@ -736,7 +736,7 @@ static char *GetAutoloadRoot(void)
 // ---------------------------------------------------------------------
 
 // The values of the "Player Skin" option after "default": the skins of
-// <system>/aycdoom/skins/doom.all, as many as an option can list.
+// <system>/aycdoom/skins/doom-all, as many as an option can list.
 #define MAX_SKIN_VALUES (RETRO_NUM_CORE_OPTION_VALUES_MAX - 2)
 
 static char skin_values[MAX_SKIN_VALUES][SKIN_NAME_LEN];
@@ -745,7 +745,7 @@ static int num_skin_values;
 static char *listed_skins_dir = NULL;   // the folder the option lists
 static char *skins_dir = NULL;          // the folder the game reads
 
-// <system>/aycdoom/skins/doom.all: the skins of the Doom games (the
+// <system>/aycdoom/skins/doom-all: the skins of the Doom games (the
 // skins of other games will go in folders of their own). NULL without a
 // system directory.
 static char *SystemSkinsDir(retro_environment_t cb, boolean make)
@@ -765,7 +765,7 @@ static char *SystemSkinsDir(retro_environment_t cb, boolean make)
     base = StripTrailingSeparators(dir);
     aycdoom = M_StringJoin(base, DIR_SEPARATOR_S, "aycdoom", NULL);
     skins = M_StringJoin(aycdoom, DIR_SEPARATOR_S, "skins", NULL);
-    result = M_StringJoin(skins, DIR_SEPARATOR_S, "doom.all", NULL);
+    result = M_StringJoin(skins, DIR_SEPARATOR_S, "doom-all", NULL);
 
     if (make)
     {
@@ -782,7 +782,7 @@ static char *SystemSkinsDir(retro_environment_t cb, boolean make)
     return result;
 }
 
-// Without a system directory: <save root>/skins/doom.all.
+// Without a system directory: <save root>/skins/doom-all.
 static char *GetSkinsDir(void)
 {
     char *dir = SystemSkinsDir(lr_environ_cb, true);
@@ -794,7 +794,7 @@ static char *GetSkinsDir(void)
     }
 
     skins = M_StringJoin(save_root, "skins", NULL);
-    dir = M_StringJoin(skins, DIR_SEPARATOR_S, "doom.all", NULL);
+    dir = M_StringJoin(skins, DIR_SEPARATOR_S, "doom-all", NULL);
     M_MakeDirectory(skins);
     M_MakeDirectory(dir);
     free(skins);

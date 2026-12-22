@@ -1032,13 +1032,13 @@ static struct retro_core_option_v2_definition option_defs_us[] =
     },
 
     // The values after "default" are the skins found in
-    // <system>/aycdoom/skins/doom.all, filled in by libretro.c.
+    // <system>/aycdoom/skins/doom-all, filled in by libretro.c.
     {
         "aycdoom_skin",
         "Skins > Player 1 Skin",
         "Player 1 Skin",
         "The look and sounds of player 1, from the Doom Legacy skins (WAD "
-        "files with an S_SKIN lump) in <system>/aycdoom/skins/doom.all/: "
+        "files with an S_SKIN lump) in <system>/aycdoom/skins/doom-all/: "
         "the status bar face, the player's sounds (pain, death, "
         "landing...) and sprites (seen by the other players, on the "
         "player's corpses and voodoo dolls, in the Crispy HUD's Health "

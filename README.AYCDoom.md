@@ -147,9 +147,9 @@ frontend that does not gets a message asking for a restart.
 
 The core plays Doom Legacy skins: WAD files with an `S_SKIN` lump, a
 status bar face, player sprites and player sounds. They go in
-`<system>/aycdoom/skins/doom.all/`, a folder the core makes next to the
+`<system>/aycdoom/skins/doom-all/`, a folder the core makes next to the
 autoload one (without a system folder from the frontend:
-`<savefiles>/AYCDoom/skins/doom.all/`). The skins of the other games will
+`<savefiles>/AYCDoom/skins/doom-all/`). The skins of the other games will
 get folders of their own there, as their graphics use other palettes.
 
 Quick Menu > Core Options > Skins > Player 1 Skin to Player 4 Skin pick
@@ -203,7 +203,7 @@ into folders named after the core, that folder is used as it is.
 | `AYCDoom/savegames/<iwad>/<pwad>/` | Savegames of a PWAD, kept apart for each PWAD |
 
 The autoload and skin folders are in RetroArch's "system" folder instead:
-`<system>/aycdoom/autoload/` and `<system>/aycdoom/skins/doom.all/` (see
+`<system>/aycdoom/autoload/` and `<system>/aycdoom/skins/doom-all/` (see
 above).
 
 The core options override the matching settings of the configuration files.
