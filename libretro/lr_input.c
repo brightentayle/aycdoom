@@ -902,8 +902,10 @@ static void PostGamepadEvent(void)
     else
     {
         if (PadPressed(RETRO_DEVICE_ID_JOYPAD_R2)) vbuttons |= 1u << VB_FIRE;
-        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_B))  vbuttons |= 1u << VB_USE;
-        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_Y))  vbuttons |= 1u << VB_STRAFE;
+        // B: Use / Strafe On, one button for both (it uses when pressed,
+        // and strafes while held).
+        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_B))
+            vbuttons |= (1u << VB_USE) | (1u << VB_STRAFE);
         if (PadPressed(RETRO_DEVICE_ID_JOYPAD_A))  vbuttons |= 1u << VB_JUMP;
         if (PadPressed(RETRO_DEVICE_ID_JOYPAD_L))  vbuttons |= 1u << VB_PREVWEAPON;
         if (PadPressed(RETRO_DEVICE_ID_JOYPAD_R))  vbuttons |= 1u << VB_NEXTWEAPON;
@@ -992,8 +994,7 @@ static void UpdateLocalPad(int player)
 
     // The same buttons as player 1's gamepad.
     if (HELD(R2))  held |= LP_FIRE;
-    if (HELD(B))   held |= LP_USE;
-    if (HELD(Y))   held |= LP_STRAFE;
+    if (HELD(B))   held |= LP_USE | LP_STRAFE;  // Use / Strafe On
     if (HELD(L2))  held |= LP_RUN;
     if (HELD(A))   held |= LP_JUMP;
     if (HELD(X))   held |= LP_CENTERVIEW;
@@ -1327,9 +1328,8 @@ void LR_InputRegisterControls(void)
         DESC(port, DOWN,   "Move Backward"), \
         DESC(port, LEFT,   "Turn Left"), \
         DESC(port, RIGHT,  "Turn Right"), \
-        DESC(port, B,      "Use / Open (menu: select)"), \
+        DESC(port, B,      "Use / Strafe On"), \
         DESC(port, A,      "Jump (menu: back)"), \
-        DESC(port, Y,      "Strafe On (hold)"), \
         DESC(port, X,      "Center View"), \
         DESC(port, SELECT, "Automap"), \
         DESC(port, START,  "Menu"), \

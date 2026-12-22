@@ -905,8 +905,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Input > Double Click Acts as Use",
         "Double Click Acts as Use",
         "Double clicking the forward or strafe mouse buttons (middle and "
-        "right by default), or the Strafe button of the gamepad, opens "
-        "doors and presses switches.",
+        "right by default) opens doors and presses switches.",
         NULL,
         "input",
         OPT_ENABLED_DISABLED,

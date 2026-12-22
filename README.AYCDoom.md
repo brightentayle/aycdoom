@@ -226,9 +226,8 @@ keyboard and mouse off, should they get in the way; only player 1 reads them.
 | Right stick | | Turn; up/down: look (with Free Look) |
 | D-Pad | | Up/down: move, left/right: turn; menu navigation |
 | R2 | RT / R2 | Fire |
-| B | A / Cross | Use, open doors; in menus: select |
+| B | A / Cross | Use / Strafe On: opens doors when pressed, strafes while held; in menus: select |
 | A | B / Circle | Jump (with Jumping allowed); in menus: back |
-| Y | X / Square | Strafe while held |
 | X | Y / Triangle | Center view (with Free Look) |
 | L2 | LT / L2 | Run while held |
 | L1 / R1 | LB / RB, L1 / R1 | Previous / next weapon |
@@ -248,7 +247,7 @@ Ctrl or left mouse button to fire, Space to use, Alt or right mouse button to
 strafe, Shift to run, Caps Lock to toggle always run, 1-7 or the mouse wheel
 to pick weapons, Tab for the automap, Esc for the menu. Double-clicking the
 right or middle mouse button is "use" (core option "Double Click Acts as
-Use", which also covers double-tapping the gamepad's Strafe button).
+Use").
 
 Turn on RetroArch's **Game Focus** (Scroll Lock by default) while playing with
 the keyboard: otherwise RetroArch's own hotkeys (Esc, F1, F2, Space, P...)
