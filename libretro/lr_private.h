@@ -103,8 +103,10 @@ typedef struct
 } lr_content_t;
 
 // path: the WAD to run. search_dir: where the IWAD search for a PWAD
-// starts (NULL for the folder of the PWAD).
+// starts (NULL for the folder of the PWAD). system_dir: one more folder
+// for the IWADs (<system>/aycdoom), searched after the others (or NULL).
 boolean LR_ResolveContent(const char *path, const char *search_dir,
+                          const char *system_dir,
                           lr_content_t *content,
                           char *error, size_t error_len);
 void LR_FreeContent(lr_content_t *content);

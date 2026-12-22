@@ -44,8 +44,8 @@
 
 typedef struct
 {
-    ticcmd_t cmds[NET_MAXPLAYERS];
-    boolean ingame[NET_MAXPLAYERS];
+    ticcmd_t cmds[LOOP_MAXPLAYERS];
+    boolean ingame[LOOP_MAXPLAYERS];
 } ticcmd_set_t;
 
 // Maximum time that we wait in TryRunTics() for netgame data to be
@@ -112,7 +112,7 @@ static loop_interface_t *loop_interface = NULL;
 // This is distinct from playeringame[] used by the game code, which may
 // modify playeringame[] when playing back multiplayer demos.
 
-static boolean local_playeringame[NET_MAXPLAYERS];
+static boolean local_playeringame[LOOP_MAXPLAYERS];
 
 // Requested player class "sent" to the server on connect.
 // If we are only doing a single player game then this needs to be remembered
@@ -207,7 +207,7 @@ static boolean BuildNewTic(void)
         int i;
 
         for (i = 1; i < loop_interface->max_local_players
-                 && localplayer + i < NET_MAXPLAYERS; ++i)
+                 && localplayer + i < LOOP_MAXPLAYERS; ++i)
         {
             memset(&cmd, 0, sizeof(ticcmd_t));
             loop_interface->BuildLocalTiccmd(&cmd, maketic, i);
@@ -672,7 +672,7 @@ static void TicdupSquash(ticcmd_set_t *set)
     ticcmd_t *cmd;
     unsigned int i;
 
-    for (i = 0; i < NET_MAXPLAYERS ; ++i)
+    for (i = 0; i < LOOP_MAXPLAYERS ; ++i)
     {
         cmd = &set->cmds[i];
         cmd->chatchar = 0;
@@ -688,7 +688,7 @@ static void SinglePlayerClear(ticcmd_set_t *set)
 {
     unsigned int i;
 
-    for (i = 0; i < NET_MAXPLAYERS; ++i)
+    for (i = 0; i < LOOP_MAXPLAYERS; ++i)
     {
 #ifdef __LIBRETRO__
         // [AYCDoom] nor the other players sharing this machine

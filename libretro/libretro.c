@@ -290,7 +290,7 @@ typedef struct
     int vanilla_savegame_limit;
     int vanilla_demo_limit;
 
-    // Skins: players 1 to 8
+    // Skins: players 1 to 16
     char skin[MAXLOCALPLAYERS][SKIN_NAME_LEN];
     int skin_doompal;
 
@@ -300,11 +300,13 @@ typedef struct
 
 static core_options_t options;
 
-// The skin options of players 1 to 8.
+// The skin options of players 1 to 16.
 static const char *const skin_option_keys[MAXLOCALPLAYERS] =
 {
     "aycdoom_skin", "aycdoom_skin_p2", "aycdoom_skin_p3", "aycdoom_skin_p4",
     "aycdoom_skin_p5", "aycdoom_skin_p6", "aycdoom_skin_p7", "aycdoom_skin_p8",
+    "aycdoom_skin_p9", "aycdoom_skin_p10", "aycdoom_skin_p11", "aycdoom_skin_p12",
+    "aycdoom_skin_p13", "aycdoom_skin_p14", "aycdoom_skin_p15", "aycdoom_skin_p16",
 };
 
 static boolean IsSkinOption(const char *key)
@@ -1121,9 +1123,25 @@ bool retro_load_game(const struct retro_game_info *game)
         }
     }
 
-    // Which IWAD (and PWAD) to run.
-    ok = LR_ResolveContent(game->path, search_dir, &content,
-                           error, sizeof(error));
+    // Which IWAD (and PWAD) to run: the IWAD of a PWAD from the folders
+    // next to it, else from <system>/aycdoom.
+    {
+        const char *sys = NULL;
+        char *system_dir = NULL;
+
+        if (lr_environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &sys)
+         && sys != NULL && sys[0] != '\0')
+        {
+            char *base = StripTrailingSeparators(sys);
+
+            system_dir = M_StringJoin(base, DIR_SEPARATOR_S, "aycdoom", NULL);
+            free(base);
+        }
+
+        ok = LR_ResolveContent(game->path, search_dir, system_dir, &content,
+                               error, sizeof(error));
+        free(system_dir);
+    }
     free(search_dir);
 
     if (!ok)

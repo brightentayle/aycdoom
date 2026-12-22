@@ -497,7 +497,8 @@ void M_BindChatControls(unsigned int num_players)
 
     M_BindIntVariable("key_multi_msg",     &key_multi_msg);
 
-    for (i=0; i<num_players; ++i)
+    // [AYCDoom] the eight keys there are (MAXPLAYERS may be more)
+    for (i=0; i<num_players && i<arrlen(key_multi_msgplayer); ++i)
     {
         M_snprintf(name, sizeof(name), "key_multi_msgplayer%i", i + 1);
         M_BindIntVariable(name, &key_multi_msgplayer[i]);

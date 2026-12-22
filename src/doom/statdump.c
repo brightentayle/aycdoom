@@ -47,8 +47,9 @@ static const char *player_colors[] =
 {
     "Green", "Indigo", "Brown", "Red",
 #ifdef __LIBRETRO__
-    // [AYCDoom] players 5 to 8
-    "Blue", "Yellow", "Purple", "White",
+    // [AYCDoom] players 5 to 16
+    "Blue", "Yellow", "Purple", "White", "Orange", "Pink", "Lime", "Black",
+    "Sky", "Tan", "Olive", "Navy",
 #endif
 };
 

@@ -1725,7 +1725,9 @@ static void ST_TickLocalFaces(void)
 // The face of a local player (the face patch of the player's skin).
 static patch_t *st_localfacepatches[MAXPLAYERS][ST_NUMFACES];
 static int st_localfacelumps[MAXPLAYERS][ST_NUMFACES];
-static int st_localfaceskin[MAXPLAYERS] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+static int st_localfaceskin[MAXPLAYERS] = {
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+};
 static int st_localfaceplayer;
 
 static void ST_localFaceCallback(const char *lumpname, patch_t **variable)
@@ -1746,9 +1748,23 @@ static void ST_localFaceCallback(const char *lumpname, patch_t **variable)
 
 static void ST_loadUnloadGraphics(void (*callback)(const char *lumpname, patch_t **variable));
 
-patch_t *ST_LocalFacePatch(int playernum, byte **translation)
+// The faces of the player's skin, loaded when the skin changes.
+static void ST_LoadLocalFaces(int playernum)
 {
-    int skin, index;
+    const int skin = R_PlayerSkinId(playernum);
+
+    if (skin != st_localfaceskin[playernum])
+    {
+	st_localfaceplayer = playernum;
+	ST_loadUnloadGraphics(ST_localFaceCallback);
+	st_localfaceskin[playernum] = skin;
+    }
+}
+
+patch_t *ST_SkinFacePatch(int playernum, boolean dead, byte **translation)
+{
+    // STFST01: the first pain level's straight face
+    const int index = dead ? ST_DEADFACE : 1;
 
     *translation = NULL;
 
@@ -1757,14 +1773,26 @@ patch_t *ST_LocalFacePatch(int playernum, byte **translation)
 	return NULL;
     }
 
-    skin = R_PlayerSkinId(playernum);
+    ST_LoadLocalFaces(playernum);
 
-    if (skin != st_localfaceskin[playernum])
+    // A skin's face in Doom's colors.
+    *translation = R_SkinTranslation(st_localfacelumps[playernum][index], 0);
+
+    return st_localfacepatches[playernum][index];
+}
+
+patch_t *ST_LocalFacePatch(int playernum, byte **translation)
+{
+    int index;
+
+    *translation = NULL;
+
+    if (playernum < 0 || playernum >= MAXPLAYERS)
     {
-	st_localfaceplayer = playernum;
-	ST_loadUnloadGraphics(ST_localFaceCallback);
-	st_localfaceskin[playernum] = skin;
+	return NULL;
     }
+
+    ST_LoadLocalFaces(playernum);
 
     index = &players[playernum] == plyr ? st_faceindex
                                         : st_localfaces[playernum].st_faceindex;
@@ -2304,7 +2332,7 @@ static void ST_loadUnloadGraphics(load_callback_t callback)
     {
     DEH_snprintf(namebuf, 9, "STFB%d", i);
 #ifdef __LIBRETRO__
-    // [AYCDoom] players 5 to 8: player 1's in their color, unless the WAD
+    // [AYCDoom] players 5 to 16: player 1's in their color, unless the WAD
     // has their own
     if (i >= VANILLA_MAXPLAYERS && W_CheckNumForName(namebuf) < 0)
     {

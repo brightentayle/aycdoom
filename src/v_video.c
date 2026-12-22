@@ -367,6 +367,28 @@ void V_DrawPatch(int x, int y, patch_t *patch)
     }
 }
 
+#ifdef __LIBRETRO__
+// [AYCDoom] A patch at half its size, its offsets halved too (the
+// intermission's portraits of more than eight players).
+void V_DrawPatchHalf(int x, int y, patch_t *patch)
+{
+    const fixed_t old_dx = dx, old_dxi = dxi, old_dy = dy, old_dyi = dyi;
+
+    dx /= 2;
+    dy /= 2;
+    dxi *= 2;
+    dyi *= 2;
+
+    // in the coordinates of a screen twice the size
+    V_DrawPatch(2 * x + WIDESCREENDELTA, 2 * y, patch);
+
+    dx = old_dx;
+    dxi = old_dxi;
+    dy = old_dy;
+    dyi = old_dyi;
+}
+#endif
+
 void V_DrawPatchFullScreen(patch_t *patch, boolean flipped)
 {
     int x = ((SCREENWIDTH >> crispy->hires) - SHORT(patch->width)) / 2 - WIDESCREENDELTA;

@@ -38,4 +38,10 @@ P_SetupLevel
 // Called by startup code.
 void P_Init (void);
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Spawns a player next to another player in the game, if there
+// is room: a deathmatch player without a free deathmatch start.
+boolean P_SpawnNextToOtherPlayer (int playernum);
+#endif
+
 #endif

@@ -43,10 +43,10 @@
 
 // The maximum number of players, multiplayer/networking.
 #ifdef __LIBRETRO__
-// [AYCDoom] Eight, for local multiplayer games. Savegames and demos keep
+// [AYCDoom] Sixteen, for local multiplayer games. Savegames and demos keep
 // vanilla's four entries, and monsters look for vanilla's four players,
-// while players 5 to 8 are not in the game (NUMPLAYERSLOTS, doomstat.h).
-#define MAXPLAYERS 8
+// while players 5 to 16 are not in the game (NUMPLAYERSLOTS, doomstat.h).
+#define MAXPLAYERS 16
 #define VANILLA_MAXPLAYERS 4
 #else
 #define MAXPLAYERS 4

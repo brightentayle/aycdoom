@@ -4,7 +4,7 @@ AYCDoom is a libretro core, a port of [Crispy Doom](https://github.com/fabiangre
 7.2 to RetroArch and other libretro frontends. Only the Doom game is ported;
 Heretic, Hexen and Strife are not part of the core. The core boots straight
 to the title screen of the game, or into `crispy-doom-setup` first (core
-option "Boot Into Setup"). Up to eight players can play on one screen (local
+option "Boot Into Setup"). Up to sixteen players can play on one screen (local
 multiplayer); network multiplayer is not implemented.
 
 The port lives in `libretro/` and `Makefile.libretro`. The changes it needs in
@@ -103,11 +103,14 @@ Load a `.wad` file with the core:
   `plutonia.wad`, `tnt.wad`, `freedoom1.wad`, `freedoom2.wad`, ...) runs on
   its own.
 * A **PWAD** (a mod or map set) needs a compatible IWAD, which the core looks
-  for in the PWAD's own folder, in the folder above it and in the one above
-  that. It picks the IWAD that suits the maps of the PWAD: `MAPxx` maps need a
-  Doom II type IWAD, `ExMy` maps a Doom / Ultimate Doom type IWAD (episode 4
-  needs Ultimate Doom). The commercial IWADs are preferred over Freedoom, and
-  an IWAD in a nearer folder over one further up. For example:
+  for in the PWAD's own folder, in the folder above it, in the one above
+  that, and last in `<system>/aycdoom/` (the frontend's system folder, its
+  `aycdoom` folder itself, not the folders in it). It picks the IWAD that
+  suits the maps of the PWAD: `MAPxx` maps need a Doom II type IWAD, `ExMy`
+  maps a Doom / Ultimate Doom type IWAD (episode 4 needs Ultimate Doom). The
+  commercial IWADs are preferred over Freedoom, and an IWAD in a nearer
+  folder over one further up; one in the system folder is used only when
+  the PWAD's folders have no IWAD as good. For example:
 
   ```
   Doom/
@@ -116,6 +119,14 @@ Load a `.wad` file with the core:
     mods/
       scythe.wad      -> runs on doom2.wad
       eviternity.wad  -> runs on doom2.wad
+  ```
+
+  or, with the IWADs kept in one place for every PWAD:
+
+  ```
+  <system>/aycdoom/
+    doom2.wad
+    doom.wad
   ```
 
 * A DEHACKED patch with the same name as the loaded WAD, IWAD or PWAD, in
@@ -152,7 +163,7 @@ autoload one (without a system folder from the frontend:
 `<savefiles>/AYCDoom/skins/doom-all/`). The skins of the other games will
 get folders of their own there, as their graphics use other palettes.
 
-Quick Menu > Core Options > Skins > Player 1 Skin to Player 8 Skin pick
+Quick Menu > Core Options > Skins > Player 1 Skin to Player 16 Skin pick
 the skins of the players (see Local multiplayer), by the skin's name
 (`name` in `S_SKIN`, or else the file's name). The list is read when content
 is loaded, so skins added to the folder show up at the next load; it holds
@@ -297,12 +308,12 @@ Enter on a slot asks for a name as usual.
 
 ## Local multiplayer (splitscreen)
 
-Up to eight players can play on one screen, split in views. Until the game's
+Up to sixteen players can play on one screen, split in views. Until the game's
 menus get items of their own for it, a local game is set up and started in
 Setup's Level Warp window (see Setup), with two items of its "Multiplayer"
 section:
 
-* **Local players**: 1 (single player) to 8.
+* **Local players**: 1 (single player) to 16.
 * **Game mode**: the game types of Crispy Doom's network games:
   Co-operative, Deathmatch (weapons stay), Deathmatch 2.0 (weapons are taken
   and items come back after 30 seconds) and Deathmatch 3.0 (weapons stay,
@@ -318,17 +329,15 @@ with: a single-player savegame plays alone, a multiplayer one with its
 players, whatever Setup says.
 
 * **Player 1** plays with the keyboard, the mouse and the gamepad of port 1,
-  as in single player; **players 2 to 8** with the gamepads of ports 2 to 8
+  as in single player; **players 2 to 16** with the gamepads of ports 2 to 16
   (Quick Menu > Controls > Port N Controls: Device Type Gamepad, the
   default). They have the buttons of the table above, reassignable there,
   and follow the same Input core options (dead zone, sensitivities, invert
   look, free look, always run). L3 toggles always run for that player alone,
   and R3 shows that player's last message again; quick save and quick load
   work from any player's gamepad.
-  RetroArch can bind the controls of 16 ports; ports 9 to 16 are not used
-  yet.
 * Any player's Start opens the game's menu, which pauses the game. Players
-  2 to 8 move through it with the D-Pad or the left stick, B selects, Y goes
+  2 to 16 move through it with the D-Pad or the left stick, B selects, Y goes
   back. Cheats typed on the keyboard are player 1's. There is no chat, and
   the spy key (F12) does nothing.
 * The screen layouts:
@@ -339,31 +348,42 @@ players, whatever Setup says.
     the left and on the right.
   * 4 players: a quarter of the screen each, players 1 and 2 above, 3 and 4
     below.
-  * 5 to 8 players: a grid, in the order of the players, left to right and
+  * 5 to 16 players: a grid, in the order of the players, left to right and
     top to bottom. Its rows and columns are the ones whose views come
     closest to the shape of a 4:3 screen at the core option Visuals >
     Aspect Ratio, an empty place counting against them a little; a last row
-    with fewer views is centred, on black. With 5 or 6 players that is two
-    rows of three (3 + 2 for 5) at every aspect ratio; with 7 or 8, two rows
-    of four at 16:9 and 21:9 (4 + 3 for 7), three rows of three at 4:3, 3:2
-    and 16:10 (3 + 3 + 1, 3 + 3 + 2).
+    with fewer views is centred, on black. Columns by rows:
+
+    | Players | 4:3, 3:2 | 16:10 | 16:9 | 21:9 |
+    |---|---|---|---|---|
+    | 5, 6 | 3 x 2 | 3 x 2 | 3 x 2 | 3 x 2 |
+    | 7, 8 | 3 x 3 | 3 x 3 | 4 x 2 | 4 x 2 |
+    | 9 | 3 x 3 | 3 x 3 | 3 x 3 | 5 x 2 |
+    | 10 | 4 x 3 | 4 x 3 | 4 x 3 | 5 x 2 |
+    | 11, 12 | 4 x 3 | 4 x 3 | 4 x 3 | 4 x 3 |
+    | 13 to 15 | 4 x 4 | 5 x 3 | 5 x 3 | 5 x 3 |
+    | 16 | 4 x 4 | 4 x 4 | 4 x 4 | 6 x 3 |
 
   In every layout the sky reaches the top of each view, as on a full
   screen.
 * Each view has its player's weapon and a HUD in its corners: the face on
   the player's color (the face of their skin), health, armor, the ammo of
-  the weapon in hand, the keys, and the frags in deathmatch. A view too
-  short for all of it (the three rows of seven or eight players) leaves the
-  face out:
+  the weapon in hand, the keys, and the frags in deathmatch. With five
+  views or more its numbers are in the small font of the messages (STCFN)
+  instead of the status bar's big digits (STTNUM), which would hide too much
+  of the view. A view too short for all of it leaves the face out:
   health with armor above it at the bottom left, the ammo with the keys
-  above it at the bottom right.
+  above it at the bottom right. With more than eight views, health and
+  armor are one number, their sum (up to 400%: 200% health and 200%
+  armor), in the health's color; when the health is below the armor they
+  are shown apart again.
 * The players' colors are Doom's green, gray (indigo), brown and red for
-  players 1 to 4, and for players 5 to 8, which Doom never had, blue,
-  yellow, purple and white: color ramps of the palette (PLAYPAL) that the
-  green of the marine's suit is mapped to. Their face backgrounds (status
-  bar, HUD, intermission) are player 1's, recolored the same way, unless a
-  PWAD has its own (STFB4 to STFB7, STPB4 to STPB7), and the automap shows
-  them in those colors. Each player
+  players 1 to 4, and for players 5 to 16, which Doom never had, blue,
+  yellow, purple, white, orange, pink, lime, black, sky blue, tan, olive and
+  navy: color ramps of the palette (PLAYPAL) that the green of the marine's
+  suit is mapped to. Their face backgrounds (status bar, HUD, intermission)
+  are player 1's, recolored the same way, unless a PWAD has its own (STFB4
+  to STFB15, STPB4 to STPB15), and the automap shows them in those colors. Each player
   has their own messages, crosshair, automap (Tab for player 1, Select on
   each gamepad: one player can look at the map while the others play) and
   screen tints (damage, item pickups, radiation suit). Screen Size and the
@@ -371,21 +391,32 @@ players, whatever Setup says.
 * Co-operative games have the multiplayer things of the maps; a dead player
   comes back at their start with Use, and the game goes on. Doom's maps
   have the starts of four players: players 5 to 8 start on thing types 4001
-  to 4004 (their starts in ZDoom) where a map has them, and otherwise next
-  to player 1, or to another player where there is no room. In deathmatch,
-  players start on the deathmatch starts (on maps with fewer than four, the
-  player starts too) and come back on one of them. Monsters are in all
+  to 4004 (their starts in ZDoom) where a map has them, and otherwise, like
+  players 9 to 16, next to player 1, or to another player where there is no
+  room, or else on a free deathmatch start. In deathmatch, players start on
+  the deathmatch starts (on maps with fewer than four, the player starts
+  too) and come back on one of them; when every one is taken (Doom keeps
+  ten), next to another player. Monsters are in all
   modes, as in Doom.
 * Sounds are heard from the player nearest to them; each player's own
   sounds (weapon, pain, pickups) are heard as theirs.
 * Savegames, Load Game, Save Game and quicksaves work as in single player.
   A game of up to four players saves in Doom's format; one with players 5
-  to 8 in an extended one (its version line ends in "8p"), which only
-  AYCDoom loads.
-* The intermission screen marks every local player as "you". With five
-  players or more its tallies fit their rows (and the deathmatch table its
-  columns) closer together, and where the columns are too narrow for the
-  big digits the deathmatch table's frags are in the small font.
+  to 16 in an extended one (its version line ends in "16p"), which only
+  AYCDoom loads, the "8p" savegames of the builds of eight players
+  included.
+* The intermission screen marks every local player as "you", with the face
+  of the player's skin on each portrait (the dead face atop the deathmatch
+  table). At the end of a deathmatch map it shows the map's name without
+  "Finished!" (WIF). With five players or more its tallies fit their rows
+  (and the deathmatch table its columns) closer together, and where the
+  columns are too narrow for the big digits the deathmatch table's frags
+  are in the small font. With more than eight players the portraits are
+  half their size, the numbers in the small font, the deathmatch table
+  starts where "Finished!" was, and where the rows come closer than a
+  portrait's height the portraits down the left zig-zag in two columns;
+  with columns too narrow for two digits each, every other column of frags
+  is in gold.
 * **Demos** of more than one player (co-operative or deathmatch demos, as
   recorded by Doom's network games; up to four players) play back split
   the same way, with a view, a HUD, messages and screen tints for each
@@ -499,7 +530,7 @@ apply immediately.
 | | "Use" Button Timer | OFF, ON |
 | Skins | Preserve Original PLAYPAL | Disabled, Enabled |
 | | Player 1 Skin | Default, then the skins found (see Skins) |
-| | Player 2 to Player 8 Skin | Default, then the skins found |
+| | Player 2 to Player 16 Skin | Default, then the skins found |
 | Multiplayer | 2P Screen Layout | Horizontal, Vertical |
 | Compatibility | Vanilla Savegame Limit | Enabled, Disabled |
 | | Vanilla Demo Limit | Enabled, Disabled |

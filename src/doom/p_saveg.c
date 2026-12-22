@@ -42,10 +42,11 @@ static int restoretargets_fail;
 
 #ifdef __LIBRETRO__
 // [AYCDoom] The player slots of the savegame being written or read:
-// vanilla's four, or eight in a game of players 5 to 8, whose savegames
-// have this version string instead (vanilla and Crispy Doom do not load
-// them).
-#define SAVEG_8P_VERSION "version %i 8p"
+// vanilla's four, or sixteen in a game of players 5 to 16, whose savegames
+// have this version line instead, the number of slots after the version
+// ("16p"; "8p" from the builds of eight players, which still load).
+// Vanilla and Crispy Doom do not load them.
+#define SAVEG_XP_VERSION "version %i %dp"
 static int saveg_slots = VANILLA_MAXPLAYERS;
 #endif
 
@@ -1462,10 +1463,12 @@ void P_WriteSaveGameHeader(char *description)
 
     memset(name, 0, sizeof(name));
 #ifdef __LIBRETRO__
-    // [AYCDoom] a game of players 5 to 8 is no vanilla savegame
+    // [AYCDoom] a game of players 5 to 16 is no vanilla savegame
     saveg_slots = NUMPLAYERSLOTS;
-    M_snprintf(name, sizeof(name), saveg_slots > VANILLA_MAXPLAYERS
-               ? SAVEG_8P_VERSION : "version %i", G_VanillaVersionCode());
+    if (saveg_slots > VANILLA_MAXPLAYERS)
+	M_snprintf(name, sizeof(name), SAVEG_XP_VERSION, G_VanillaVersionCode(), saveg_slots);
+    else
+	M_snprintf(name, sizeof(name), "version %i", G_VanillaVersionCode());
 #else
     M_snprintf(name, sizeof(name), "version %i", G_VanillaVersionCode());
 #endif
@@ -1515,14 +1518,30 @@ boolean P_ReadSaveGameHeader(void)
 
     if (strcmp(read_vcheck, vcheck) != 0)
     {
-	// [AYCDoom] a savegame of players 5 to 8
-	memset(vcheck, 0, sizeof(vcheck));
-	M_snprintf(vcheck, sizeof(vcheck), SAVEG_8P_VERSION, G_VanillaVersionCode());
+	// [AYCDoom] a savegame of players 5 to 16: 8 or 16 slots
+	static const int slots[] = { 8, MAXPLAYERS };
+	int j;
 
-	if (strcmp(read_vcheck, vcheck) != 0)
+	saveg_slots = 0;
+
+	for (j = 0; j < arrlen(slots); j++)
+	{
+	    memset(vcheck, 0, sizeof(vcheck));
+	    M_snprintf(vcheck, sizeof(vcheck), SAVEG_XP_VERSION,
+	               G_VanillaVersionCode(), slots[j]);
+
+	    if (strcmp(read_vcheck, vcheck) == 0)
+	    {
+		saveg_slots = slots[j];
+		break;
+	    }
+	}
+
+	if (saveg_slots == 0)
+	{
+	    saveg_slots = VANILLA_MAXPLAYERS;
 	    return false;			// bad version 
-
-	saveg_slots = MAXPLAYERS;
+	}
     }
 #else
     if (strcmp(read_vcheck, vcheck) != 0)

@@ -527,7 +527,7 @@ static boolean PIT_CheckSpotPath (intercept_t *in)
 static boolean P_SpawnNextToPlayer (int playernum, int nextto)
 {
     static const int angles[] = { 180, 90, 270, 135, 225, 45, 315, 0 };
-    static const int distances[] = { 48, 64, 96 };
+    static const int distances[] = { 48, 64, 96, 128 };
     mobj_t *const mo1 = players[nextto].mo;
     const mapthing_t *const start = &playerstarts[nextto];
     unsigned int d, a;
@@ -590,6 +590,78 @@ static boolean P_SpawnNextToPlayers (int playernum)
     for (i = 0; i < playernum; i++)
     {
         if (playeringame[i] && P_SpawnNextToPlayer(playernum, i))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// A free deathmatch start, in a co-op game without room next to the other
+// players.
+static boolean P_SpawnAtDeathmatchStart (int playernum)
+{
+    const mapthing_t *spot;
+    int i;
+
+    for (spot = deathmatchstarts; spot < deathmatch_p; spot++)
+    {
+        const fixed_t x = spot->x << FRACBITS;
+        const fixed_t y = spot->y << FRACBITS;
+        mobj_t *mo1 = NULL;
+        mapthing_t start;
+
+        // not on a player (P_CheckPosition does not see its own thing)...
+        for (i = 0; i < MAXPLAYERS; i++)
+        {
+            mobj_t *const mo = players[i].mo;
+
+            if (i == playernum || !playeringame[i] || mo == NULL)
+            {
+                continue;
+            }
+
+            if (abs(mo->x - x) < 2 * mo->radius
+             && abs(mo->y - y) < 2 * mo->radius)
+            {
+                break;
+            }
+
+            mo1 = mo;
+        }
+
+        if (i < MAXPLAYERS || mo1 == NULL)
+        {
+            continue;
+        }
+
+        // ...nor in anything else
+        if (!P_CheckPosition(mo1, x, y)
+         || tmceilingz - tmfloorz < mo1->height)
+        {
+            continue;
+        }
+
+        start = *spot;
+        start.type = playernum + 1;
+        playerstarts[playernum] = start;
+        P_SpawnPlayer(&start);
+
+        return true;
+    }
+
+    return false;
+}
+
+boolean P_SpawnNextToOtherPlayer (int playernum)
+{
+    int i;
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        if (i != playernum && playeringame[i]
+         && P_SpawnNextToPlayer(playernum, i))
         {
             return true;
         }
@@ -669,7 +741,7 @@ void P_LoadThings (int lump)
             {
 #ifdef __LIBRETRO__
                 if (LOCALGAME && i > 0 && player1start
-                 && P_SpawnNextToPlayers(i))
+                 && (P_SpawnNextToPlayers(i) || P_SpawnAtDeathmatchStart(i)))
                 {
                     continue;
                 }

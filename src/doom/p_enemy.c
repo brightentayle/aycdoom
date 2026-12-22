@@ -513,7 +513,7 @@ P_LookForPlayers
     fixed_t	dist;
 
 #ifdef __LIBRETRO__
-    // [AYCDoom] players 5 to 8 too, when they play
+    // [AYCDoom] players 5 to 16 too, when they play
     const int slotmask = NUMPLAYERSLOTS - 1;
 #else
     const int slotmask = 3;

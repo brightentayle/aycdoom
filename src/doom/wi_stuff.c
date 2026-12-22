@@ -18,6 +18,7 @@
 
 
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "z_zone.h"
 
@@ -50,7 +51,8 @@
 #include "d_pwad.h" // [crispy] kex secret level
 #ifdef __LIBRETRO__
 #include "d_split.h"
-#include "hu_stuff.h" // [AYCDoom] hu_font[], for the tallies of 7 or 8
+#include "hu_stuff.h" // [AYCDoom] hu_font[], for the tallies of 7 to 16
+#include "v_trans.h" // [AYCDoom] cr[], for the tallies of 13 to 16
 
 // [AYCDoom] the players of a local game are all marked as "you"
 #define WI_IsMe(i) ((i) == me || D_SplitPlayerShown(i))
@@ -431,6 +433,21 @@ boolean WI_Responder(event_t* ev)
 void WI_drawLF(void)
 {
     int y = WI_TITLEY;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] no "Finished!" (WIF) at the end of a deathmatch map: the
+    // map's name only
+    if (deathmatch)
+    {
+        if (wbs->last < num_lnames && lnames[wbs->last] != NULL
+         && (gamemode != commercial || wbs->last < NUMCMAPS))
+        {
+            V_DrawPatch((ORIGWIDTH - SHORT(lnames[wbs->last]->width))/2,
+                        y, lnames[wbs->last]);
+        }
+        return;
+    }
+#endif
 
     // [crispy] prevent crashes with maps without map title graphics lump
     if (wbs->last >= num_lnames || lnames[wbs->last] == NULL)
@@ -1134,17 +1151,56 @@ static int WI_NumPlayers(void)
     return n;
 }
 
+// A number in the HUD font, right-aligned at x; returns where it starts.
+static int WI_drawSmallNum(int x, int y, int n)
+{
+    const boolean neg = n < 0;
+
+    if (neg)
+	n = -n;
+
+    do
+    {
+	patch_t *const digit = hu_font['0' + n % 10 - HU_FONTSTART];
+
+	x -= SHORT(digit->width);
+	V_DrawPatch(x, y, digit);
+	n /= 10;
+    } while (n > 0);
+
+    if (neg)
+    {
+	patch_t *const minus = hu_font['-' - HU_FONTSTART];
+
+	x -= SHORT(minus->width);
+	V_DrawPatch(x, y, minus);
+    }
+
+    return x;
+}
+
+static int WI_smallNumWidth(int n)
+{
+    int width = n < 0 ? SHORT(hu_font['-' - HU_FONTSTART]->width) : 0;
+
+    n = abs(n);
+
+    do
+    {
+	width += SHORT(hu_font['0' + n % 10 - HU_FONTSTART]->width);
+	n /= 10;
+    } while (n > 0);
+
+    return width;
+}
+
 // A number centred on x, in as many digits as it needs: in the big digits,
 // or, when small, in the HUD font (centred on the big digits' height).
 static void WI_drawNumCentred(int x, int y, int n, boolean small)
 {
-    char buf[16];
-    const char *c;
-    int width = 0;
-
     if (!small)
     {
-	int digits = 1, t = n < 0 ? -n : n;
+	int t = abs(n), digits = 1;
 
 	while (t >= 10)
 	{
@@ -1156,20 +1212,127 @@ static void WI_drawNumCentred(int x, int y, int n, boolean small)
 	return;
     }
 
-    M_snprintf(buf, sizeof(buf), "%d", n);
+    y += (SHORT(num[0]->height) - SHORT(hu_font['0' - HU_FONTSTART]->height)) / 2;
+    WI_drawSmallNum(x + WI_smallNumWidth(n) / 2, y, n);
+}
 
-    for (c = buf; *c; c++)
+// The face on a player's portrait: the face of the player's skin (the
+// dead one atop the deathmatch tally), at half its size when half.
+static void WI_drawFace(int x, int y, int playernum, boolean dead,
+                        boolean half)
+{
+    patch_t *patch = ST_SkinFacePatch(playernum, dead, &dp_translation);
+
+    if (patch == NULL)
+	patch = dead ? bstar : star;
+
+    if (half)
+	V_DrawPatchHalf(x, y, patch);
+    else
+	V_DrawPatch(x, y, patch);
+
+    dp_translation = NULL;
+}
+
+// The tallies of more than eight players: the portraits at half their size
+// (the left column's in two staggered columns when the rows are closer
+// than a portrait's height) and the numbers in the HUD font.
+#define WI_FULLPORTRAITS 8
+
+// The deathmatch tally's top row, in the room of "Finished!"
+#define DM16_TOPY 21
+
+static void WI_drawDeathmatchStats16(void)
+{
+    const int n = WI_NumPlayers();
+    const int pw = (SHORT(p[0]->width) + 1) / 2;
+    const int ph = (SHORT(p[0]->height) + 1) / 2;
+    const int fonth = SHORT(hu_font['0' - HU_FONTSTART]->height);
+    // the half "Total" label, at the top right
+    const int totalw = (SHORT(total->width) + 1) / 2;
+    const int totalx = ORIGWIDTH - 4 - totalw;
+    // the columns, between the victims label and the total label
+    const int left = DM_VICTIMSX + SHORT(victims->width) + 2 + pw / 2;
+    const int right = totalx - 4 - pw / 2;
+    const int dx = MIN(DM_SPACINGX, (right - left) / (n - 1));
+    const int x0 = (left + right) / 2 - dx * (n - 1) / 2;
+    // the rows (their numbers' top), each portrait centred on its row
+    const int top = DM16_TOPY + ph + 1 + ph / 2 - fonth / 2;
+    const int dy = (ORIGHEIGHT - 2 - ph + ph / 2 - fonth / 2 - top) / (n - 1);
+    const boolean stagger = dy < ph;
+    const boolean alternate =
+        dx < 2 * SHORT(hu_font['0' - HU_FONTSTART]->width) + 4;
+    int i, j, k, x, y;
+
+    V_DrawPatch(DM_VICTIMSX, DM16_TOPY + ph / 2 - SHORT(victims->height) / 2,
+                victims);
+    V_DrawPatchHalf(totalx, DM16_TOPY + ph / 2 - SHORT(total->height) / 4,
+                    total);
+    V_DrawPatch(DM_KILLERSX,
+                top + (dy * (n - 1) + fonth) / 2 - SHORT(killers->height) / 2,
+                killers);
+
+    // the players' portraits across the top (the faces over the
+    // backgrounds), and down the left
+    for (k = 0; k < 2; k++)
     {
-	width += SHORT(hu_font[*c - HU_FONTSTART]->width);
+	for (i = 0, x = x0; i < MAXPLAYERS; i++)
+	{
+	    if (!playeringame[i])
+		continue;
+
+	    if (k == 0)
+		V_DrawPatchHalf(x - pw / 2, DM16_TOPY, p[i]);
+	    else if (WI_IsMe(i))
+		WI_drawFace(x - pw / 2, DM16_TOPY, i, true, true);
+
+	    x += dx;
+	}
     }
 
-    x -= width / 2;
-    y += (SHORT(num[0]->height) - SHORT(hu_font['0' - HU_FONTSTART]->height)) / 2;
-
-    for (c = buf; *c; c++)
+    for (i = 0, j = 0, y = top; i < MAXPLAYERS; i++)
     {
-	V_DrawPatch(x, y, hu_font[*c - HU_FONTSTART]);
-	x += SHORT(hu_font[*c - HU_FONTSTART]->width);
+	if (!playeringame[i])
+	    continue;
+
+	x = !stagger ? DM_MATRIXX : (j & 1) ? DM_MATRIXX + pw / 2
+	                                    : DM_MATRIXX - pw / 2;
+	V_DrawPatchHalf(x - pw / 2, y + fonth / 2 - ph / 2, p[i]);
+
+	if (WI_IsMe(i))
+	    WI_drawFace(x - pw / 2, y + fonth / 2 - ph / 2, i, false, true);
+
+	j++;
+	y += dy;
+    }
+
+    // the frags, and the totals under the total label
+    for (i = 0, y = top; i < MAXPLAYERS; i++)
+    {
+	if (!playeringame[i])
+	    continue;
+
+	for (j = 0, k = 0, x = x0; j < MAXPLAYERS; j++)
+	{
+	    if (playeringame[j])
+	    {
+		// columns too close for two digits each: every other one in
+		// gold
+		if (alternate && (k & 1))
+		    dp_translation = cr[CR_GOLD];
+
+		WI_drawSmallNum(x + WI_smallNumWidth(dm_frags[i][j]) / 2, y,
+		                dm_frags[i][j]);
+		dp_translation = NULL;
+		k++;
+		x += dx;
+	    }
+	}
+
+	x = totalx + totalw / 2;
+	WI_drawSmallNum(x + WI_smallNumWidth(dm_totals[i]) / 2, y,
+	                dm_totals[i]);
+	y += dy;
     }
 }
 
@@ -1199,7 +1362,8 @@ static void WI_drawDeathmatchStats8(void)
 	    V_DrawPatch(x - SHORT(p[i]->width) / 2, top - WI_SPACINGY, p[i]);
 
 	    if (WI_IsMe(i))
-		V_DrawPatch(x - SHORT(p[i]->width) / 2, top - WI_SPACINGY, bstar);
+		WI_drawFace(x - SHORT(p[i]->width) / 2, top - WI_SPACINGY, i,
+		            true, false);
 
 	    x += dx;
 	}
@@ -1212,7 +1376,8 @@ static void WI_drawDeathmatchStats8(void)
 	    V_DrawPatch(DM_MATRIXX - SHORT(p[i]->width) / 2, y, p[i]);
 
 	    if (WI_IsMe(i))
-		V_DrawPatch(DM_MATRIXX - SHORT(p[i]->width) / 2, y, star);
+		WI_drawFace(DM_MATRIXX - SHORT(p[i]->width) / 2, y, i, false,
+		            false);
 
 	    y += dy;
 	}
@@ -1254,6 +1419,14 @@ void WI_drawDeathmatchStats(void)
     WI_drawAnimatedBack(); 
     WI_drawLF();
 
+#ifdef __LIBRETRO__
+    if (WI_NumPlayers() > WI_FULLPORTRAITS)
+    {
+	WI_drawDeathmatchStats16();
+	return;
+    }
+#endif
+
     // draw stat titles (top line)
     V_DrawPatch(DM_TOTALSX-SHORT(total->width)/2,
 		DM_MATRIXY-WI_SPACINGY+10,
@@ -1288,6 +1461,12 @@ void WI_drawDeathmatchStats(void)
 
 	    if (WI_IsMe(i))
 	    {
+#ifdef __LIBRETRO__
+		// [AYCDoom] the faces of the players' skins
+		WI_drawFace(x-SHORT(p[i]->width)/2, DM_MATRIXY - WI_SPACINGY,
+		            i, true, false);
+		WI_drawFace(DM_MATRIXX-SHORT(p[i]->width)/2, y, i, false, false);
+#else
 		V_DrawPatch(x-SHORT(p[i]->width)/2,
 			    DM_MATRIXY - WI_SPACINGY,
 			    bstar);
@@ -1295,6 +1474,7 @@ void WI_drawDeathmatchStats(void)
 		V_DrawPatch(DM_MATRIXX-SHORT(p[i]->width)/2,
 			    y,
 			    star);
+#endif
 	    }
 	}
 	else
@@ -1518,6 +1698,70 @@ void WI_updateNetgameStats(void)
 
 
 
+#ifdef __LIBRETRO__
+// The co-op tally's titles, under "Finished!"
+#define NG16_STATSY 37
+
+static void WI_drawSmallPercent(int x, int y, int n)
+{
+    patch_t *const percent = hu_font['%' - HU_FONTSTART];
+
+    if (n < 0)
+	return;
+
+    x -= SHORT(percent->width);
+    V_DrawPatch(x, y, percent);
+    WI_drawSmallNum(x, y, n);
+}
+
+static void WI_drawNetgameStats16(void)
+{
+    const int n = WI_NumPlayers();
+    const int pw = (SHORT(p[0]->width) + 1) / 2;
+    const int ph = (SHORT(p[0]->height) + 1) / 2;
+    const int fonth = SHORT(hu_font['0' - HU_FONTSTART]->height);
+    // the rows (their numbers' top) under the titles, each portrait centred
+    // on its row (left of the titles)
+    const int top = NG16_STATSY + SHORT(kills->height) + 2;
+    const int dy = (ORIGHEIGHT - 2 - ph + ph / 2 - fonth / 2 - top) / (n - 1);
+    const boolean stagger = dy < ph;
+    int i, j, x, y;
+
+    V_DrawPatch(NG_STATSX+NG_SPACINGX-SHORT(kills->width), NG16_STATSY, kills);
+    V_DrawPatch(NG_STATSX+2*NG_SPACINGX-SHORT(items->width), NG16_STATSY, items);
+    V_DrawPatch(NG_STATSX+3*NG_SPACINGX-SHORT(secret->width), NG16_STATSY,
+                secret);
+
+    if (dofrags)
+	V_DrawPatch(NG_STATSX+4*NG_SPACINGX-SHORT(frags->width), NG16_STATSY,
+	            frags);
+
+    for (i = 0, j = 0, y = top; i < MAXPLAYERS; i++)
+    {
+	if (!playeringame[i])
+	    continue;
+
+	// the portraits end at NG_STATSX
+	x = NG_STATSX - pw - (stagger && !(j & 1) ? pw : 0);
+	V_DrawPatchHalf(x, y + fonth / 2 - ph / 2, p[i]);
+
+	if (WI_IsMe(i))
+	    WI_drawFace(x, y + fonth / 2 - ph / 2, i, false, true);
+
+	x = NG_STATSX + NG_SPACINGX;
+	WI_drawSmallPercent(x, y, cnt_kills[i]);	x += NG_SPACINGX;
+	WI_drawSmallPercent(x, y, cnt_items[i]);	x += NG_SPACINGX;
+	WI_drawSmallPercent(x, y, cnt_secret[i]);	x += NG_SPACINGX;
+
+	if (dofrags)
+	    WI_drawSmallNum(x, y, cnt_frags[i]);
+
+	j++;
+	y += dy;
+    }
+}
+#endif
+
 void WI_drawNetgameStats(void)
 {
     int		i;
@@ -1531,6 +1775,14 @@ void WI_drawNetgameStats(void)
     WI_drawAnimatedBack(); 
 
     WI_drawLF();
+
+#ifdef __LIBRETRO__
+    if (WI_NumPlayers() > WI_FULLPORTRAITS)
+    {
+	WI_drawNetgameStats16();
+	return;
+    }
+#endif
 
     // draw stat titles (top line)
     V_DrawPatch(NG_STATSX+NG_SPACINGX-SHORT(kills->width),
@@ -1567,7 +1819,7 @@ void WI_drawNetgameStats(void)
 	    V_DrawPatch(x-SHORT(p[i]->width), y, p[i]);
 
 	    if (WI_IsMe(i))
-		V_DrawPatch(x-SHORT(p[i]->width), y, star);
+		WI_drawFace(x-SHORT(p[i]->width), y, i, false, false);
 
 	    y += dy;
 	}
@@ -1603,7 +1855,12 @@ void WI_drawNetgameStats(void)
 	V_DrawPatch(x-SHORT(p[i]->width), y, p[i]);
 
 	if (WI_IsMe(i))
+#ifdef __LIBRETRO__
+	    // [AYCDoom] the face of the player's skin
+	    WI_drawFace(x-SHORT(p[i]->width), y, i, false, false);
+#else
 	    V_DrawPatch(x-SHORT(p[i]->width), y, star);
+#endif
 
 	x += NG_SPACINGX;
 	WI_drawPercent(x-pwidth, y+10, cnt_kills[i]);	x += NG_SPACINGX;
@@ -2090,7 +2347,7 @@ static void WI_loadUnloadData(load_callback_t callback)
 	// "1,2,3,4"
 	DEH_snprintf(name, 9, "STPB%d", i);
 #ifdef __LIBRETRO__
-	// [AYCDoom] players 5 to 8: player 1's in their color, unless the
+	// [AYCDoom] players 5 to 16: player 1's in their color, unless the
 	// WAD has their own
 	if (i >= VANILLA_MAXPLAYERS && W_CheckNumForName(name) < 0)
 	    p[i] = R_PlayerColorPatch(DEH_String("STPB0"), i);
@@ -2101,7 +2358,7 @@ static void WI_loadUnloadData(load_callback_t callback)
 	// "1,2,3,4"
 	DEH_snprintf(name, 9, "WIBP%d", i+1);
 #ifdef __LIBRETRO__
-	// [AYCDoom] not drawn; players 5 to 8 have none
+	// [AYCDoom] not drawn; players 5 to 16 have none
 	if (i >= VANILLA_MAXPLAYERS && W_CheckNumForName(name) < 0)
 	    bp[i] = NULL;
 	else

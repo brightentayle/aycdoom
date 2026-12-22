@@ -80,7 +80,7 @@ typedef struct
     int palette;
 } i_viewpalette_t;
 
-#define I_MAX_VIEWPALETTES 8
+#define I_MAX_VIEWPALETTES 16
 
 void I_SetViewPalettes (const i_viewpalette_t *views, int count);
 #endif

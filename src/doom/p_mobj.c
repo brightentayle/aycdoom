@@ -670,7 +670,7 @@ P_SpawnMobjSafe
 	mobj->reactiontime = info->reactiontime;
     
 #ifdef __LIBRETRO__
-    // [AYCDoom] vanilla's four unless players 5 to 8 play (demos keep in step)
+    // [AYCDoom] vanilla's four unless players 5 to 16 play (demos keep in step)
     mobj->lastlook = safe ? Crispy_Random () % NUMPLAYERSLOTS : P_Random () % NUMPLAYERSLOTS;
 #else
     mobj->lastlook = safe ? Crispy_Random () % MAXPLAYERS : P_Random () % MAXPLAYERS;
@@ -920,7 +920,7 @@ void P_SpawnPlayer (mapthing_t* mthing)
 
     // set color translations for player sprites
 #ifdef __LIBRETRO__
-    // [AYCDoom] players 5 to 8: R_MobjColor(), by mobj->skinplayer
+    // [AYCDoom] players 5 to 16: R_MobjColor(), by mobj->skinplayer
     if (mthing->type > 1 && mthing->type <= VANILLA_MAXPLAYERS)
 #else
     if (mthing->type > 1)		

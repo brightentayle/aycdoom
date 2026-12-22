@@ -818,7 +818,7 @@ static void UpdatePadKeys(boolean active)
 }
 
 // A key pressed and let go at once (quick save and quick load from the
-// gamepads of players 2 to 8), unless the keyboard or a button holds it.
+// gamepads of players 2 to 16), unless the keyboard or a button holds it.
 static void TapKey(int key)
 {
     if (key <= 0 || key >= NUM_DOOM_KEYS || keydown[key] || PadHoldsKey(key))
@@ -943,7 +943,7 @@ static void PostGamepadEvent(void)
 }
 
 // ---------------------------------------------------------------------
-// The gamepads of players 2 to 8 (ports 2 to 8), in a local multiplayer
+// The gamepads of players 2 to 16 (ports 2 to 16), in a local multiplayer
 // game
 // ---------------------------------------------------------------------
 
@@ -960,6 +960,7 @@ typedef struct
 
 static localport_t localports[MAXLOCALPLAYERS] = {
     { false }, { true }, { true }, { true }, { true }, { true }, { true }, { true },
+    { true }, { true }, { true }, { true }, { true }, { true }, { true }, { true },
 };
 
 static void ClearLocalPad(int player)
@@ -1063,7 +1064,7 @@ static void PollLocalPads(void)
     }
 }
 
-// Players 2 to 8 in the menu (M_LocalPadResponder): opening it, and while
+// Players 2 to 16 in the menu (M_LocalPadResponder): opening it, and while
 // it is open, moving through it, confirming and going back.
 static void PostLocalPadEvent(int player)
 {
@@ -1268,7 +1269,7 @@ static void ReleaseAll(void)
 
 // Port 1's device type: Gamepad, or None to leave the gamepad out. The
 // keyboard and the mouse do not depend on it (LR_InputApplyOptions). Ports
-// 2 to 8: the gamepads of players 2 to 8 of a local multiplayer game.
+// 2 to 16: the gamepads of players 2 to 16 of a local multiplayer game.
 void LR_InputSetDevice(unsigned port, unsigned device)
 {
     boolean enabled = device != RETRO_DEVICE_NONE;
@@ -1315,9 +1316,8 @@ void LR_InputSetDevice(unsigned port, unsigned device)
 void LR_InputRegisterControls(void)
 {
     // The keyboard and the mouse are no device type: player one always
-    // has them, next to the gamepad. Ports 2 to 8 are players 2 to 8 of a
-    // local multiplayer game (Setup: Level Warp, Local players); RetroArch
-    // can bind the controls of all 16 ports.
+    // has them, next to the gamepad. Ports 2 to 16 are players 2 to 16 of a
+    // local multiplayer game (Setup: Level Warp, Local players).
     static const struct retro_controller_description gamepad_types[] =
     {
         { "Gamepad", LR_DEVICE_GAMEPAD },

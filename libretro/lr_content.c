@@ -3,7 +3,7 @@
 //
 // Content handling: an IWAD runs on its own; a PWAD needs a compatible
 // IWAD, which is looked up in the PWAD's own folder and the folders
-// above it (parent, then grandparent).
+// above it (parent, then grandparent), then in <system>/aycdoom.
 //
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -494,6 +494,7 @@ static const char *PackForIWAD(const char *iwad_path)
 }
 
 boolean LR_ResolveContent(const char *path, const char *search_dir,
+                          const char *system_dir,
                           lr_content_t *content,
                           char *error, size_t error_len)
 {
@@ -549,11 +550,19 @@ boolean LR_ResolveContent(const char *path, const char *search_dir,
 
     free(dir);
 
+    // The IWADs of the system folder: used when the folders of the PWAD
+    // have none as good.
+    if (system_dir != NULL && system_dir[0] != '\0')
+    {
+        ScanFolder(system_dir, path, &info, &best);
+    }
+
     if (best.path == NULL)
     {
         M_snprintf(error, error_len,
                    "No compatible IWAD found for %s. Put the IWAD it needs "
-                   "(%s) in the same folder or in the folder above it.",
+                   "(%s) in the same folder, in the folder above it or in "
+                   "<system>/aycdoom.",
                    M_BaseName(path),
                    info.has_mapxx ? "e.g. doom2.wad or freedoom2.wad" :
                    info.max_episode > 0 ? "e.g. doom.wad or freedoom1.wad" :

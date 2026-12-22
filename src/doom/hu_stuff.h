@@ -33,7 +33,7 @@
 #define HU_FONTSIZE	(HU_FONTEND - HU_FONTSTART + 1)	
 
 #ifdef __LIBRETRO__
-// [AYCDoom] after the eight players' destinations
+// [AYCDoom] after the sixteen players' destinations
 #define HU_BROADCAST	(MAXPLAYERS + 1)
 #else
 #define HU_BROADCAST	5

@@ -7,7 +7,7 @@
 // Each player has a view of its own on the screen (two players: the screen
 // split horizontally or vertically, the 2P Screen Layout core option;
 // three: player 1 on the top half, players 2 and 3 on the quarters below;
-// four: a quarter each; five to eight: a grid of views as near Doom's
+// four: a quarter each; five to sixteen: a grid of views as near Doom's
 // shape as can be), with a compact HUD made of the status bar's
 // graphics, its own messages, crosshair, automap and palette (damage, item
 // pickups, radiation suit). The views take turns at their places on the
@@ -154,7 +154,7 @@ int D_SplitFirstPlayer(void)
     return D_SplitPlayers(list) > 0 ? list[0] : consoleplayer;
 }
 
-// Five to eight players: a grid of views, columns by rows, with the
+// Five to sixteen players: a grid of views, columns by rows, with the
 // players in reading order and a last row that is not full in the middle.
 // The grid's cells are as near the shape of Doom's 4:3 view as can be, a
 // cell left empty counting against a grid. *numgaps is -1: the screen is
@@ -487,6 +487,58 @@ static int DrawTallNum(int x, int y, int num)
     return x;
 }
 
+// [AYCDoom] The numbers of the HUD in the HUD font (STCFN), not the status
+// bar's: with five views or more, whose play area the big digits would
+// hide too much of. Right-aligned at x; returns where they start.
+static int DrawSmallNum(int x, int y, int num)
+{
+    const boolean negative = num < 0;
+
+    if (negative)
+    {
+        num = -num;
+    }
+
+    num = MIN(num, 999);
+
+    do
+    {
+        patch_t *const digit = hu_font['0' + num % 10 - HU_FONTSTART];
+
+        x -= SHORT(digit->width);
+        V_DrawPatch(x, y, digit);
+        num /= 10;
+    } while (num > 0);
+
+    if (negative)
+    {
+        patch_t *const minus = hu_font['-' - HU_FONTSTART];
+
+        x -= SHORT(minus->width);
+        V_DrawPatch(x, y, minus);
+    }
+
+    return x;
+}
+
+// The views on the screen (D_SplitDrawer): five or more have the small
+// numbers, more than eight one number for health and armor.
+static int hud_numviews;
+
+#define HUD_SMALL (hud_numviews >= 5)
+#define HUD_COMBINED (hud_numviews > 8)
+
+static int DrawHUDNum(int x, int y, int num)
+{
+    return HUD_SMALL ? DrawSmallNum(x, y, num) : DrawTallNum(x, y, num);
+}
+
+static void DrawHUDPercent(int x, int y)
+{
+    V_DrawPatch(x, y, HUD_SMALL ? hu_font['%' - HU_FONTSTART]
+                                : CachePatch("STTPRCNT"));
+}
+
 static byte *HUDColor(byte *color)
 {
     return (crispy->coloredhud & COLOREDHUD_BAR) ? color : NULL;
@@ -697,12 +749,17 @@ static void DrawHUD(int playernum, const splitview_t *view)
     const int vy = view->y >> crispy->hires;
     const int vw = view->w >> crispy->hires;
     const int vh = view->h >> crispy->hires;
-    const int numh = SHORT(TallNum(0)->height);
-    const int digitw = SHORT(TallNum(0)->width);
+    patch_t *const digit0 = HUD_SMALL ? hu_font['0' - HU_FONTSTART] : TallNum(0);
+    const int numh = SHORT(digit0->height);
+    const int digitw = SHORT(digit0->width);
     const int bottom = vy + vh - 2 - numh;
-    // A narrow view too short for health and armor above the face (and
-    // the messages' line): no face (five to eight players).
-    const boolean noface = vw < 2 * vh && vh < 32 + 2 + 2 * (numh + 2) + 12;
+    // A view too short for the face below the messages' line, or a narrow
+    // one too short for health and armor above the face: no face.
+    const boolean noface = vh < 32 + 14
+                        || (vw < 2 * vh && vh < 32 + 2 + 2 * (numh + 2) + 12);
+    // More than eight views: health and armor in one number, unless the
+    // health is below the armor.
+    const boolean combined = HUD_COMBINED && p->health >= p->armorpoints;
     int x, y, msgmaxx;
     patch_t *patch;
 
@@ -744,14 +801,17 @@ static void DrawHUD(int playernum, const splitview_t *view)
     }
 
     dp_translation = HealthColor(p);
-    DrawTallNum(x, y, p->health);
+    DrawHUDNum(x, y, combined ? p->health + p->armorpoints : p->health);
     dp_translation = NULL;
-    V_DrawPatch(x, y, CachePatch("STTPRCNT"));
+    DrawHUDPercent(x, y);
 
-    dp_translation = ArmorColor(p);
-    DrawTallNum(x, y - numh - 2, p->armorpoints);
-    dp_translation = NULL;
-    V_DrawPatch(x, y - numh - 2, CachePatch("STTPRCNT"));
+    if (!combined)
+    {
+        dp_translation = ArmorColor(p);
+        DrawHUDNum(x, y - numh - 2, p->armorpoints);
+        dp_translation = NULL;
+        DrawHUDPercent(x, y - numh - 2);
+    }
 
     // Ammo of the weapon in hand, bottom right, keys above it.
     if (weaponinfo[p->readyweapon].ammo != am_noammo)
@@ -759,7 +819,7 @@ static void DrawHUD(int playernum, const splitview_t *view)
         const ammotype_t ammo = weaponinfo[p->readyweapon].ammo;
 
         dp_translation = AmmoColor(p->ammo[ammo], p->maxammo[ammo]);
-        DrawTallNum(vx + vw - 2, bottom, p->ammo[ammo]);
+        DrawHUDNum(vx + vw - 2, bottom, p->ammo[ammo]);
         dp_translation = NULL;
     }
 
@@ -774,7 +834,7 @@ static void DrawHUD(int playernum, const splitview_t *view)
 
         dp_translation = HUDColor(frags < 0 ? cr[CR_RED] :
                                   frags == 0 ? cr[CR_GOLD] : cr[CR_GREEN]);
-        msgmaxx = DrawTallNum(vx + vw - 2, vy + 2, frags) - 4;
+        msgmaxx = DrawHUDNum(vx + vw - 2, vy + 2, frags) - 4;
         dp_translation = NULL;
     }
 
@@ -810,6 +870,7 @@ void D_SplitDrawer(void)
     int i;
 
     numviews = SplitViews(numplayers, views, gaps, &numgaps);
+    hud_numviews = numviews;
 
     if (numgaps < 0)
     {

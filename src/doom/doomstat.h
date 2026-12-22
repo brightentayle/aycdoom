@@ -226,10 +226,23 @@ extern  boolean		playeringame[MAXPLAYERS];
 
 #ifdef __LIBRETRO__
 // [AYCDoom] The player slots of savegames and of the monsters' search for
-// players: vanilla's four, all eight with players 5 to 8 in the game.
-#define NUMPLAYERSLOTS \
-    ((playeringame[4] || playeringame[5] || playeringame[6] || playeringame[7]) \
-     ? MAXPLAYERS : VANILLA_MAXPLAYERS)
+// players: vanilla's four, all sixteen with players 5 to 16 in the game.
+static inline int D_NumPlayerSlots(void)
+{
+    int i;
+
+    for (i = VANILLA_MAXPLAYERS; i < MAXPLAYERS; i++)
+    {
+        if (playeringame[i])
+        {
+            return MAXPLAYERS;
+        }
+    }
+
+    return VANILLA_MAXPLAYERS;
+}
+
+#define NUMPLAYERSLOTS D_NumPlayerSlots()
 #endif
 
 

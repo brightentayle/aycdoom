@@ -87,11 +87,19 @@ const char *player_names[] =
     HUSTR_PLRBROWN,
     HUSTR_PLRRED
 #ifdef __LIBRETRO__
-    // [AYCDoom] players 5 to 8
+    // [AYCDoom] players 5 to 16
     , "Blue: ",
     "Yellow: ",
     "Purple: ",
-    "White: "
+    "White: ",
+    "Orange: ",
+    "Pink: ",
+    "Lime: ",
+    "Black: ",
+    "Sky: ",
+    "Tan: ",
+    "Olive: ",
+    "Navy: "
 #endif
 };
 
@@ -1400,7 +1408,7 @@ boolean HU_Responder(event_t *ev)
 	else if (netgame && !demoplayback && numplayers > 2)
 #endif
 	{
-	    for (i=0; i<MAXPLAYERS ; i++)
+	    for (i=0; i<MAXPLAYERS && i<arrlen(key_multi_msgplayer) ; i++)
 	    {
 		if (ev->data2 == key_multi_msgplayer[i])
 		{

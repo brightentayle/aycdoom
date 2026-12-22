@@ -84,7 +84,7 @@ static struct retro_core_option_v2_category option_cats_us[] =
     {
         "skins",
         "Skins",
-        "The Doom Legacy skins of players 1 to 8, and their palette."
+        "The Doom Legacy skins of players 1 to 16, and their palette."
     },
     {
         "multiplayer",
@@ -1169,6 +1169,118 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Skins > Player 8 Skin",
         "Player 8 Skin",
         "The look and sounds of player 8 in a local multiplayer game, "
+        "from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p9",
+        "Skins > Player 9 Skin",
+        "Player 9 Skin",
+        "The look and sounds of player 9 in a local multiplayer game, "
+        "from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p10",
+        "Skins > Player 10 Skin",
+        "Player 10 Skin",
+        "The look and sounds of player 10 in a local multiplayer game, "
+        "from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p11",
+        "Skins > Player 11 Skin",
+        "Player 11 Skin",
+        "The look and sounds of player 11 in a local multiplayer game, "
+        "from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p12",
+        "Skins > Player 12 Skin",
+        "Player 12 Skin",
+        "The look and sounds of player 12 in a local multiplayer game, "
+        "from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p13",
+        "Skins > Player 13 Skin",
+        "Player 13 Skin",
+        "The look and sounds of player 13 in a local multiplayer game, "
+        "from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p14",
+        "Skins > Player 14 Skin",
+        "Player 14 Skin",
+        "The look and sounds of player 14 in a local multiplayer game, "
+        "from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p15",
+        "Skins > Player 15 Skin",
+        "Player 15 Skin",
+        "The look and sounds of player 15 in a local multiplayer game, "
+        "from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p16",
+        "Skins > Player 16 Skin",
+        "Player 16 Skin",
+        "The look and sounds of player 16 in a local multiplayer game, "
         "from the same skins as player 1.",
         NULL,
         "skins",

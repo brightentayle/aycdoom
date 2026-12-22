@@ -836,7 +836,7 @@ void R_ProjectSprite (mobj_t* thing)
     }
 
 #ifdef __LIBRETRO__
-    // [AYCDoom] players 5 to 8 in their color
+    // [AYCDoom] players 5 to 16 in their color
     if (thing->skinplayer > VANILLA_MAXPLAYERS && !(thing->flags & MF_TRANSLATION))
     {
 	vis->translation = R_PlayerTranslation(R_MobjColor(thing));
@@ -1161,8 +1161,10 @@ void R_DrawPSprite (pspdef_t* psp, psprnum_t psprnum) // [crispy] differentiate 
     {
         static int     oldx1_v[MAXSPLITVIEWS], x1_saved_v[MAXSPLITVIEWS];
         static fixed_t oldtexturemid_v[MAXSPLITVIEWS], texturemid_saved_v[MAXSPLITVIEWS];
-        static int     oldlump_v[MAXSPLITVIEWS] = { -1, -1, -1, -1, -1, -1, -1, -1 };
-        static int     oldgametic_v[MAXSPLITVIEWS] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+        static int     oldlump_v[MAXSPLITVIEWS] = {
+            -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+        static int     oldgametic_v[MAXSPLITVIEWS] = {
+            -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
         const int      v = BETWEEN(0, MAXSPLITVIEWS - 1, r_viewindex);
         int i;
 

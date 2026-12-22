@@ -2225,6 +2225,28 @@ void G_DeathMatchSpawnPlayer (int playernum)
             }
         }
 
+        // no free spot in 20 tries: the first free one, else a place next
+        // to another player, else the last spot tried (stuck)
+        if (j == 20)
+        {
+            for (j = 0; j < numspots; j++)
+            {
+                if (G_CheckSpot (playernum, &spots[j]))
+                {
+                    break;
+                }
+            }
+
+            if (j < numspots)
+            {
+                i = j;
+            }
+            else if (P_SpawnNextToOtherPlayer (playernum))
+            {
+                return;
+            }
+        }
+
         spots[i].type = playernum + 1;
         P_SpawnPlayer (&spots[i]);
         return;
@@ -2246,9 +2268,26 @@ void G_DeathMatchSpawnPlayer (int playernum)
  
     // no good spot, so the player will probably get stuck 
 #ifdef __LIBRETRO__
-    // [AYCDoom] players 5 to 8 may have no start: the last spot tried
+    // [AYCDoom] players 5 to 16 have no start of their own (and there may
+    // be fewer deathmatch starts than players): a free deathmatch start,
+    // else a place next to another player, else the last spot tried
     if (!playerstartsingame[playernum])
     {
+	for (j = 0; j < selections; j++)
+	{
+	    if (G_CheckSpot (playernum, &deathmatchstarts[j]))
+	    {
+		deathmatchstarts[j].type = playernum+1;
+		P_SpawnPlayer (&deathmatchstarts[j]);
+		return;
+	    }
+	}
+
+	if (P_SpawnNextToOtherPlayer (playernum))
+	{
+	    return;
+	}
+
 	deathmatchstarts[i].type = playernum+1;
 	P_SpawnPlayer (&deathmatchstarts[i]);
 	return;
@@ -2309,8 +2348,9 @@ void G_DoReborn (int playernum)
 	for (i=0 ; i<MAXPLAYERS ; i++)
 	{
 #ifdef __LIBRETRO__
-	    // [AYCDoom] only the starts of this map's players
-	    if (LOCALGAME && i >= localplayers)
+	    // [AYCDoom] only the starts of this map's players (vanilla's four
+	    // in other games)
+	    if (LOCALGAME ? i >= localplayers : i >= VANILLA_MAXPLAYERS)
 		break;
 #endif
 	    if (G_CheckSpot (playernum, &playerstarts[i]) ) 
@@ -3639,7 +3679,7 @@ void G_BeginRecording (void)
     }
 	 
 #ifdef __LIBRETRO__
-    // [AYCDoom] vanilla's four players (no demo records players 5 to 8)
+    // [AYCDoom] vanilla's four players (no demo records players 5 to 16)
     for (i=0 ; i<VANILLA_MAXPLAYERS ; i++) 
 #else
     for (i=0 ; i<MAXPLAYERS ; i++) 

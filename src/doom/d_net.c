@@ -97,6 +97,10 @@ static void RunTic(ticcmd_t *cmds, boolean *ingame)
     G_Ticker ();
 }
 
+#if MAXPLAYERS > LOOP_MAXPLAYERS
+#error "The tic data (d_loop.c) must hold every player"
+#endif
+
 static loop_interface_t doom_loop_interface = {
     D_ProcessEvents,
     G_BuildTiccmd,
@@ -168,7 +172,12 @@ static void InitConnectData(net_connect_data_t *connect_data)
 {
     boolean shorttics;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] a network game's players (the local game's are more)
+    connect_data->max_players = MIN(MAXPLAYERS, NET_MAXPLAYERS);
+#else
     connect_data->max_players = MAXPLAYERS;
+#endif
     connect_data->drone = false;
 
     //!

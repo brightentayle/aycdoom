@@ -65,6 +65,10 @@ void ST_Start (void);
 // draw the face with: see R_SkinTranslation()).
 int ST_PlayerPalette (player_t *player);
 patch_t *ST_LocalFacePatch (int playernum, byte **translation);
+
+// The straight face (STFST01) or the dead face (STFDEAD0) of a player's
+// skin: the intermission's portraits.
+patch_t *ST_SkinFacePatch (int playernum, boolean dead, byte **translation);
 #endif
 
 #ifdef __LIBRETRO__

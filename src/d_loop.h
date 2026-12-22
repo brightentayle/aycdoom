@@ -22,6 +22,15 @@
 #include "net_defs.h"
 #include "m_fixed.h"
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The tic data's players: the players sharing this machine too,
+// more than a network game has (NET_MAXPLAYERS, whose arrays the network
+// code keeps).
+#define LOOP_MAXPLAYERS 16
+#else
+#define LOOP_MAXPLAYERS NET_MAXPLAYERS
+#endif
+
 
 // Callback function invoked while waiting for the netgame to start.
 // The callback is invoked when new players are ready. The callback
