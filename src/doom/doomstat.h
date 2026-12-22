@@ -224,6 +224,14 @@ extern	player_t	players[MAXPLAYERS];
 // Alive? Disconnected?
 extern  boolean		playeringame[MAXPLAYERS];
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The player slots of savegames and of the monsters' search for
+// players: vanilla's four, all eight with players 5 to 8 in the game.
+#define NUMPLAYERSLOTS \
+    ((playeringame[4] || playeringame[5] || playeringame[6] || playeringame[7]) \
+     ? MAXPLAYERS : VANILLA_MAXPLAYERS)
+#endif
+
 
 // Player spawn spots for deathmatch.
 #define MAX_DM_STARTS   10

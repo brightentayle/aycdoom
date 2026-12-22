@@ -4,11 +4,11 @@
 // Local multiplayer: players sharing one screen (splitscreen).
 //
 // The players of a local game are players 0 to localplayers - 1 (up to
-// four). The game runs as a network game (netgame is true: co-operative or
+// eight). The game runs as a network game (netgame is true: co-operative or
 // deathmatch rules, multiplayer things, respawning), with the comforts of a
 // game on one machine: the menu pauses it, games can be loaded, levels
 // restarted. Player 1 has the keyboard, the mouse and the gamepad of port
-// 1; players 2 to 4 the gamepads of ports 2 to 4.
+// 1; players 2 to 8 the gamepads of ports 2 to 8.
 //
 // Multiplayer demos are watched the same way, a view for each player in
 // them, their game running as recorded.
@@ -34,10 +34,10 @@
 #include "d_ticcmd.h"
 #include "m_fixed.h"
 
-#define MAXLOCALPLAYERS 4
+#define MAXLOCALPLAYERS 8
 
 // Setup's choices (Level Warp), kept in the configuration file: the
-// players sharing the screen when a game starts (1 to 4), and the game
+// players sharing the screen when a game starts (1 to 8), and the game
 // mode of a local
 // multiplayer game (the deathmatch value: 0 co-operative, 1 deathmatch,
 // 2 deathmatch 2.0, 3 deathmatch 3.0).

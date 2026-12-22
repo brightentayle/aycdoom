@@ -19,6 +19,7 @@
 #define __HU_STUFF_H__
 
 #include "d_event.h"
+#include "doomdef.h" // MAXPLAYERS
 #include "v_patch.h"
 
 
@@ -31,7 +32,12 @@
 // Calculate # of glyphs in font.
 #define HU_FONTSIZE	(HU_FONTEND - HU_FONTSTART + 1)	
 
+#ifdef __LIBRETRO__
+// [AYCDoom] after the eight players' destinations
+#define HU_BROADCAST	(MAXPLAYERS + 1)
+#else
 #define HU_BROADCAST	5
+#endif
 
 #define HU_MSGX		(0 - WIDESCREENDELTA)
 #define HU_MSGY		0
@@ -54,7 +60,7 @@ void HU_Drawer(void);
 char HU_dequeueChatChar(void);
 void HU_Erase(void);
 
-extern const char *player_names[4];
+extern const char *player_names[MAXPLAYERS];
 extern char *chat_macros[10];
 
 extern patch_t *hu_font[HU_FONTSIZE];

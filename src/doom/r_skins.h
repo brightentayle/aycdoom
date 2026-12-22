@@ -69,7 +69,8 @@ void R_SetSkinDoomPalette(boolean on);
 
 // The color translation to draw a lump of a skin (a sprite or a face) with:
 // Doom's colors in the game's palette, after player color 'color' (0:
-// green, 1: gray, 2: brown, 3: red, as MF_TRANSLATION). NULL when none is
+// green, 1: gray, 2: brown, 3: red, as MF_TRANSLATION, 4 to 7: players 5
+// to 8, R_MobjColor()). NULL when none is
 // needed: the lump is no skin's, the option is off, or the game has Doom's
 // palette.
 byte *R_SkinTranslation(int lump, int color);

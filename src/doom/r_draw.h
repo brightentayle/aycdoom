@@ -80,6 +80,15 @@ extern fixed_t		ds_ystep;
 extern byte*		ds_source;		
 
 extern byte*		translationtables;
+
+#ifdef __LIBRETRO__
+// [AYCDoom] The translation of player color 'color' (1 to 7: players 2 to
+// 8; NULL for 0, player 1's green), and a copy of a green patch in that
+// color (made once).
+byte *R_PlayerTranslation (int color);
+#include "v_patch.h"
+patch_t *R_PlayerColorPatch (const char *lumpname, int color);
+#endif
 extern byte*		dc_translation;
 
 

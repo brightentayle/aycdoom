@@ -59,6 +59,13 @@ void R_InitSprites(const char **namelist);
 void R_ClearSprites (void);
 void R_DrawMasked (void);
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The player color of a thing (0: green, 1 to 7: players 2 to 8):
+// MF_TRANSLATION, or the player (corpse, voodoo doll) of players 5 to 8,
+// who have no MF_TRANSLATION bits of their own.
+int R_MobjColor (const mobj_t *mo);
+#endif
+
 void
 R_ClipVisSprite
 ( vissprite_t*		vis,

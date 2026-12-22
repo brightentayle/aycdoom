@@ -1112,7 +1112,7 @@ static void AddSkin(const char *value, const char *label, const char *path,
 static boolean keep_doom_palette;
 static int skin_palette_state;          // 0: to work out, 1: not needed,
                                         // 2: skin_translations[]
-static byte skin_translations[4][256];  // by player color (0: green)
+static byte skin_translations[MAXPLAYERS][256];  // by player color (0: green)
 
 // How far a color of the game's palette may be from Doom's, as the sum of
 // the squares of its red, green and blue differences, and still stand for
@@ -1168,7 +1168,7 @@ static void BuildSkinTranslations(void)
         return;
     }
 
-    for (color = 0; color < 4; color++)
+    for (color = 0; color < MAXPLAYERS; color++)
     {
         for (i = 0; i < 256; i++)
         {
@@ -1216,7 +1216,7 @@ byte *R_SkinTranslation(int lump, int color)
         BuildSkinTranslations();
     }
 
-    return skin_palette_state == 2 ? skin_translations[BETWEEN(0, 3, color)]
+    return skin_palette_state == 2 ? skin_translations[BETWEEN(0, MAXPLAYERS - 1, color)]
                                    : NULL;
 }
 

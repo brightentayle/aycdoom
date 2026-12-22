@@ -512,10 +512,17 @@ P_LookForPlayers
     angle_t	an;
     fixed_t	dist;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] players 5 to 8 too, when they play
+    const int slotmask = NUMPLAYERSLOTS - 1;
+#else
+    const int slotmask = 3;
+#endif
+
     c = 0;
-    stop = (actor->lastlook-1)&3;
+    stop = (actor->lastlook-1)&slotmask;
 	
-    for ( ; ; actor->lastlook = (actor->lastlook+1)&3 )
+    for ( ; ; actor->lastlook = (actor->lastlook+1)&slotmask )
     {
 	if (!playeringame[actor->lastlook])
 	    continue;

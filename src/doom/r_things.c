@@ -464,6 +464,18 @@ void R_DrawMaskedColumn (column_t* column)
 
 
 
+#ifdef __LIBRETRO__
+int R_MobjColor (const mobj_t *mo)
+{
+    if (mo->skinplayer > VANILLA_MAXPLAYERS && mo->skinplayer <= MAXPLAYERS)
+    {
+        return mo->skinplayer - 1;
+    }
+
+    return (mo->flags & MF_TRANSLATION) >> MF_TRANSSHIFT;
+}
+#endif
+
 //
 // R_DrawVisSprite
 //  mfloorclip and mceilingclip should also be set.
@@ -824,11 +836,17 @@ void R_ProjectSprite (mobj_t* thing)
     }
 
 #ifdef __LIBRETRO__
+    // [AYCDoom] players 5 to 8 in their color
+    if (thing->skinplayer > VANILLA_MAXPLAYERS && !(thing->flags & MF_TRANSLATION))
+    {
+	vis->translation = R_PlayerTranslation(R_MobjColor(thing));
+    }
+
     // [AYCDoom] a skin in Doom's colors (and in the player's color)
     if (sprdef != &sprites[thing->sprite])
     {
 	byte *const skintr = R_SkinTranslation(lump + firstspritelump,
-	        (thing->flags & MF_TRANSLATION) >> MF_TRANSSHIFT);
+	        R_MobjColor(thing));
 
 	if (skintr != NULL)
 	{
@@ -1143,8 +1161,8 @@ void R_DrawPSprite (pspdef_t* psp, psprnum_t psprnum) // [crispy] differentiate 
     {
         static int     oldx1_v[MAXSPLITVIEWS], x1_saved_v[MAXSPLITVIEWS];
         static fixed_t oldtexturemid_v[MAXSPLITVIEWS], texturemid_saved_v[MAXSPLITVIEWS];
-        static int     oldlump_v[MAXSPLITVIEWS] = { -1, -1, -1, -1 };
-        static int     oldgametic_v[MAXSPLITVIEWS] = { -1, -1, -1, -1 };
+        static int     oldlump_v[MAXSPLITVIEWS] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+        static int     oldgametic_v[MAXSPLITVIEWS] = { -1, -1, -1, -1, -1, -1, -1, -1 };
         const int      v = BETWEEN(0, MAXSPLITVIEWS - 1, r_viewindex);
         int i;
 

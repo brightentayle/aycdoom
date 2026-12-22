@@ -45,7 +45,11 @@ static const int doom2_par_times[] =
 /* Player colors. */
 static const char *player_colors[] =
 {
-    "Green", "Indigo", "Brown", "Red"
+    "Green", "Indigo", "Brown", "Red",
+#ifdef __LIBRETRO__
+    // [AYCDoom] players 5 to 8
+    "Blue", "Yellow", "Purple", "White",
+#endif
 };
 
 // Array of end-of-level statistics that have been captured.

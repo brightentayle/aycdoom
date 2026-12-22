@@ -84,7 +84,7 @@ static struct retro_core_option_v2_category option_cats_us[] =
     {
         "skins",
         "Skins",
-        "The Doom Legacy skins of players 1 to 4, and their palette."
+        "The Doom Legacy skins of players 1 to 8, and their palette."
     },
     {
         "multiplayer",
@@ -1114,6 +1114,62 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Player 4 Skin",
         "The look and sounds of player 4 in a local multiplayer game or a "
         "multiplayer demo, from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p5",
+        "Skins > Player 5 Skin",
+        "Player 5 Skin",
+        "The look and sounds of player 5 in a local multiplayer game, "
+        "from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p6",
+        "Skins > Player 6 Skin",
+        "Player 6 Skin",
+        "The look and sounds of player 6 in a local multiplayer game, "
+        "from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p7",
+        "Skins > Player 7 Skin",
+        "Player 7 Skin",
+        "The look and sounds of player 7 in a local multiplayer game, "
+        "from the same skins as player 1.",
+        NULL,
+        "skins",
+        {
+            { "default", "Default" },
+            { NULL, NULL },
+        },
+        "default"
+    },
+    {
+        "aycdoom_skin_p8",
+        "Skins > Player 8 Skin",
+        "Player 8 Skin",
+        "The look and sounds of player 8 in a local multiplayer game, "
+        "from the same skins as player 1.",
         NULL,
         "skins",
         {

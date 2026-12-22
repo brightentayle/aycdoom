@@ -7,7 +7,8 @@
 // Each player has a view of its own on the screen (two players: the screen
 // split horizontally or vertically, the 2P Screen Layout core option;
 // three: player 1 on the top half, players 2 and 3 on the quarters below;
-// four: a quarter each), with a compact HUD made of the status bar's
+// four: a quarter each; five to eight: a grid of views as near Doom's
+// shape as can be), with a compact HUD made of the status bar's
 // graphics, its own messages, crosshair, automap and palette (damage, item
 // pickups, radiation suit). The views take turns at their places on the
 // screen; the view tables are set up again when the next view has another
@@ -29,6 +30,7 @@
 #ifdef __LIBRETRO__
 
 #include <ctype.h>
+#include <math.h>
 #include <string.h>
 
 #include "am_map.h"
@@ -152,8 +154,65 @@ int D_SplitFirstPlayer(void)
     return D_SplitPlayers(list) > 0 ? list[0] : consoleplayer;
 }
 
+// Five to eight players: a grid of views, columns by rows, with the
+// players in reading order and a last row that is not full in the middle.
+// The grid's cells are as near the shape of Doom's 4:3 view as can be, a
+// cell left empty counting against a grid. *numgaps is -1: the screen is
+// cleared to black under the views.
+static int SplitGrid(int numviews, splitview_t *views, int *numgaps)
+{
+    const int divider = 1 << crispy->hires;
+    double best_score = 0.0;
+    int cols = numviews, rows = 1;
+    int r, i;
+    int cellw, cellh, x0, y0, lastrow;
+
+    for (r = 1; r <= numviews; r++)
+    {
+        const int c = (numviews + r - 1) / r;
+        // the cell's shape, 1.0 for 4:3 (NONWIDEWIDTH x SCREENHEIGHT is
+        // shown as 4:3)
+        const double shape = (double) SCREENWIDTH * r / ((double) NONWIDEWIDTH * c);
+        const double score = fabs(log(shape)) + 0.15 * (c * r - numviews);
+
+        // (a tie, to rounding, keeps the fewer rows)
+        if (r == 1 || score < best_score - 1e-9)
+        {
+            best_score = score;
+            cols = c;
+            rows = r;
+        }
+    }
+
+    // an even width for the low detail mode's double columns
+    cellw = ((SCREENWIDTH - (cols - 1) * divider) / cols) & ~1;
+    cellh = (SCREENHEIGHT - (rows - 1) * divider) / rows;
+    x0 = (SCREENWIDTH - (cols * cellw + (cols - 1) * divider)) / 2;
+    y0 = (SCREENHEIGHT - (rows * cellh + (rows - 1) * divider)) / 2;
+    lastrow = numviews - (rows - 1) * cols;
+
+    for (i = 0; i < numviews; i++)
+    {
+        const int row = i / cols;
+        const int col = i % cols;
+        // the last row's views in the middle
+        const int shift = (row == rows - 1)
+                        ? (cols - lastrow) * (cellw + divider) / 2 : 0;
+
+        views[i].x = (x0 + shift + col * (cellw + divider)) & ~1;
+        views[i].y = y0 + row * (cellh + divider);
+        views[i].w = cellw;
+        views[i].h = cellh;
+    }
+
+    *numgaps = -1;
+
+    return numviews;
+}
+
 // The views of the players on the screen, and the gaps between them (the
-// dividers, up to two). Returns the number of views.
+// dividers, up to two; -1: the screen is cleared under the views). Returns
+// the number of views.
 static int SplitViews(int numviews, splitview_t *views, splitview_t *gaps,
                       int *numgaps)
 {
@@ -169,6 +228,11 @@ static int SplitViews(int numviews, splitview_t *views, splitview_t *gaps,
     const splitview_t left = { 0, 0, w, SCREENHEIGHT };
     const splitview_t quarter = { 0, 0, w, h };
     int i;
+
+    if (numviews > 4)
+    {
+        return SplitGrid(numviews, views, numgaps);
+    }
 
     *numgaps = 1;
 
@@ -636,8 +700,10 @@ static void DrawHUD(int playernum, const splitview_t *view)
     const int numh = SHORT(TallNum(0)->height);
     const int digitw = SHORT(TallNum(0)->width);
     const int bottom = vy + vh - 2 - numh;
+    // A narrow view too short for health and armor above the face (and
+    // the messages' line): no face (five to eight players).
+    const boolean noface = vw < 2 * vh && vh < 32 + 2 + 2 * (numh + 2) + 12;
     int x, y, msgmaxx;
-    char name[9];
     patch_t *patch;
 
     // The crosshair, in the view's center.
@@ -645,21 +711,28 @@ static void DrawHUD(int playernum, const splitview_t *view)
 
     // The face, bottom left, on the player's color (the weapon is in the
     // middle).
-    M_snprintf(name, sizeof(name), "STFB%d", playernum);
-    V_DrawPatch(vx + 2, vy + vh - 31, CachePatch(name));
-
-    patch = ST_LocalFacePatch(playernum, &dp_translation);
-
-    if (patch != NULL)
+    if (!noface)
     {
-        V_DrawPatch(vx + 2, vy + vh - 32, patch);
+        V_DrawPatch(vx + 2, vy + vh - 31, ST_FaceBackground(playernum));
+
+        patch = ST_LocalFacePatch(playernum, &dp_translation);
+
+        if (patch != NULL)
+        {
+            V_DrawPatch(vx + 2, vy + vh - 32, patch);
+        }
+
+        dp_translation = NULL;
     }
 
-    dp_translation = NULL;
-
     // Health and armor: next to it, or above it in a narrow view (the
-    // middle of the view's bottom is left to the weapon).
-    if (vw < 2 * vh)
+    // middle of the view's bottom is left to the weapon), or in its place.
+    if (noface)
+    {
+        x = vx + 2 + 3 * digitw;
+        y = bottom;
+    }
+    else if (vw < 2 * vh)
     {
         x = vx + 2 + 3 * digitw;
         y = vy + vh - 32 - 2 - numh;
@@ -737,6 +810,14 @@ void D_SplitDrawer(void)
     int i;
 
     numviews = SplitViews(numplayers, views, gaps, &numgaps);
+
+    if (numgaps < 0)
+    {
+        const splitview_t screen = { 0, 0, SCREENWIDTH, SCREENHEIGHT };
+
+        FillBlack(&screen);
+        numgaps = 0;
+    }
 
     for (i = 0; i < numviews; i++)
     {

@@ -2046,7 +2046,13 @@ void AM_drawPlayers(void)
 {
     int		i;
     player_t*	p;
+#ifdef __LIBRETRO__
+    // [AYCDoom] players 5 to 8: blue, yellow, purple, white
+    static int 	their_colors[] = { GREENS, GRAYS, BROWNS, REDS,
+                                   BLUES, YELLOWS, 0xfb, 0x50 };
+#else
     static int 	their_colors[] = { GREENS, GRAYS, BROWNS, REDS };
+#endif
     int		their_color = -1;
     int		color;
     mpoint_t	pt;

@@ -69,6 +69,9 @@ patch_t *ST_LocalFacePatch (int playernum, byte **translation);
 
 #ifdef __LIBRETRO__
 void ST_Refresh (void);
+
+// The face background of a player's color (STFB0...).
+patch_t *ST_FaceBackground (int playernum);
 #endif
 
 // Called by startup code.

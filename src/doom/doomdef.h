@@ -42,7 +42,15 @@
 #define RANGECHECK
 
 // The maximum number of players, multiplayer/networking.
+#ifdef __LIBRETRO__
+// [AYCDoom] Eight, for local multiplayer games. Savegames and demos keep
+// vanilla's four entries, and monsters look for vanilla's four players,
+// while players 5 to 8 are not in the game (NUMPLAYERSLOTS, doomstat.h).
+#define MAXPLAYERS 8
+#define VANILLA_MAXPLAYERS 4
+#else
 #define MAXPLAYERS 4
+#endif
 
 // The current state of the game: whether we are
 // playing, gazing at the intermission screen,

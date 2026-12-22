@@ -107,7 +107,7 @@ void SetPlayerNameDefault(void)
 // started from the game's main menu sets them back to 1 and Co-operative.
 //
 
-#define SETUP_MAX_LOCAL_PLAYERS 4
+#define SETUP_MAX_LOCAL_PLAYERS 8
 
 static int setup_local_players = 1;
 static int setup_local_gamemode = 0;
@@ -121,7 +121,7 @@ static const char *local_gamemodes[] =
 
 static const char *local_player_counts[SETUP_MAX_LOCAL_PLAYERS] =
 {
-    "1", "2", "3", "4",
+    "1", "2", "3", "4", "5", "6", "7", "8",
 };
 
 static void LocalPlayersChanged(TXT_UNCAST_ARG(widget), void *user_data)

@@ -1725,7 +1725,7 @@ static void ST_TickLocalFaces(void)
 // The face of a local player (the face patch of the player's skin).
 static patch_t *st_localfacepatches[MAXPLAYERS][ST_NUMFACES];
 static int st_localfacelumps[MAXPLAYERS][ST_NUMFACES];
-static int st_localfaceskin[MAXPLAYERS] = { -1, -1, -1, -1 };
+static int st_localfaceskin[MAXPLAYERS] = { -1, -1, -1, -1, -1, -1, -1, -1 };
 static int st_localfaceplayer;
 
 static void ST_localFaceCallback(const char *lumpname, patch_t **variable)
@@ -2049,9 +2049,13 @@ static inline void ST_DrawGibbedPlayerSprites (void)
 #ifdef __LIBRETRO__
 	// [AYCDoom] a skin in Doom's colors (and in the player's color)
 	dp_translation = R_SkinTranslation(sprframe->lump[0] + firstspritelump,
-	        (plyr->mo->flags & MF_TRANSLATION) >> MF_TRANSSHIFT);
+	        R_MobjColor(plyr->mo));
 
-	if (dp_translation == NULL && (plyr->mo->flags & MF_TRANSLATION))
+	if (dp_translation == NULL && R_MobjColor(plyr->mo) >= VANILLA_MAXPLAYERS)
+	{
+		dp_translation = R_PlayerTranslation(R_MobjColor(plyr->mo));
+	}
+	else if (dp_translation == NULL && (plyr->mo->flags & MF_TRANSLATION))
 #else
 	if (plyr->mo->flags & MF_TRANSLATION)
 #endif
@@ -2229,6 +2233,11 @@ void ST_Drawer (boolean fullscreen, boolean refresh)
 }
 
 #ifdef __LIBRETRO__
+patch_t *ST_FaceBackground (int playernum)
+{
+    return faceback[BETWEEN(0, MAXPLAYERS - 1, playernum)];
+}
+
 // [AYCDoom] redraw the whole status bar in the next frame: the video mode
 // can change outside of the menus, which would otherwise take care of it
 void ST_Refresh (void)
@@ -2294,6 +2303,15 @@ static void ST_loadUnloadGraphics(load_callback_t callback)
     for (i=0; i<MAXPLAYERS; i++)
     {
     DEH_snprintf(namebuf, 9, "STFB%d", i);
+#ifdef __LIBRETRO__
+    // [AYCDoom] players 5 to 8: player 1's in their color, unless the WAD
+    // has their own
+    if (i >= VANILLA_MAXPLAYERS && W_CheckNumForName(namebuf) < 0)
+    {
+        faceback[i] = R_PlayerColorPatch(DEH_String("STFB0"), i);
+        continue;
+    }
+#endif
     callback(namebuf, &faceback[i]);
     }
 

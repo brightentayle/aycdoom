@@ -40,6 +40,7 @@
 #ifdef __LIBRETRO__
 #include <limits.h>
 #include "i_video.h" // [AYCDoom] I_MapRGB()
+#include "i_swap.h" // [AYCDoom] SHORT(), LONG()
 #include "st_stuff.h" // [AYCDoom] ST_Refresh()
 #endif
 
@@ -735,11 +736,38 @@ void R_DrawTLColumnLow (void)
 // Assumes a given structure of the PLAYPAL.
 // Could be read from a lump instead.
 //
+#ifdef __LIBRETRO__
+// [AYCDoom] The colors of players 5 to 8, which vanilla Doom does not have:
+// the green ramp (0x70 to 0x7f, light to dark) mapped to these colors of
+// PLAYPAL, light to dark as well.
+static const byte extra_player_ramps[MAXPLAYERS - VANILLA_MAXPLAYERS][16] =
+{
+    // 5: blue
+    { 0xc0, 0xc1, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7,
+      0xc8, 0xc9, 0xca, 0xcb, 0xcc, 0xcd, 0xce, 0xcf },
+    // 6: yellow (the bright yellows, then the golds; the darker ones turn
+    // orange)
+    { 0xe4, 0xe5, 0xe6, 0xe7, 0xa0, 0xa0, 0xa1, 0xa1,
+      0xa2, 0xa2, 0xa2, 0xa3, 0xa3, 0xa3, 0xa4, 0xa4 },
+    // 7: purple (the five magentas)
+    { 0xfa, 0xfa, 0xfa, 0xfb, 0xfb, 0xfb, 0xfc, 0xfc,
+      0xfc, 0xfd, 0xfd, 0xfd, 0xfe, 0xfe, 0xfe, 0xfe },
+    // 8: white (the light grays)
+    { 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57,
+      0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f },
+};
+#endif
+
 void R_InitTranslationTables (void)
 {
     int		i;
 	
+#ifdef __LIBRETRO__
+    // [AYCDoom] the colors of players 2 to 8
+    translationtables = Z_Malloc (256*(MAXPLAYERS-1), PU_STATIC, 0);
+#else
     translationtables = Z_Malloc (256*3, PU_STATIC, 0);
+#endif
     
     // translate just the 16 green colors
     for (i=0 ; i<256 ; i++)
@@ -750,15 +778,107 @@ void R_InitTranslationTables (void)
 	    translationtables[i] = 0x60 + (i&0xf);
 	    translationtables [i+256] = 0x40 + (i&0xf);
 	    translationtables [i+512] = 0x20 + (i&0xf);
+#ifdef __LIBRETRO__
+	    {
+		int j;
+
+		for (j = 0; j < MAXPLAYERS - VANILLA_MAXPLAYERS; j++)
+		{
+		    translationtables[i + 256 * (VANILLA_MAXPLAYERS - 1 + j)]
+			= extra_player_ramps[j][i & 0xf];
+		}
+	    }
+#endif
 	}
 	else
 	{
 	    // Keep all other colors as is.
 	    translationtables[i] = translationtables[i+256] 
 		= translationtables[i+512] = i;
+#ifdef __LIBRETRO__
+	    {
+		int j;
+
+		for (j = VANILLA_MAXPLAYERS - 1; j < MAXPLAYERS - 1; j++)
+		{
+		    translationtables[i + 256 * j] = i;
+		}
+	    }
+#endif
 	}
     }
 }
+
+#ifdef __LIBRETRO__
+byte *R_PlayerTranslation (int color)
+{
+    return (color >= 1 && color < MAXPLAYERS)
+         ? translationtables + 256 * (color - 1) : NULL;
+}
+
+// A patch of player 1's color (green) in the color of another player, made
+// once and kept: the face backgrounds of players 5 to 8.
+patch_t *R_PlayerColorPatch (const char *lumpname, int color)
+{
+    static struct
+    {
+        int lump;
+        int color;
+        patch_t *patch;
+    } made[2 * MAXPLAYERS];
+    static int nummade;
+    const byte *const table = R_PlayerTranslation(color);
+    const int lump = W_GetNumForName(lumpname);
+    const int length = W_LumpLength(lump);
+    byte *data;
+    patch_t *patch;
+    int width, x, i;
+
+    for (i = 0; i < nummade; i++)
+    {
+        if (made[i].lump == lump && made[i].color == color)
+        {
+            return made[i].patch;
+        }
+    }
+
+    data = Z_Malloc(length, PU_STATIC, NULL);
+    memcpy(data, W_CacheLumpNum(lump, PU_STATIC), length);
+    W_ReleaseLumpNum(lump);
+    patch = (patch_t *) data;
+
+    // Each column's posts: top delta, length, an unused byte, the pixels, an
+    // unused byte; 0xff ends the column.
+    width = SHORT(patch->width);
+
+    for (x = 0; table != NULL && x < width && 8 + 4 * x + 4 <= length; x++)
+    {
+        int ofs = LONG(patch->columnofs[x]);
+
+        while (ofs >= 0 && ofs < length && data[ofs] != 0xff)
+        {
+            const int count = ofs + 1 < length ? data[ofs + 1] : 0;
+
+            for (i = 0; i < count && ofs + 3 + i < length; i++)
+            {
+                data[ofs + 3 + i] = table[data[ofs + 3 + i]];
+            }
+
+            ofs += count + 4;
+        }
+    }
+
+    if (nummade < (int) arrlen(made))
+    {
+        made[nummade].lump = lump;
+        made[nummade].color = color;
+        made[nummade].patch = patch;
+        nummade++;
+    }
+
+    return patch;
+}
+#endif
 
 
 

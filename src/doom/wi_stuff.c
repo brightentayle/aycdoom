@@ -50,6 +50,7 @@
 #include "d_pwad.h" // [crispy] kex secret level
 #ifdef __LIBRETRO__
 #include "d_split.h"
+#include "hu_stuff.h" // [AYCDoom] hu_font[], for the tallies of 7 or 8
 
 // [AYCDoom] the players of a local game are all marked as "you"
 #define WI_IsMe(i) ((i) == me || D_SplitPlayerShown(i))
@@ -1117,6 +1118,127 @@ void WI_updateDeathmatchStats(void)
 
 
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Five to eight players: the tallies' rows (and the deathmatch
+// tally's columns) closer together, to fit the screen; the player
+// backgrounds, which then overlap, under the numbers.
+static int WI_NumPlayers(void)
+{
+    int i, n = 0;
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+	n += playeringame[i] != 0;
+    }
+
+    return n;
+}
+
+// A number centred on x, in as many digits as it needs: in the big digits,
+// or, when small, in the HUD font (centred on the big digits' height).
+static void WI_drawNumCentred(int x, int y, int n, boolean small)
+{
+    char buf[16];
+    const char *c;
+    int width = 0;
+
+    if (!small)
+    {
+	int digits = 1, t = n < 0 ? -n : n;
+
+	while (t >= 10)
+	{
+	    t /= 10;
+	    digits++;
+	}
+
+	WI_drawNum(x + digits * SHORT(num[0]->width) / 2, y, n, -1);
+	return;
+    }
+
+    M_snprintf(buf, sizeof(buf), "%d", n);
+
+    for (c = buf; *c; c++)
+    {
+	width += SHORT(hu_font[*c - HU_FONTSTART]->width);
+    }
+
+    x -= width / 2;
+    y += (SHORT(num[0]->height) - SHORT(hu_font['0' - HU_FONTSTART]->height)) / 2;
+
+    for (c = buf; *c; c++)
+    {
+	V_DrawPatch(x, y, hu_font[*c - HU_FONTSTART]);
+	x += SHORT(hu_font[*c - HU_FONTSTART]->width);
+    }
+}
+
+static void WI_drawDeathmatchStats8(void)
+{
+    const int n = WI_NumPlayers();
+    const int top = DM_MATRIXY;
+    const int pw = SHORT(p[0]->width);
+    // the columns, between the victims label and the total label
+    const int left = DM_VICTIMSX + SHORT(victims->width) + 2 + pw / 2;
+    const int right = DM_TOTALSX - SHORT(total->width) / 2 - 2 - pw / 2;
+    const int dx = MIN(DM_SPACINGX, (right - left) / (n - 1));
+    const int x0 = (left + right) / 2 - dx * (n - 1) / 2;
+    const int w = SHORT(num[0]->width);
+    // the rows, down to the bottom of the screen
+    const int dy = MIN(WI_SPACINGY,
+                       (ORIGHEIGHT - 2 - top - 10 - SHORT(num[0]->height)) / (n - 1));
+    // two big digits and a gap per column, or the small font
+    const boolean small = dx < 2 * w + 4;
+    int i, j, x, y;
+
+    // the players' backgrounds: across the top, down the left
+    for (i = 0, x = x0; i < MAXPLAYERS; i++)
+    {
+	if (playeringame[i])
+	{
+	    V_DrawPatch(x - SHORT(p[i]->width) / 2, top - WI_SPACINGY, p[i]);
+
+	    if (WI_IsMe(i))
+		V_DrawPatch(x - SHORT(p[i]->width) / 2, top - WI_SPACINGY, bstar);
+
+	    x += dx;
+	}
+    }
+
+    for (i = 0, y = top; i < MAXPLAYERS; i++)
+    {
+	if (playeringame[i])
+	{
+	    V_DrawPatch(DM_MATRIXX - SHORT(p[i]->width) / 2, y, p[i]);
+
+	    if (WI_IsMe(i))
+		V_DrawPatch(DM_MATRIXX - SHORT(p[i]->width) / 2, y, star);
+
+	    y += dy;
+	}
+    }
+
+    // the frags
+    for (i = 0, y = top + 10; i < MAXPLAYERS; i++)
+    {
+	if (!playeringame[i])
+	    continue;
+
+	for (j = 0, x = x0; j < MAXPLAYERS; j++)
+	{
+	    if (playeringame[j])
+	    {
+		WI_drawNumCentred(x, y, dm_frags[i][j], small);
+		x += dx;
+	    }
+	}
+
+	WI_drawNum(DM_TOTALSX + w, y, dm_totals[i], 2);
+	y += dy;
+    }
+}
+#endif
+
 void WI_drawDeathmatchStats(void)
 {
 
@@ -1139,6 +1261,14 @@ void WI_drawDeathmatchStats(void)
     
     V_DrawPatch(DM_KILLERSX, DM_KILLERSY, killers);
     V_DrawPatch(DM_VICTIMSX, DM_VICTIMSY, victims);
+
+#ifdef __LIBRETRO__
+    if (WI_NumPlayers() > VANILLA_MAXPLAYERS)
+    {
+	WI_drawDeathmatchStats8();
+	return;
+    }
+#endif
 
     // draw P?
     x = DM_MATRIXX + DM_SPACINGX;
@@ -1418,6 +1548,51 @@ void WI_drawNetgameStats(void)
 
     // draw stats
     y = NG_STATSY + SHORT(kills->height);
+
+#ifdef __LIBRETRO__
+    if (WI_NumPlayers() > VANILLA_MAXPLAYERS)
+    {
+	const int top = y;
+	const int dy = MIN(WI_SPACINGY,
+	                   (ORIGHEIGHT - 2 - top - 10 - SHORT(num[0]->height))
+	                   / (WI_NumPlayers() - 1));
+
+	// the players' backgrounds first, the numbers over them
+	for (i=0 ; i<MAXPLAYERS ; i++)
+	{
+	    if (!playeringame[i])
+		continue;
+
+	    x = NG_STATSX;
+	    V_DrawPatch(x-SHORT(p[i]->width), y, p[i]);
+
+	    if (WI_IsMe(i))
+		V_DrawPatch(x-SHORT(p[i]->width), y, star);
+
+	    y += dy;
+	}
+
+	y = top;
+
+	for (i=0 ; i<MAXPLAYERS ; i++)
+	{
+	    if (!playeringame[i])
+		continue;
+
+	    x = NG_STATSX + NG_SPACINGX;
+	    WI_drawPercent(x-pwidth, y+10, cnt_kills[i]);	x += NG_SPACINGX;
+	    WI_drawPercent(x-pwidth, y+10, cnt_items[i]);	x += NG_SPACINGX;
+	    WI_drawPercent(x-pwidth, y+10, cnt_secret[i]);	x += NG_SPACINGX;
+
+	    if (dofrags)
+		WI_drawNum(x, y+10, cnt_frags[i], -1);
+
+	    y += dy;
+	}
+
+	return;
+    }
+#endif
 
     for (i=0 ; i<MAXPLAYERS ; i++)
     {
@@ -1914,10 +2089,23 @@ static void WI_loadUnloadData(load_callback_t callback)
     {
 	// "1,2,3,4"
 	DEH_snprintf(name, 9, "STPB%d", i);
+#ifdef __LIBRETRO__
+	// [AYCDoom] players 5 to 8: player 1's in their color, unless the
+	// WAD has their own
+	if (i >= VANILLA_MAXPLAYERS && W_CheckNumForName(name) < 0)
+	    p[i] = R_PlayerColorPatch(DEH_String("STPB0"), i);
+	else
+#endif
         callback(name, &p[i]);
 
 	// "1,2,3,4"
 	DEH_snprintf(name, 9, "WIBP%d", i+1);
+#ifdef __LIBRETRO__
+	// [AYCDoom] not drawn; players 5 to 8 have none
+	if (i >= VANILLA_MAXPLAYERS && W_CheckNumForName(name) < 0)
+	    bp[i] = NULL;
+	else
+#endif
         callback(name, &bp[i]);
     }
 

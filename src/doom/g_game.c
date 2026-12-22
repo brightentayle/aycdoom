@@ -2245,6 +2245,15 @@ void G_DeathMatchSpawnPlayer (int playernum)
     } 
  
     // no good spot, so the player will probably get stuck 
+#ifdef __LIBRETRO__
+    // [AYCDoom] players 5 to 8 may have no start: the last spot tried
+    if (!playerstartsingame[playernum])
+    {
+	deathmatchstarts[i].type = playernum+1;
+	P_SpawnPlayer (&deathmatchstarts[i]);
+	return;
+    }
+#endif
     P_SpawnPlayer (&playerstarts[playernum]); 
 } 
 
@@ -3097,6 +3106,7 @@ G_DeferedInitNew
 
 void G_DoNewGame (void) 
 {
+    int i;
 #ifdef __LIBRETRO__
     // [AYCDoom] restarting or skipping a level keeps the players of the
     // game in progress; any other new game is single player (a local
@@ -3118,7 +3128,8 @@ void G_DoNewGame (void)
     deathmatch = false;
     // [crispy] reset game speed after demo fast-forward
     singletics = false;
-    playeringame[1] = playeringame[2] = playeringame[3] = 0;
+    for (i = 1; i < MAXPLAYERS; i++)
+	playeringame[i] = 0;
     // [crispy] do not reset -respawn, -fast and -nomonsters parameters
     /*
     respawnparm = false;
@@ -3627,7 +3638,12 @@ void G_BeginRecording (void)
         *demo_p++ = consoleplayer;
     }
 	 
+#ifdef __LIBRETRO__
+    // [AYCDoom] vanilla's four players (no demo records players 5 to 8)
+    for (i=0 ; i<VANILLA_MAXPLAYERS ; i++) 
+#else
     for (i=0 ; i<MAXPLAYERS ; i++) 
+#endif
 	*demo_p++ = playeringame[i]; 		 
 } 
  
@@ -3792,8 +3808,14 @@ void G_DoPlayDemo (void)
     netgame = false;
 #endif
         
+#ifdef __LIBRETRO__
+    // [AYCDoom] vanilla's four players
+    for (i=0 ; i<MAXPLAYERS ; i++) 
+	playeringame[i] = i < VANILLA_MAXPLAYERS ? *demo_p++ : false; 
+#else
     for (i=0 ; i<MAXPLAYERS ; i++) 
 	playeringame[i] = *demo_p++; 
+#endif
 
     if (playeringame[1] || M_CheckParm("-solo-net") > 0
                         || M_CheckParm("-netdemo") > 0)
@@ -4024,6 +4046,7 @@ static void G_AddDemoFooter(void)
 boolean G_CheckDemoStatus (void) 
 { 
     int             endtime; 
+    int             i;
 
     // [crispy] catch the last cmd to track joins
     ticcmd_t* cmd = last_cmd;
@@ -4053,7 +4076,8 @@ boolean G_CheckDemoStatus (void)
 	netdemo = false;
 	netgame = false;
 	deathmatch = false;
-	playeringame[1] = playeringame[2] = playeringame[3] = 0;
+	for (i = 1; i < MAXPLAYERS; i++)
+	    playeringame[i] = 0;
 	// [crispy] leave game parameters intact when continuing a demo
 	if (!demorecording)
 	{

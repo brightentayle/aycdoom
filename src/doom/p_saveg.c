@@ -40,6 +40,15 @@ int savegamelength;
 boolean savegame_error;
 static int restoretargets_fail;
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The player slots of the savegame being written or read:
+// vanilla's four, or eight in a game of players 5 to 8, whose savegames
+// have this version string instead (vanilla and Crispy Doom do not load
+// them).
+#define SAVEG_8P_VERSION "version %i 8p"
+static int saveg_slots = VANILLA_MAXPLAYERS;
+#endif
+
 // Get the filename of a temporary file to write the savegame to.  After
 // the file has been successfully saved, it will be renamed to the 
 // real file.
@@ -762,10 +771,18 @@ static void saveg_read_player_t(player_t *str)
     str->backpack = saveg_read32();
 
     // int frags[MAXPLAYERS];
+#ifdef __LIBRETRO__
+    // [AYCDoom] the savegame's player slots (saveg_slots)
+    for (i=0; i<MAXPLAYERS; ++i)
+    {
+        str->frags[i] = i < saveg_slots ? saveg_read32() : 0;
+    }
+#else
     for (i=0; i<MAXPLAYERS; ++i)
     {
         str->frags[i] = saveg_read32();
     }
+#endif
 
     // weapontype_t readyweapon;
     str->readyweapon = saveg_read_enum();
@@ -893,7 +910,12 @@ static void saveg_write_player_t(player_t *str)
     saveg_write32(str->backpack);
 
     // int frags[MAXPLAYERS];
+#ifdef __LIBRETRO__
+    // [AYCDoom] the savegame's player slots (saveg_slots)
+    for (i=0; i<saveg_slots; ++i)
+#else
     for (i=0; i<MAXPLAYERS; ++i)
+#endif
     {
         saveg_write32(str->frags[i]);
     }
@@ -1439,7 +1461,14 @@ void P_WriteSaveGameHeader(char *description)
         saveg_write8(0);
 
     memset(name, 0, sizeof(name));
+#ifdef __LIBRETRO__
+    // [AYCDoom] a game of players 5 to 8 is no vanilla savegame
+    saveg_slots = NUMPLAYERSLOTS;
+    M_snprintf(name, sizeof(name), saveg_slots > VANILLA_MAXPLAYERS
+               ? SAVEG_8P_VERSION : "version %i", G_VanillaVersionCode());
+#else
     M_snprintf(name, sizeof(name), "version %i", G_VanillaVersionCode());
+#endif
 
     for (i=0; i<VERSIONSIZE; ++i)
         saveg_write8(name[i]);
@@ -1448,7 +1477,11 @@ void P_WriteSaveGameHeader(char *description)
     saveg_write8(gameepisode);
     saveg_write8(gamemap);
 
+#ifdef __LIBRETRO__
+    for (i=0 ; i<saveg_slots ; i++) 
+#else
     for (i=0 ; i<MAXPLAYERS ; i++) 
+#endif
         saveg_write8(playeringame[i]);
 
     saveg_write8((leveltime >> 16) & 0xff);
@@ -1477,15 +1510,36 @@ boolean P_ReadSaveGameHeader(void)
 
     memset(vcheck, 0, sizeof(vcheck));
     M_snprintf(vcheck, sizeof(vcheck), "version %i", G_VanillaVersionCode());
+#ifdef __LIBRETRO__
+    saveg_slots = VANILLA_MAXPLAYERS;
+
+    if (strcmp(read_vcheck, vcheck) != 0)
+    {
+	// [AYCDoom] a savegame of players 5 to 8
+	memset(vcheck, 0, sizeof(vcheck));
+	M_snprintf(vcheck, sizeof(vcheck), SAVEG_8P_VERSION, G_VanillaVersionCode());
+
+	if (strcmp(read_vcheck, vcheck) != 0)
+	    return false;			// bad version 
+
+	saveg_slots = MAXPLAYERS;
+    }
+#else
     if (strcmp(read_vcheck, vcheck) != 0)
 	return false;				// bad version 
+#endif
 
     gameskill = saveg_read8();
     gameepisode = saveg_read8();
     gamemap = saveg_read8();
 
+#ifdef __LIBRETRO__
+    for (i=0 ; i<MAXPLAYERS ; i++) 
+	playeringame[i] = i < saveg_slots ? saveg_read8() : false;
+#else
     for (i=0 ; i<MAXPLAYERS ; i++) 
 	playeringame[i] = saveg_read8();
+#endif
 
     // get the times 
     a = saveg_read8();

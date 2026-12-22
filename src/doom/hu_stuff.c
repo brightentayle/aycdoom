@@ -86,6 +86,13 @@ const char *player_names[] =
     HUSTR_PLRINDIGO,
     HUSTR_PLRBROWN,
     HUSTR_PLRRED
+#ifdef __LIBRETRO__
+    // [AYCDoom] players 5 to 8
+    , "Blue: ",
+    "Yellow: ",
+    "Purple: ",
+    "White: "
+#endif
 };
 
 char			chat_char; // remove later.

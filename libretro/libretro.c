@@ -290,7 +290,7 @@ typedef struct
     int vanilla_savegame_limit;
     int vanilla_demo_limit;
 
-    // Skins: players 1 to 4
+    // Skins: players 1 to 8
     char skin[MAXLOCALPLAYERS][SKIN_NAME_LEN];
     int skin_doompal;
 
@@ -300,10 +300,11 @@ typedef struct
 
 static core_options_t options;
 
-// The skin options of players 1 to 4.
+// The skin options of players 1 to 8.
 static const char *const skin_option_keys[MAXLOCALPLAYERS] =
 {
     "aycdoom_skin", "aycdoom_skin_p2", "aycdoom_skin_p3", "aycdoom_skin_p4",
+    "aycdoom_skin_p5", "aycdoom_skin_p6", "aycdoom_skin_p7", "aycdoom_skin_p8",
 };
 
 static boolean IsSkinOption(const char *key)

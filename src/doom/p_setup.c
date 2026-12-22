@@ -522,15 +522,17 @@ static boolean PIT_CheckSpotPath (intercept_t *in)
     return true;
 }
 
-static boolean P_SpawnNextToPlayer1 (int playernum)
+// A spot next to player 'nextto' (one that could stand there and walk
+// there), for player 'playernum', who has no start.
+static boolean P_SpawnNextToPlayer (int playernum, int nextto)
 {
     static const int angles[] = { 180, 90, 270, 135, 225, 45, 315, 0 };
     static const int distances[] = { 48, 64, 96 };
-    mobj_t *const mo1 = players[0].mo;
-    const mapthing_t *const start = &playerstarts[0];
+    mobj_t *const mo1 = players[nextto].mo;
+    const mapthing_t *const start = &playerstarts[nextto];
     unsigned int d, a;
 
-    if (mo1 == NULL)
+    if (mo1 == NULL || mo1->player == NULL)
     {
         return false;
     }
@@ -572,6 +574,23 @@ static boolean P_SpawnNextToPlayer1 (int playernum)
             playerstarts[playernum] = spot;
             P_SpawnPlayer(&spot);
 
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Next to player 1, or else next to another player before this one (the
+// more players, the more room is needed).
+static boolean P_SpawnNextToPlayers (int playernum)
+{
+    int i;
+
+    for (i = 0; i < playernum; i++)
+    {
+        if (playeringame[i] && P_SpawnNextToPlayer(playernum, i))
+        {
             return true;
         }
     }
@@ -650,13 +669,13 @@ void P_LoadThings (int lump)
             {
 #ifdef __LIBRETRO__
                 if (LOCALGAME && i > 0 && player1start
-                 && P_SpawnNextToPlayer1(i))
+                 && P_SpawnNextToPlayers(i))
                 {
                     continue;
                 }
                 if (LOCALGAME && i > 0)
                 {
-                    I_Error("P_LoadThings: Player %d start missing, and no room next to player 1", i + 1);
+                    I_Error("P_LoadThings: Player %d start missing, and no room next to the other players", i + 1);
                 }
 #endif
                 I_Error("P_LoadThings: Player %d start missing (vanilla crashes here)", i + 1);

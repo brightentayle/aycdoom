@@ -669,7 +669,12 @@ P_SpawnMobjSafe
     if (gameskill != sk_nightmare)
 	mobj->reactiontime = info->reactiontime;
     
+#ifdef __LIBRETRO__
+    // [AYCDoom] vanilla's four unless players 5 to 8 play (demos keep in step)
+    mobj->lastlook = safe ? Crispy_Random () % NUMPLAYERSLOTS : P_Random () % NUMPLAYERSLOTS;
+#else
     mobj->lastlook = safe ? Crispy_Random () % MAXPLAYERS : P_Random () % MAXPLAYERS;
+#endif
     // do not set the state with P_SetMobjState,
     // because action routines can not be called yet
     st = &states[safe ? P_LatestSafeState(info->spawnstate) : info->spawnstate];
@@ -914,7 +919,12 @@ void P_SpawnPlayer (mapthing_t* mthing)
     mobj	= P_SpawnMobj (x,y,z, MT_PLAYER);
 
     // set color translations for player sprites
+#ifdef __LIBRETRO__
+    // [AYCDoom] players 5 to 8: R_MobjColor(), by mobj->skinplayer
+    if (mthing->type > 1 && mthing->type <= VANILLA_MAXPLAYERS)
+#else
     if (mthing->type > 1)		
+#endif
 	mobj->flags |= (mthing->type-1)<<MF_TRANSSHIFT;
 		
     mobj->angle	= ANG45 * (mthing->angle/45);
@@ -991,6 +1001,27 @@ void P_SpawnMapThing (mapthing_t* mthing)
         return;
     }
 	
+#ifdef __LIBRETRO__
+    // [AYCDoom] the starts of players 5 to 8 (thing types 4001 to 4004, as
+    // in ZDoom), only of a game they play in; else nothing
+    if (mthing->type >= 4001 && mthing->type <= 4004)
+    {
+	mapthing_t start = *mthing;
+
+	start.type = VANILLA_MAXPLAYERS + 1 + mthing->type - 4001;
+
+	if (playeringame[start.type-1])
+	{
+	    playerstarts[start.type-1] = start;
+	    playerstartsingame[start.type-1] = true;
+	    if (!deathmatch)
+		P_SpawnPlayer (&start);
+	}
+
+	return;
+    }
+#endif
+
     // check for players specially
     if (mthing->type <= 4)
     {
