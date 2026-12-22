@@ -241,6 +241,14 @@ keyboard and mouse off, should they get in the way; only player 1 reads them.
 All of these can be reassigned in Quick Menu > Controls > Port 1 Controls,
 which lists them by name: a controller without sticks or extra shoulder
 buttons (SNES-style) can move Fire, Run and the rest to the buttons it has.
+The sticks' directions are in that list too (Strafe Left / Right, Move
+Forward / Backward, Turn Left / Right, Look Up / Down), and a button
+assigned to one of them acts as the stick pushed all the way: assigned to
+the left stick's left and right (Left Analog X- and X+), L1 and R1 strafe
+left and right at the speed of the keyboard's strafe keys (with Gamepad
+Movement Sensitivity at 10), once Quick Save and Quick Load are moved off
+them.
+
 Jumping and free look are off by default, as in Crispy Doom: turn on the
 core options Gameplay > "Allow Jumping" and Input > "Allow Free Look".
 
