@@ -141,24 +141,6 @@ static struct retro_core_option_v2_category option_cats_us[] =
         { NULL, NULL }, \
     }
 
-// The actions of the extra gamepad buttons (L2, R2, L3, R3).
-#define OPT_PAD_ACTIONS \
-    { \
-        { "unmapped",          "Unmapped" }, \
-        { "run",               "Run" }, \
-        { "toggle_always_run", "Toggle Always Run" }, \
-        { "jump",              "Jump" }, \
-        { "center_view",       "Center View" }, \
-        { "quick_save",        "Quick Save" }, \
-        { "quick_load",        "Quick Load" }, \
-        { NULL, NULL }, \
-    }
-
-#define PAD_EXTRA_INFO \
-    " Its action then appears under that name in Quick Menu > " \
-    "Controls, where it can be moved to any button. SNES-style " \
-    "controllers have no such button."
-
 #define OPT_ACCELERATION \
     { \
         { "1.0", NULL }, { "1.5", NULL }, { "2.0", NULL }, { "2.5", NULL }, \
@@ -906,50 +888,6 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "input",
         OPT_DISABLED_ENABLED,
         "disabled"
-    },
-    {
-        "aycdoom_pad_l2",
-        "Input > Gamepad L2 Button",
-        "Gamepad L2 Button",
-        "What the L2 button does, for players 1 to 4."
-        PAD_EXTRA_INFO,
-        NULL,
-        "input",
-        OPT_PAD_ACTIONS,
-        "run"
-    },
-    {
-        "aycdoom_pad_r2",
-        "Input > Gamepad R2 Button",
-        "Gamepad R2 Button",
-        "What the R2 button does, for players 1 to 4."
-        PAD_EXTRA_INFO,
-        NULL,
-        "input",
-        OPT_PAD_ACTIONS,
-        "unmapped"
-    },
-    {
-        "aycdoom_pad_l3",
-        "Input > Gamepad L3 Button",
-        "Gamepad L3 Button",
-        "What the L3 button does, for players 1 to 4."
-        PAD_EXTRA_INFO,
-        NULL,
-        "input",
-        OPT_PAD_ACTIONS,
-        "toggle_always_run"
-    },
-    {
-        "aycdoom_pad_r3",
-        "Input > Gamepad R3 Button",
-        "Gamepad R3 Button",
-        "What the R3 button does, for players 1 to 4."
-        PAD_EXTRA_INFO,
-        NULL,
-        "input",
-        OPT_PAD_ACTIONS,
-        "unmapped"
     },
     {
         "aycdoom_mouse_vertical",

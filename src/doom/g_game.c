@@ -1084,6 +1084,11 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
         D_SplitToggleAutomap(playernum);
     }
 
+    if (pressed & LP_MESSAGE)
+    {
+        D_SplitRefreshMessage(playernum);
+    }
+
     strafe = (pad->held & LP_STRAFE) != 0;
     speed = autorun[playernum] ^ ((pad->held & LP_RUN) != 0);
 
@@ -1126,17 +1131,6 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
         side += FixedMul(sidemove[speed], value);
     }
 
-    // The strafe left and strafe right buttons.
-    if (pad->held & LP_STRAFELEFT)
-    {
-        side -= sidemove[speed];
-    }
-
-    if (pad->held & LP_STRAFERIGHT)
-    {
-        side += sidemove[speed];
-    }
-
     // Looking up and down, centering the view.
     if (crispy->freelook)
     {
@@ -1149,8 +1143,7 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
             look = -FixedMul(2, value);
             lookctrl[playernum] += ticdup;
         }
-        else if ((pressed & LP_CENTERVIEW) || (pad->held & LP_CENTERVIEW)
-              || (crispy->freelook == FREELOOK_SPRING && lookctrl[playernum]))
+        else if (crispy->freelook == FREELOOK_SPRING && lookctrl[playernum])
         {
             look = TOCENTER;
             lookctrl[playernum] = 0;

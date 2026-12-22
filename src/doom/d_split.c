@@ -363,6 +363,16 @@ void D_SplitTicker(void)
     }
 }
 
+void D_SplitRefreshMessage(int playernum)
+{
+    splitmessage_t *const m = &messages[playernum];
+
+    if (m->text[0] != '\0')
+    {
+        m->tics = HU_MSGTIMEOUT;
+    }
+}
+
 //
 // The HUD of a view: the status bar's numbers, keys and face, drawn in
 // the corners of the view (320x200 coordinates).

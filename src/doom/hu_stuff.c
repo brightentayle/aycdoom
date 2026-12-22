@@ -1368,6 +1368,13 @@ boolean HU_Responder(event_t *ev)
 	{
 	    message_on = true;
 	    message_counter = HU_MSGTIMEOUT;
+#ifdef __LIBRETRO__
+	    // [AYCDoom] in split views, player 1's (or the first view's)
+	    if (D_SplitActive())
+	    {
+		D_SplitRefreshMessage(D_SplitFirstPlayer());
+	    }
+#endif
 	    eatkey = true;
 	}
 #ifdef __LIBRETRO__

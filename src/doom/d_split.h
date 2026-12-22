@@ -78,11 +78,9 @@ enum
     LP_JUMP       = 1 << 4,
     LP_PREVWEAPON = 1 << 5,
     LP_NEXTWEAPON = 1 << 6,
-    LP_CENTERVIEW = 1 << 7,
+    LP_MESSAGE    = 1 << 7,  // show the last message again
     LP_AUTORUN    = 1 << 8,
     LP_AUTOMAP    = 1 << 9,
-    LP_STRAFELEFT = 1 << 10,
-    LP_STRAFERIGHT = 1 << 11,
 };
 
 typedef struct
@@ -132,6 +130,9 @@ void D_SplitLeave(void);
 // when a level starts.
 void D_SplitStart(void);
 void D_SplitTicker(void);
+
+// Shows a player's last message again (Show Last Message).
+void D_SplitRefreshMessage(int playernum);
 
 // Automap of a player on the split screen (automapactive: any of them has
 // one open).
