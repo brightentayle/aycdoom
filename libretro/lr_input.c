@@ -71,7 +71,13 @@ static boolean have_bitmasks;
 static boolean pad_enabled = true;
 static boolean kbm_enabled = true;
 
-lr_input_options_t lr_input_options = { 15, false, true };
+lr_input_options_t lr_input_options =
+{
+    15, false, true,
+    // L2: Run, R2: unmapped, L3: Toggle Always Run, R3: unmapped
+    { LR_PADACT_RUN, LR_PADACT_UNMAPPED,
+      LR_PADACT_TOGGLE_ALWAYS_RUN, LR_PADACT_UNMAPPED },
+};
 
 //
 // Variables of the SDL input module, bound to the configuration file.
@@ -672,6 +678,8 @@ enum
     VB_MENU       = 6,
     VB_AUTOMAP    = 7,
     VB_JUMP       = 8,
+    VB_STRAFELEFT = 9,
+    VB_STRAFERIGHT = 10,
 };
 
 #define PAD_BIT(id) (1u << (id))
@@ -701,12 +709,29 @@ typedef struct
     int held_key;
 } padkey_t;
 
-static padkey_t padkeys[] =
+// The extra buttons (L2, R2, L3, R3): their actions that are key presses
+// (SetPadKeyBindings), in the order of lr_input_options.extra[].
+static padkey_t padkeys[LR_NUM_EXTRA_BUTTONS] =
 {
-    { RETRO_DEVICE_ID_JOYPAD_L2, &key_speed,          0 }, // Run (hold)
-    { RETRO_DEVICE_ID_JOYPAD_X,  &key_lookcenter,     0 }, // Center view
-    { RETRO_DEVICE_ID_JOYPAD_L3, &key_toggleautorun,  0 }, // Toggle always run
+    { RETRO_DEVICE_ID_JOYPAD_L2, &key_speed,         0 }, // Run
+    { RETRO_DEVICE_ID_JOYPAD_R2, NULL,               0 },
+    { RETRO_DEVICE_ID_JOYPAD_L3, &key_toggleautorun, 0 }, // Toggle Always Run
+    { RETRO_DEVICE_ID_JOYPAD_R3, NULL,               0 },
 };
+
+// The key an optional action presses (NULL: none, or not a key).
+static int *PadActionKey(lr_padaction_t action)
+{
+    switch (action)
+    {
+        case LR_PADACT_RUN:               return &key_speed;
+        case LR_PADACT_TOGGLE_ALWAYS_RUN: return &key_toggleautorun;
+        case LR_PADACT_CENTER_VIEW:       return &key_lookcenter;
+        case LR_PADACT_QUICK_SAVE:        return &key_menu_qsave;
+        case LR_PADACT_QUICK_LOAD:        return &key_menu_qload;
+        default:                          return NULL;
+    }
+}
 
 static void ReadPad(unsigned port, padstate_t *state)
 {
@@ -783,7 +808,8 @@ static void UpdatePadKeys(boolean active)
     for (i = 0; i < arrlen(padkeys); ++i)
     {
         padkey_t *pk = &padkeys[i];
-        boolean pressed = active && PadPressed(pk->pad_id);
+        boolean pressed = active && pk->key_binding != NULL
+                       && PadPressed(pk->pad_id);
 
         if (pressed && pk->held_key == 0)
         {
@@ -813,6 +839,46 @@ static void UpdatePadKeys(boolean active)
             }
         }
     }
+}
+
+// Points the extra buttons at the keys of their actions (core options),
+// letting go of a key that a button holds for its former action.
+static void SetPadKeyBindings(void)
+{
+    size_t i;
+
+    for (i = 0; i < arrlen(padkeys); ++i)
+    {
+        padkey_t *pk = &padkeys[i];
+        int *binding = PadActionKey(lr_input_options.extra[i]);
+
+        if (binding != pk->key_binding && pk->held_key != 0)
+        {
+            int key = pk->held_key;
+
+            pk->held_key = 0;
+
+            if (!keydown[key] && !PadHoldsKey(key))
+            {
+                PostKey(ev_keyup, key, 0);
+            }
+        }
+
+        pk->key_binding = binding;
+    }
+}
+
+// A key pressed and let go at once (quick save and quick load from the
+// gamepads of players 2 to 4), unless the keyboard or a button holds it.
+static void TapKey(int key)
+{
+    if (key <= 0 || key >= NUM_DOOM_KEYS || keydown[key] || PadHoldsKey(key))
+    {
+        return;
+    }
+
+    PostKey(ev_keydown, key, 0);
+    PostKey(ev_keyup, key, 0);
 }
 
 static void LatchPadButtons(void)
@@ -901,14 +967,28 @@ static void PostGamepadEvent(void)
     }
     else
     {
-        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_R2)) vbuttons |= 1u << VB_FIRE;
-        // B: Use / Strafe On, one button for both (it uses when pressed,
-        // and strafes while held).
-        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_B))
+        int i;
+
+        // A layout for SNES-style controllers: B fires, Y is Use / Strafe
+        // On (it uses when pressed, and strafes while held), X and A
+        // cycle the weapons, L and R strafe.
+        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_B))  vbuttons |= 1u << VB_FIRE;
+        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_Y))
             vbuttons |= (1u << VB_USE) | (1u << VB_STRAFE);
-        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_A))  vbuttons |= 1u << VB_JUMP;
-        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_L))  vbuttons |= 1u << VB_PREVWEAPON;
-        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_R))  vbuttons |= 1u << VB_NEXTWEAPON;
+        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_X))  vbuttons |= 1u << VB_PREVWEAPON;
+        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_A))  vbuttons |= 1u << VB_NEXTWEAPON;
+        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_L))  vbuttons |= 1u << VB_STRAFELEFT;
+        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_R))  vbuttons |= 1u << VB_STRAFERIGHT;
+
+        // The extra buttons' optional actions that are no key presses.
+        for (i = 0; i < LR_NUM_EXTRA_BUTTONS; i++)
+        {
+            if (lr_input_options.extra[i] == LR_PADACT_JUMP
+             && PadPressed(padkeys[i].pad_id))
+            {
+                vbuttons |= 1u << VB_JUMP;
+            }
+        }
 
         // Turning (right stick X, D-pad left/right), moving (left stick Y,
         // D-pad up/down), strafing (left stick X), looking (right stick Y).
@@ -973,6 +1053,7 @@ static void UpdateLocalPad(int player)
     const uint32_t pressed = buttons & ~lport->prev_buttons;
     unsigned int held = 0;
     fixed_t dpad_x = 0, dpad_y = 0;
+    int i;
 
 #define HELD(id)    ((buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_ ## id)) != 0)
 #define PRESSED(id) ((pressed & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_ ## id)) != 0)
@@ -993,17 +1074,44 @@ static void UpdateLocalPad(int player)
     }
 
     // The same buttons as player 1's gamepad.
-    if (HELD(R2))  held |= LP_FIRE;
-    if (HELD(B))   held |= LP_USE | LP_STRAFE;  // Use / Strafe On
-    if (HELD(L2))  held |= LP_RUN;
-    if (HELD(A))   held |= LP_JUMP;
-    if (HELD(X))   held |= LP_CENTERVIEW;
+    if (HELD(B))   held |= LP_FIRE;
+    if (HELD(Y))   held |= LP_USE | LP_STRAFE;  // Use / Strafe On
+    if (HELD(L))   held |= LP_STRAFELEFT;
+    if (HELD(R))   held |= LP_STRAFERIGHT;
 
-    if (PRESSED(L))      lp->pressed |= LP_PREVWEAPON;
-    if (PRESSED(R))      lp->pressed |= LP_NEXTWEAPON;
-    if (PRESSED(X))      lp->pressed |= LP_CENTERVIEW;
-    if (PRESSED(L3))     lp->pressed |= LP_AUTORUN;
+    if (PRESSED(X))      lp->pressed |= LP_PREVWEAPON;
+    if (PRESSED(A))      lp->pressed |= LP_NEXTWEAPON;
     if (PRESSED(SELECT)) lp->pressed |= LP_AUTOMAP;
+
+    // The extra buttons' optional actions.
+    for (i = 0; i < LR_NUM_EXTRA_BUTTONS; i++)
+    {
+        const uint32_t bit = PAD_BIT(padkeys[i].pad_id);
+        const lr_padaction_t action = lr_input_options.extra[i];
+
+        switch (action)
+        {
+            case LR_PADACT_RUN:
+                if (buttons & bit) held |= LP_RUN;
+                break;
+            case LR_PADACT_TOGGLE_ALWAYS_RUN:
+                if (pressed & bit) lp->pressed |= LP_AUTORUN;
+                break;
+            case LR_PADACT_JUMP:
+                if (buttons & bit) held |= LP_JUMP;
+                break;
+            case LR_PADACT_CENTER_VIEW:
+                if (buttons & bit) held |= LP_CENTERVIEW;
+                if (pressed & bit) lp->pressed |= LP_CENTERVIEW;
+                break;
+            case LR_PADACT_QUICK_SAVE:
+            case LR_PADACT_QUICK_LOAD:
+                if (pressed & bit) TapKey(*PadActionKey(action));
+                break;
+            default:
+                break;
+        }
+    }
 
     if (HELD(UP))    dpad_y -= FRACUNIT;
     if (HELD(DOWN))  dpad_y += FRACUNIT;
@@ -1114,8 +1222,8 @@ static void SetJoystickBindings(void)
     joybmenu = VB_MENU;
     joybautomap = VB_AUTOMAP;
     joybjump = VB_JUMP;
-    joybstrafeleft = -1;
-    joybstraferight = -1;
+    joybstrafeleft = VB_STRAFELEFT;
+    joybstraferight = VB_STRAFERIGHT;
 
     // joyb_speed doubles as the "always run" switch; keep that state.
     if (joybspeed < DOOM_MAX_JOY_BUTTONS)
@@ -1294,6 +1402,107 @@ void LR_InputSetDevice(unsigned port, unsigned device)
     }
 }
 
+// The names of the optional actions in Quick Menu > Controls.
+static const char *PadActionName(lr_padaction_t action)
+{
+    switch (action)
+    {
+        case LR_PADACT_RUN:               return "Run";
+        case LR_PADACT_TOGGLE_ALWAYS_RUN: return "Toggle Always Run";
+        case LR_PADACT_JUMP:              return "Jump";
+        case LR_PADACT_CENTER_VIEW:       return "Center View";
+        case LR_PADACT_QUICK_SAVE:        return "Quick Save";
+        case LR_PADACT_QUICK_LOAD:        return "Quick Load";
+        default:                          return NULL;
+    }
+}
+
+// The extra buttons' actions that the Controls menu names.
+static lr_padaction_t described_extra[LR_NUM_EXTRA_BUTTONS];
+
+// The names of the buttons in Quick Menu > Controls, the same for all 16
+// ports: the extra buttons (L2, R2, L3, R3) are named after the actions
+// their core options give them, and left out while unmapped.
+static void SetInputDescriptors(void)
+{
+    enum { FIXED_DESCRIPTORS = 16 };
+    static const struct
+    {
+        unsigned device, index, id;
+        const char *description;
+    } fixed[FIXED_DESCRIPTORS] =
+    {
+#define DESC(id, text) \
+    { RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_ ## id, text }
+#define ADESC(index, axis, text) \
+    { RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_ ## index, \
+      RETRO_DEVICE_ID_ANALOG_ ## axis, text }
+        DESC(UP,     "Move Forward"),
+        DESC(DOWN,   "Move Backward"),
+        DESC(LEFT,   "Turn Left"),
+        DESC(RIGHT,  "Turn Right"),
+        DESC(B,      "Fire"),
+        DESC(Y,      "Use / Strafe On"),
+        DESC(X,      "Previous Weapon"),
+        DESC(A,      "Next Weapon"),
+        DESC(L,      "Strafe Left"),
+        DESC(R,      "Strafe Right"),
+        DESC(SELECT, "Automap"),
+        DESC(START,  "Menu"),
+        ADESC(LEFT,  X, "Strafe Left / Right"),
+        ADESC(LEFT,  Y, "Move Forward / Backward"),
+        ADESC(RIGHT, X, "Turn Left / Right"),
+        ADESC(RIGHT, Y, "Look Up / Down"),
+#undef DESC
+#undef ADESC
+    };
+    static struct retro_input_descriptor
+        descriptors[LR_MAX_PORTS * (FIXED_DESCRIPTORS + LR_NUM_EXTRA_BUTTONS) + 1];
+    size_t n = 0;
+    unsigned port;
+    int i;
+
+    for (port = 0; port < LR_MAX_PORTS; port++)
+    {
+        for (i = 0; i < FIXED_DESCRIPTORS; i++)
+        {
+            struct retro_input_descriptor *d = &descriptors[n++];
+
+            d->port = port;
+            d->device = fixed[i].device;
+            d->index = fixed[i].index;
+            d->id = fixed[i].id;
+            d->description = fixed[i].description;
+        }
+
+        for (i = 0; i < LR_NUM_EXTRA_BUTTONS; i++)
+        {
+            const char *name = PadActionName(lr_input_options.extra[i]);
+            struct retro_input_descriptor *d;
+
+            if (name == NULL)
+            {
+                continue;
+            }
+
+            d = &descriptors[n++];
+            d->port = port;
+            d->device = RETRO_DEVICE_JOYPAD;
+            d->index = 0;
+            d->id = padkeys[i].pad_id;
+            d->description = name;
+        }
+    }
+
+    memset(&descriptors[n], 0, sizeof(descriptors[n]));
+    memcpy(described_extra, lr_input_options.extra, sizeof(described_extra));
+
+    if (lr_environ_cb != NULL)
+    {
+        lr_environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, descriptors);
+    }
+}
+
 void LR_InputRegisterControls(void)
 {
     // The keyboard and the mouse are no device type: player one always
@@ -1318,50 +1527,8 @@ void LR_InputRegisterControls(void)
         { NULL, 0 },
     };
 
-#define DESC(port, id, text) \
-    { port, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_ ## id, text }
-#define ADESC(port, index, axis, text) \
-    { port, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_ ## index, \
-      RETRO_DEVICE_ID_ANALOG_ ## axis, text }
-#define PORT_DESCRIPTORS(port) \
-        DESC(port, UP,     "Move Forward"), \
-        DESC(port, DOWN,   "Move Backward"), \
-        DESC(port, LEFT,   "Turn Left"), \
-        DESC(port, RIGHT,  "Turn Right"), \
-        DESC(port, B,      "Use / Strafe On"), \
-        DESC(port, A,      "Jump (menu: back)"), \
-        DESC(port, X,      "Center View"), \
-        DESC(port, SELECT, "Automap"), \
-        DESC(port, START,  "Menu"), \
-        DESC(port, L,      "Previous Weapon"), \
-        DESC(port, R,      "Next Weapon"), \
-        DESC(port, L2,     "Run (hold)"), \
-        DESC(port, R2,     "Fire"), \
-        DESC(port, L3,     "Toggle Always Run"), \
-        ADESC(port, LEFT,  X, "Strafe Left / Right"), \
-        ADESC(port, LEFT,  Y, "Move Forward / Backward"), \
-        ADESC(port, RIGHT, X, "Turn Left / Right"), \
-        ADESC(port, RIGHT, Y, "Look Up / Down")
-
-    static const struct retro_input_descriptor descriptors[] =
-    {
-        PORT_DESCRIPTORS(0),  PORT_DESCRIPTORS(1),
-        PORT_DESCRIPTORS(2),  PORT_DESCRIPTORS(3),
-        PORT_DESCRIPTORS(4),  PORT_DESCRIPTORS(5),
-        PORT_DESCRIPTORS(6),  PORT_DESCRIPTORS(7),
-        PORT_DESCRIPTORS(8),  PORT_DESCRIPTORS(9),
-        PORT_DESCRIPTORS(10), PORT_DESCRIPTORS(11),
-        PORT_DESCRIPTORS(12), PORT_DESCRIPTORS(13),
-        PORT_DESCRIPTORS(14), PORT_DESCRIPTORS(15),
-        { 0, 0, 0, 0, NULL },
-    };
-
-#undef DESC
-#undef ADESC
-#undef PORT_DESCRIPTORS
-
     lr_environ_cb(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, (void *) ports);
-    lr_environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, (void *) descriptors);
+    SetInputDescriptors();
 
     have_bitmasks = lr_environ_cb(RETRO_ENVIRONMENT_GET_INPUT_BITMASKS, NULL);
 }
@@ -1694,6 +1861,14 @@ void LR_InputTakeHeldState(void)
 void LR_InputApplyOptions(void)
 {
     SetJoystickBindings();
+    SetPadKeyBindings();
+
+    // The Controls menu names what the extra buttons now do.
+    if (memcmp(described_extra, lr_input_options.extra,
+               sizeof(described_extra)) != 0)
+    {
+        SetInputDescriptors();
+    }
 
     if (lr_input_options.keyboard_mouse != kbm_enabled)
     {

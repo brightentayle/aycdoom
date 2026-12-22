@@ -275,6 +275,7 @@ typedef struct
     int pad_turn_speed;
     int pad_look_speed;
     int pad_invert_look;
+    lr_padaction_t pad_extra[LR_NUM_EXTRA_BUTTONS];
     int mouse_vertical;
     int mouse_dclick_use;
     float mouse_accel;
@@ -377,6 +378,28 @@ static int OptionInt(const char *key)
     return atoi(OptionValue(key));
 }
 
+// The action of an extra gamepad button (OPT_PAD_ACTIONS).
+static lr_padaction_t PadActionOption(const char *key)
+{
+    static const char *const values[LR_NUM_PADACTS] =
+    {
+        "unmapped", "run", "toggle_always_run", "jump", "center_view",
+        "quick_save", "quick_load",
+    };
+    const char *value = OptionValue(key);
+    int i;
+
+    for (i = 0; i < LR_NUM_PADACTS; i++)
+    {
+        if (!strcmp(value, values[i]))
+        {
+            return (lr_padaction_t) i;
+        }
+    }
+
+    return LR_PADACT_UNMAPPED;
+}
+
 static void ReadCoreOptions(core_options_t *o)
 {
     const char *value;
@@ -435,6 +458,10 @@ static void ReadCoreOptions(core_options_t *o)
     o->pad_turn_speed = BETWEEN(0, 20, OptionInt("aycdoom_pad_turn_speed"));
     o->pad_look_speed = BETWEEN(0, 20, OptionInt("aycdoom_pad_look_speed"));
     o->pad_invert_look = OptionEnabled("aycdoom_pad_invert_look");
+    o->pad_extra[LR_EXTRA_L2] = PadActionOption("aycdoom_pad_l2");
+    o->pad_extra[LR_EXTRA_R2] = PadActionOption("aycdoom_pad_r2");
+    o->pad_extra[LR_EXTRA_L3] = PadActionOption("aycdoom_pad_l3");
+    o->pad_extra[LR_EXTRA_R3] = PadActionOption("aycdoom_pad_r3");
     o->mouse_vertical = OptionEnabled("aycdoom_mouse_vertical");
     o->mouse_dclick_use = OptionEnabled("aycdoom_mouse_dclick_use");
     o->mouse_accel = (float) atof(OptionValue("aycdoom_mouse_accel"));
@@ -512,6 +539,8 @@ static void ApplySimpleOptions(const core_options_t *o)
     lr_input_options.deadzone = o->pad_deadzone;
     lr_input_options.invert_look = o->pad_invert_look;
     lr_input_options.keyboard_mouse = o->keyboard_mouse;
+    memcpy(lr_input_options.extra, o->pad_extra,
+           sizeof(lr_input_options.extra));
 
     novert = !o->mouse_vertical;
     dclick_use = o->mouse_dclick_use;

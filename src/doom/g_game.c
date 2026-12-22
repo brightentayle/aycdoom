@@ -1126,6 +1126,17 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
         side += FixedMul(sidemove[speed], value);
     }
 
+    // The strafe left and strafe right buttons.
+    if (pad->held & LP_STRAFELEFT)
+    {
+        side -= sidemove[speed];
+    }
+
+    if (pad->held & LP_STRAFERIGHT)
+    {
+        side += sidemove[speed];
+    }
+
     // Looking up and down, centering the view.
     if (crispy->freelook)
     {

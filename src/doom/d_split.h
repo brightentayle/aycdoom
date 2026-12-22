@@ -81,6 +81,8 @@ enum
     LP_CENTERVIEW = 1 << 7,
     LP_AUTORUN    = 1 << 8,
     LP_AUTOMAP    = 1 << 9,
+    LP_STRAFELEFT = 1 << 10,
+    LP_STRAFERIGHT = 1 << 11,
 };
 
 typedef struct

@@ -225,20 +225,34 @@ keyboard and mouse off, should they get in the way; only player 1 reads them.
 | Left stick | | Move and strafe |
 | Right stick | | Turn; up/down: look (with Free Look) |
 | D-Pad | | Up/down: move, left/right: turn; menu navigation |
-| R2 | RT / R2 | Fire |
-| B | A / Cross | Use / Strafe On: opens doors when pressed, strafes while held; in menus: select |
-| A | B / Circle | Jump (with Jumping allowed); in menus: back |
-| X | Y / Triangle | Center view (with Free Look) |
-| L2 | LT / L2 | Run while held |
-| L1 / R1 | LB / RB, L1 / R1 | Previous / next weapon |
+| B | A / Cross | Fire; in menus: select |
+| Y | X / Square | Use / Strafe On: opens doors when pressed, strafes while held |
+| X | Y / Triangle | Previous weapon |
+| A | B / Circle | Next weapon; in menus: back |
+| L1 / R1 | LB / RB, L1 / R1 | Strafe left / right |
+| L2 | LT / L2 | Run (while held) |
 | L3 | Left stick click | Toggle always run |
+| R2, R3 | RT / R2, right stick click | Unmapped |
 | Select | View / Share | Automap |
 | Start | Menu / Options | Game menu |
 
-All of these can be reassigned in Quick Menu > Controls > Port 1 Controls,
-which lists them by name. Jumping and free look are off by default, as in
-Crispy Doom: turn on the core options Gameplay > "Allow Jumping" and Input >
-"Allow Free Look".
+The layout fits SNES-style controllers, which have no sticks, L2, R2, L3 or
+R3. What those four buttons do is set by the core options Input > "Gamepad
+L2 Button", "Gamepad R2 Button", "Gamepad L3 Button" and "Gamepad R3
+Button": Unmapped, Run, Toggle Always Run, Jump, Center View, Quick Save or
+Quick Load. By default L2 runs, L3 toggles always run, and R2 and R3 do
+nothing, so Jump, Center View, Quick Save and Quick Load have no button
+until one of these options gives them one.
+
+All of the actions can be reassigned in Quick Menu > Controls > Port 1
+Controls, which lists them by name, the extra buttons' under the actions
+their core options give them (an unmapped one is not listed). Jumping and
+free look are off by default, as in Crispy Doom: turn on the core options
+Gameplay > "Allow Jumping" and Input > "Allow Free Look".
+
+Quick Save first opens Save Game to pick a slot (B on a slot saves at once),
+then saves there straight away; Quick Load loads that slot (or first opens
+Load Game to pick one), as F6 and F9 do on the keyboard.
 
 ### Keyboard and mouse
 
@@ -256,9 +270,9 @@ Input > "Auto Enable 'Game Focus' Mode" set to ON turns it on whenever content
 starts ("Detect" does not, as the core polls the keyboard rather than
 registering a keyboard callback).
 
-The keys that gamepad buttons press (Run, Center View, Toggle Always Run) are
-shared with the keyboard: holding Run on both and letting go of one keeps
-running.
+The keys that gamepad buttons press (Run, Toggle Always Run, Center View,
+Quick Save, Quick Load) are shared with the keyboard: holding Run on both and
+letting go of one keeps running.
 
 RetroArch cannot reassign the keys of a keyboard-driven core. The keyboard
 and mouse bindings are those of Crispy Doom's configuration: change them in
@@ -306,7 +320,9 @@ players, whatever Setup says.
   3 and 4 (Quick Menu > Controls > Port N Controls: Device Type Gamepad, the
   default). They have the buttons of the table above, reassignable there,
   and follow the same Input core options (dead zone, sensitivities, invert
-  look, free look, always run). L3 toggles always run for that player alone.
+  look, free look, always run, the actions of L2, R2, L3 and R3). Toggle
+  Always Run (L3) toggles always run for that player alone; Quick Save and
+  Quick Load work from any player's gamepad.
   RetroArch can bind the controls of 16 ports; ports 5 to 16 are not used
   yet.
 * Any player's Start opens the game's menu, which pauses the game. Players
@@ -442,6 +458,9 @@ apply immediately.
 | | Gamepad Stick Dead Zone | 15%, 0% to 30% |
 | | Gamepad Movement / Turn / Look Sensitivity | 10, 0 to 20 |
 | | Gamepad Invert Look | Disabled, Enabled |
+| | Gamepad L2 Button | Run, Unmapped, Toggle Always Run, Jump, Center View, Quick Save, Quick Load |
+| | Gamepad R2 Button, Gamepad R3 Button | Unmapped, Run, Toggle Always Run, Jump, Center View, Quick Save, Quick Load |
+| | Gamepad L3 Button | Toggle Always Run, Unmapped, Run, Jump, Center View, Quick Save, Quick Load |
 | | Vertical Mouse Movement | Disabled, Enabled |
 | | Double Click Acts as Use | Enabled, Disabled |
 | | Mouse Acceleration and Threshold (Horizontal / Vertical) | 2.0 and 10 / 1.0 and 0 |

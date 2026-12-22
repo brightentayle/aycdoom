@@ -191,12 +191,37 @@ void LR_InputPollSetup(unsigned int now_ms);
 // The game starts after setup: input still held is not a new press.
 void LR_InputTakeHeldState(void);
 
+// The optional gamepad actions, which the extra buttons (L2, R2, L3, R3:
+// those SNES-style controllers lack) carry as the core options set.
+typedef enum
+{
+    LR_PADACT_UNMAPPED,
+    LR_PADACT_RUN,
+    LR_PADACT_TOGGLE_ALWAYS_RUN,
+    LR_PADACT_JUMP,
+    LR_PADACT_CENTER_VIEW,
+    LR_PADACT_QUICK_SAVE,
+    LR_PADACT_QUICK_LOAD,
+    LR_NUM_PADACTS
+} lr_padaction_t;
+
+// The extra buttons, in this order in lr_input_options_t.extra[].
+enum
+{
+    LR_EXTRA_L2,
+    LR_EXTRA_R2,
+    LR_EXTRA_L3,
+    LR_EXTRA_R3,
+    LR_NUM_EXTRA_BUTTONS
+};
+
 // Input settings that live in the core options (filled in by libretro.c).
 typedef struct
 {
     int deadzone;          // percent of the stick range ignored around center
     boolean invert_look;   // right stick Y (looking needs Allow Free Look)
     boolean keyboard_mouse; // Keyboard and Mouse Controls
+    lr_padaction_t extra[LR_NUM_EXTRA_BUTTONS]; // the extra buttons' actions
 } lr_input_options_t;
 
 extern lr_input_options_t lr_input_options;
