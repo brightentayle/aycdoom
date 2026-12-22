@@ -432,6 +432,8 @@ apply immediately.
 | | Report Revealed Secrets | OFF, ON, Count |
 | | Default Difficulty | Hurt Me Plenty, the other four skills |
 | | Main Menu Layout | Default (the game's own: "Read This!" in DOOM and The Ultimate DOOM, none in DOOM II and Final DOOM), DOOM (always "Read This!"), DOOM II (never) |
+| | Black HUD Borders | OFF, ON |
+| | Fix Intermission Delay | OFF, ON |
 | Automap | Extended Automap Colors | ON, OFF |
 | | Smooth Automap Lines | OFF, ON |
 | | Show Player Coords | Never, In Automap |
@@ -486,6 +488,17 @@ VSync" (Settings > Video > Synchronization) and "Smooth Pixel Scaling"
 Walk Over/Under Monsters only act in single player games, not while a demo
 records or plays, as in Crispy Doom. Colored Blood and Randomly Mirrored
 Corpses are always off in Chex Quest.
+
+Black HUD Borders puts plain black where the game draws its border pattern
+(FLOOR7_2 in DOOM, GRNROCK in DOOM II): around the view once the screen size
+is shrunk, and beside the status bar when the picture is wider than it. The
+bevelled edge drawn from the BRDR_* graphics goes too. Fix Intermission
+Delay gives DOOM II the "Entering" screen that DOOM shows after the tally of
+a level: it stays until a button is pressed, or for 4 seconds at most as in
+DOOM, instead of DOOM II going on to the next level at once. It is not shown
+before the final episode's ending (after MAP30, or the last level of No Rest
+for the Living and the Master Levels), and it is off while a demo records or
+plays, as it changes the demo's timing.
 
 The rest of the game's menus (mouse sensitivity, volumes, screen size...)
 works as in Crispy Doom and is saved in its configuration files.

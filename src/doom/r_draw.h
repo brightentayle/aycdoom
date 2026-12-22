@@ -116,6 +116,14 @@ void	R_InitTranslationTables (void);
 // Rendering function.
 void R_FillBackScreen (void);
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Black HUD Borders: black around a shrunk view and beside a
+// status bar narrower than the screen, without the bezel (BRDR_*).
+extern boolean black_borders;
+void R_SetBlackBorders (boolean on);
+void R_FillBlack (int count, pixel_t *dest);
+#endif
+
 // If the view size is not full screen, draws a border around it.
 void R_DrawViewBorder (void);
 

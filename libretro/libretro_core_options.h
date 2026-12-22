@@ -459,6 +459,32 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         },
         "default"
     },
+    {
+        "aycdoom_black_borders",
+        "HUD/Menus > Black HUD Borders",
+        "Black HUD Borders",
+        "Black instead of the FLOOR7_2 (DOOM) or GRNROCK (DOOM II) pattern "
+        "around a view shrunk with the screen size, and beside a status "
+        "bar narrower than the screen; the bevelled edge (BRDR_*) goes "
+        "too.",
+        NULL,
+        "hud",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_fix_intermission",
+        "HUD/Menus > Fix Intermission Delay",
+        "Fix Intermission Delay",
+        "DOOM II shows the \"Entering\" screen of the next level as DOOM "
+        "does, until a button is pressed (4 seconds at most), instead of "
+        "going on to the level at once. Off while a demo plays or "
+        "records, as their timing would change.",
+        NULL,
+        "hud",
+        OPT_OFF_ON,
+        "disabled"
+    },
 
     // -----------------------------------------------------------------
     // Automap (Crispness: Navigational)

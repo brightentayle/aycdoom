@@ -814,6 +814,50 @@ void WI_updateNoState(void) {
 
 static boolean		snl_pointeron = false;
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Fix Intermission Delay: DOOM II shows the screen of the level
+// being entered as DOOM does (until the next press, 4 seconds at most)
+// rather than going on to the level at once.
+boolean fix_intermission_delay = false;
+
+// This intermission shows that screen in DOOM II.
+static boolean snl_commercial;
+
+// Whether a level of DOOM II follows: not after MAP30, nor after the last
+// level of No Rest for the Living or of the Master Levels. (WI_drawShowNextLoc
+// tells MAP30 by next being 30, which the secret exit of MAP15 to MAP31 has
+// too: in DOOM II that screen only showed for 10 tics.)
+static boolean WI_CommercialEntering(void)
+{
+    extern boolean secretexit;
+
+    if ((gamemission == pack_nerve && wbs->last == 7) ||
+        (gamemission == pack_master && wbs->last == 19 && !secretexit) ||
+        (gamemission == pack_master && !D_CheckMasterlevelKex() && wbs->last == 20))
+        return false;
+
+    return wbs->last != 29;
+}
+#endif
+
+// Whether the stats are followed by the screen of the next level (DOOM),
+// or the level comes at once (DOOM II).
+static boolean WI_ShowsNextLoc(void)
+{
+    if (gamemode != commercial)
+        return true;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Not in demos, recorded or played back, whose timing it
+    // would change, nor in network games (local ones are fine).
+    snl_commercial = fix_intermission_delay && !demoplayback && !demorecording
+        && (!netgame || LOCALGAME) && WI_CommercialEntering();
+    return snl_commercial;
+#else
+    return false;
+#endif
+}
+
 
 void WI_initShowNextLoc(void)
 {
@@ -892,6 +936,12 @@ void WI_drawShowNextLoc(void)
         return;
 
     // draws which level you are entering..
+#ifdef __LIBRETRO__
+    // [AYCDoom] Fix Intermission Delay: MAP31 too
+    if (snl_commercial)
+	WI_drawEL();
+    else
+#endif
     if ( (gamemode != commercial)
 	 || wbs->next != 30)
 	WI_drawEL();  
@@ -1049,10 +1099,10 @@ void WI_updateDeathmatchStats(void)
 	{
 	    S_StartSoundOptional(0, sfx_intdms, sfx_slop); // [NS] Optional inter sounds.
 
-	    if ( gamemode == commercial)
-		WI_initNoState();
-	    else
+	    if (WI_ShowsNextLoc())
 		WI_initShowNextLoc();
+	    else
+		WI_initNoState();
 	}
     }
     else if (dm_state & 1)
@@ -1320,10 +1370,10 @@ void WI_updateNetgameStats(void)
 	if (acceleratestage)
 	{
 	    S_StartSoundOptional(0, sfx_intnex, sfx_sgcock); // [NS] Optional inter sounds.
-	    if ( gamemode == commercial )
-		WI_initNoState();
-	    else
+	    if (WI_ShowsNextLoc())
 		WI_initShowNextLoc();
+	    else
+		WI_initNoState();
 	}
     }
     else if (ng_state & 1)
@@ -1496,10 +1546,10 @@ void WI_updateStats(void)
 	{
 	    S_StartSoundOptional(0, sfx_intnex, sfx_sgcock); // [NS] Optional inter sounds.
 
-	    if (gamemode == commercial)
-		WI_initNoState();
-	    else
+	    if (WI_ShowsNextLoc())
 		WI_initShowNextLoc();
+	    else
+		WI_initNoState();
 	}
     }
     else if (sp_state & 1)
@@ -2000,6 +2050,10 @@ void WI_initVariables(wbstartstruct_t* wbstartstruct)
 {
 
     wbs = wbstartstruct;
+
+#ifdef __LIBRETRO__
+    snl_commercial = false;
+#endif
 
 #ifdef RANGECHECKING
     if (gamemode != commercial)

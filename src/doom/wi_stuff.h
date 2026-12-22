@@ -45,4 +45,9 @@ void WI_Start(wbstartstruct_t*	 wbstartstruct);
 // Shut down the intermission screen
 void WI_End(void);
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Fix Intermission Delay (core option)
+extern boolean fix_intermission_delay;
+#endif
+
 #endif

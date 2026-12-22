@@ -44,6 +44,8 @@
 #include "m_menu.h"
 #include "m_misc.h"
 #include "r_skins.h"
+#include "r_local.h"
+#include "wi_stuff.h"
 #include "d_split.h"
 
 #include "lr_private.h"
@@ -269,6 +271,8 @@ typedef struct
     int keyboard_mouse;
     int always_run;
     menu_layout_t menu_layout;
+    boolean black_borders;
+    boolean fix_intermission_delay;
     int run_centers_view;
     int pad_deadzone;
     int pad_move_speed;
@@ -474,6 +478,9 @@ static void ReadCoreOptions(core_options_t *o)
     else
         o->menu_layout = MENU_LAYOUT_DEFAULT;
 
+    o->black_borders = OptionEnabled("aycdoom_black_borders");
+    o->fix_intermission_delay = OptionEnabled("aycdoom_fix_intermission");
+
     // Compatibility
     o->vanilla_savegame_limit = OptionEnabled("aycdoom_vanilla_savegame_limit");
     o->vanilla_demo_limit = OptionEnabled("aycdoom_vanilla_demo_limit");
@@ -524,6 +531,8 @@ static void ApplySimpleOptions(const core_options_t *o)
     vanilla_demo_limit = o->vanilla_demo_limit;
 
     M_SetMainMenuLayout(o->menu_layout);
+    R_SetBlackBorders(o->black_borders);
+    fix_intermission_delay = o->fix_intermission_delay;
     for (i = 0; i < MAXLOCALPLAYERS; i++)
     {
         R_SetPlayerSkin(i, o->skin[i]);

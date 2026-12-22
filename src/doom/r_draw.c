@@ -37,6 +37,12 @@
 // State.
 #include "doomstat.h"
 
+#ifdef __LIBRETRO__
+#include <limits.h>
+#include "i_video.h" // [AYCDoom] I_MapRGB()
+#include "st_stuff.h" // [AYCDoom] ST_Refresh()
+#endif
+
 
 // ?
 //#define MAXWIDTH			1120
@@ -1098,6 +1104,60 @@ void R_InitBufferAt (int x, int y, int width, int height)
  
 
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Black HUD Borders
+boolean black_borders = false;
+
+// The black of the game's own palette (not of the one on the screen,
+// which a damage or pickup tint may have changed).
+static pixel_t BlackPixel (void)
+{
+#ifndef CRISPY_TRUECOLOR
+    const byte *const playpal = W_CacheLumpName(DEH_String("PLAYPAL"), PU_CACHE);
+    int best = 0, best_sum = INT_MAX;
+    int i;
+
+    for (i = 0; i < 256 && best_sum > 0; i++)
+    {
+        const int r = playpal[3 * i], g = playpal[3 * i + 1], b = playpal[3 * i + 2];
+        const int sum = r * r + g * g + b * b;
+
+        if (sum < best_sum)
+        {
+            best = i;
+            best_sum = sum;
+        }
+    }
+
+    return best;
+#else
+    return I_MapRGB(0x00, 0x00, 0x00);
+#endif
+}
+
+void R_FillBlack (int count, pixel_t *dest)
+{
+    const pixel_t black = BlackPixel();
+
+    while (count-- > 0)
+    {
+        *dest++ = black;
+    }
+}
+
+// The core option: the back screen and the status bar's backing are
+// drawn again with the next frame.
+void R_SetBlackBorders (boolean on)
+{
+    if (on != black_borders)
+    {
+        black_borders = on;
+        setsizeneeded = true;
+        ST_Refresh();
+    }
+}
+#endif
+
 //
 // R_FillBackScreen
 // Fills the back screen with a pattern
@@ -1141,6 +1201,15 @@ void R_FillBackScreen (void)
         background_buffer = Z_Malloc(MAXWIDTH * (MAXHEIGHT - SBARHEIGHT) * sizeof(*background_buffer),
                                      PU_STATIC, NULL);
     }
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Black HUD Borders: black, without the bezel
+    if (black_borders)
+    {
+        R_FillBlack(SCREENWIDTH * (SCREENHEIGHT - SBARHEIGHT), background_buffer);
+        return;
+    }
+#endif
 
     if (gamemode == commercial)
 	name = name2;

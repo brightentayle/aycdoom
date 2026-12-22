@@ -415,6 +415,14 @@ void ST_refreshBackground(boolean force)
 	// [crispy] this is our own local copy of R_FillBackScreen() to
 	// fill the entire background of st_backing_screen with the bezel pattern,
 	// so it appears to the left and right of the status bar in widescreen mode
+#ifdef __LIBRETRO__
+	// [AYCDoom] Black HUD Borders: black, without the bezel's bottom edge
+	if ((SCREENWIDTH >> crispy->hires) != ST_WIDTH && black_borders)
+	{
+		R_FillBlack(SCREENWIDTH * (ST_HEIGHT << crispy->hires), st_backing_screen);
+	}
+	else
+#endif
 	if ((SCREENWIDTH >> crispy->hires) != ST_WIDTH)
 	{
 		byte *src;
