@@ -297,8 +297,8 @@ static boolean PadPansAutomap (void)
 // (8192 angle units a tic, whole steps of the original's demo turning, so
 // demos record it exactly). The turning stick pushed sideways twice counts
 // too, within QUICKTURN_STICK_MS (it travels back and out again).
-#define QUICKTURN_MS       150
-#define QUICKTURN_STICK_MS 200
+#define QUICKTURN_MS       200
+#define QUICKTURN_STICK_MS 250
 #define QUICKTURN_TICS     4
 
 // The turning stick past STICKTAP_ON of its throw is pressed that way, and

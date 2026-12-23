@@ -312,9 +312,9 @@ The Turn Left and Turn Right keys (the arrow keys by default) and the D-pad
 of every player turn at the speed of Input > Arrow/D-Pad Turn Sensitivity,
 or of Arrow/D-Pad Turn Sensitivity (Running) when running (Run held, or
 Always Run on). 10 is Doom's own speed; turning starts slower for a moment,
-as in Doom. Pressing one of them twice within 150 ms turns the player around
+as in Doom. Pressing one of them twice within 200 ms turns the player around
 (180 degrees, that way) in a few tics; not while strafing (Strafe On held).
-So does pushing the right stick sideways twice within 200 ms (each push past
+So does pushing the right stick sideways twice within 250 ms (each push past
 60% of the way, with the stick back under 30% in between), for every
 player; not with Strafe On or the SR50 modifier held, which make it strafe.
 The other turning stops while the player turns around. It takes four tics,
