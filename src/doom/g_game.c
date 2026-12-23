@@ -152,6 +152,15 @@ const char     *orig_demoname; // [crispy] the name originally chosen for the de
 boolean         demorecording; 
 boolean         longtics;               // cph's doom 1.91 longtics hack
 boolean         lowres_turn;            // low resolution turning for longtics
+
+#ifdef __LIBRETRO__
+// [AYCDoom] "Shorttic Turning" core option: low resolution turning (as
+// -shorttics) whether a vanilla demo is recorded or not.
+boolean         shorttics_turning;
+#define LOWRES_TURN (lowres_turn || shorttics_turning)
+#else
+#define LOWRES_TURN lowres_turn
+#endif
 boolean         demoplayback; 
 boolean		netdemo; 
 byte*		demobuffer;
@@ -239,6 +248,117 @@ static int ArrowTurn (int tspeed, int speed)
 {
     return angleturn[tspeed] * (speed ? arrowturn_sensitivity_run
                                       : arrowturn_sensitivity) / 10;
+}
+
+// [AYCDoom] Player 1's automap is open: the previous and next weapon
+// buttons zoom it and the fire buttons toggle its follow mode
+// (AM_Responder); they do not change weapons or fire.
+static boolean AutomapTakesButtons (void)
+{
+    if (gamestate != GS_LEVEL)
+    {
+        return false;
+    }
+
+    return D_SplitActive() ? D_SplitAutomapOpen(D_SplitFirstPlayer())
+                           : automapactive;
+}
+
+// [AYCDoom] ... and not following the player, the left stick and the
+// D-pad pan it instead of moving the player.
+static boolean PadPansAutomap (void)
+{
+    return AutomapTakesButtons()
+        && !AM_SplitFollowing(D_SplitActive() ? D_SplitFirstPlayer()
+                                              : consoleplayer);
+}
+
+// [AYCDoom] Quick turn: a turn key or D-pad direction pressed twice within
+// QUICKTURN_MS turns the player around that way, over QUICKTURN_TICS tics.
+#define QUICKTURN_MS   150
+#define QUICKTURN_TICS 4
+
+static int quickturn[MAXPLAYERS];      // tics left: > 0 left, < 0 right
+static int lasttap_dir[MAXPLAYERS];    // the last press: 1 left, -1 right
+static int lasttap_time[MAXPLAYERS];
+
+static void ClearQuickTurns (void)
+{
+    memset(quickturn, 0, sizeof(quickturn));
+    memset(lasttap_dir, 0, sizeof(lasttap_dir));
+}
+
+// A turn key or D-pad direction pressed (dir 1 left, -1 right); strafing,
+// it strafes instead.
+void G_TurnTap (int playernum, int dir, boolean strafing)
+{
+    const int now = I_GetTimeMS();
+    boolean pans;
+
+    if (playernum < 0 || playernum >= MAXPLAYERS)
+    {
+        return;
+    }
+
+    // (not while the D-pad pans the player's automap)
+    if (D_SplitActive())
+    {
+        pans = D_SplitAutomapOpen(playernum) && !AM_SplitFollowing(playernum);
+    }
+    else
+    {
+        pans = automapactive && !AM_SplitFollowing(playernum);
+    }
+
+    if (strafing || pans || gamestate != GS_LEVEL || menuactive
+     || demoplayback || players[playernum].mo == NULL)
+    {
+        lasttap_dir[playernum] = 0;
+        return;
+    }
+
+    if (lasttap_dir[playernum] == dir
+     && now - lasttap_time[playernum] <= QUICKTURN_MS)
+    {
+        if (quickturn[playernum] == 0)
+        {
+            quickturn[playernum] = dir * QUICKTURN_TICS;
+        }
+
+        lasttap_dir[playernum] = 0;
+    }
+    else
+    {
+        lasttap_dir[playernum] = dir;
+        lasttap_time[playernum] = now;
+    }
+}
+
+// This tic's part of a quick turn under way, in angleturn units.
+static int QuickTurnStep (int playernum)
+{
+    const int step = (ANG180 >> FRACBITS) / QUICKTURN_TICS;
+
+    if (quickturn[playernum] > 0)
+    {
+        quickturn[playernum]--;
+        return step;
+    }
+    else if (quickturn[playernum] < 0)
+    {
+        quickturn[playernum]++;
+        return -step;
+    }
+
+    return 0;
+}
+
+// [AYCDoom] SR50 modifier held: the right stick slides a mouse that
+// strafes, as vanilla Doom's mouse strafing (the strafe button held) does,
+// which adds to the strafing of the keys and stick up to MAXPLMOVE.
+static int SR50Side (fixed_t stick)
+{
+    return FixedMul(MAXPLMOVE, BETWEEN(-FRACUNIT, FRACUNIT, stick));
 }
 #endif
 static int      lookheld;		// [crispy] for accelerative looking
@@ -432,7 +552,7 @@ static int CarryError(double value, const double *prevcarry, double *carry)
 
 static short CarryAngle(double angle)
 {
-    if (lowres_turn && abs(angle + prevcarry.angle) < 128)
+    if (LOWRES_TURN && abs(angle + prevcarry.angle) < 128)
     {
         carry.angle = angle + prevcarry.angle;
         return 0;
@@ -503,6 +623,9 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     short	mousex_angleturn; // [crispy]
 #ifdef __LIBRETRO__
     boolean	turnleft, turnright; // [AYCDoom] keys, mouse buttons, D-pad
+    boolean	padpans;
+    int		quickstep;
+    int		sr50side = 0;
 #endif
     int		forward;
     int		side;
@@ -533,10 +656,35 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     forward = side = look = 0;
     
 #ifdef __LIBRETRO__
+    // the D-pad pans the automap instead (AM_Responder), with the left stick
+    padpans = PadPansAutomap();
+
+    if (padpans)
+    {
+        joyymove = joystrafemove = 0;
+    }
+
     turnleft = gamekeydown[key_left] || mousebuttons[mousebturnleft]
-            || joybuttons[joybturnleft];
+            || (!padpans && joybuttons[joybturnleft]);
     turnright = gamekeydown[key_right] || mousebuttons[mousebturnright]
-             || joybuttons[joybturnright];
+             || (!padpans && joybuttons[joybturnright]);
+
+    // a quick turn under way: no other arrow turning
+    quickstep = QuickTurnStep(consoleplayer);
+
+    if (quickstep)
+    {
+        angle += quickstep;
+        turnleft = turnright = false;
+    }
+
+    // the SR50 modifier: the right stick strafes as a mouse would, and does
+    // not turn
+    if (joybsr50 >= 0 && joybuttons[joybsr50])
+    {
+        sr50side = SR50Side(joyxmove);
+        joyxmove = 0;
+    }
 #endif
 
     // use two stage accelerative turning
@@ -826,6 +974,10 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     // buttons
     cmd->chatchar = HU_dequeueChatChar(); 
  
+#ifdef __LIBRETRO__
+    // [AYCDoom] (not while they toggle the automap's follow mode)
+    if (!AutomapTakesButtons())
+#endif
     if (gamekeydown[key_fire] || mousebuttons[mousebfire] 
 	|| joybuttons[joybfire]) 
 	cmd->buttons |= BT_ATTACK; 
@@ -970,6 +1122,10 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     if (strafe && !cmd->angleturn)
 	side += CarryMouseSide(CalcMouseSide(mousex));
 
+#ifdef __LIBRETRO__
+    side += sr50side;
+#endif
+
     mousex_angleturn = cmd->angleturn;
 
     if (mousex_angleturn == 0)
@@ -1043,7 +1199,7 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
 
     // low-res turning
 
-    if (lowres_turn)
+    if (LOWRES_TURN)
     {
         signed short desired_angleturn;
 
@@ -1086,8 +1242,8 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
     player_t *const player = &players[playernum];
     localpad_t *const pad = &localpads[playernum];
     const unsigned int pressed = pad->pressed;
-    const boolean turnleft = (pad->held & LP_TURNLEFT) != 0;
-    const boolean turnright = (pad->held & LP_TURNRIGHT) != 0;
+    boolean turnleft = (pad->held & LP_TURNLEFT) != 0;
+    boolean turnright = (pad->held & LP_TURNRIGHT) != 0;
     boolean strafe;
     int speed;
     int tspeed;
@@ -1095,6 +1251,7 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
     int forward = 0;
     int side = 0;
     int look = 0;
+    int quickstep;
     fixed_t value;
 
     memset(cmd, 0, sizeof(*cmd));
@@ -1138,6 +1295,44 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
 
     strafe = (pad->held & LP_STRAFE) != 0;
     speed = autorun[playernum] ^ ((pad->held & LP_RUN) != 0);
+
+    // The player's automap: the fire button toggles its follow mode, and
+    // not following the player, the left stick and the D-pad pan it
+    // instead of moving the player.
+    if (D_SplitAutomapOpen(playernum))
+    {
+        if (pressed & LP_FIRE)
+        {
+            AM_SplitToggleFollow(playernum);
+        }
+
+        if (!AM_SplitFollowing(playernum))
+        {
+            AM_SplitPan(playernum,
+                        pad->strafe + (turnright ? FRACUNIT : 0)
+                                    - (turnleft ? FRACUNIT : 0),
+                        -pad->move, (pad->held & LP_RUN) != 0);
+            pad->strafe = pad->move = 0;
+            turnleft = turnright = false;
+        }
+    }
+
+    // A quick turn under way: no other D-pad turning.
+    quickstep = QuickTurnStep(playernum);
+
+    if (quickstep)
+    {
+        angle += quickstep;
+        turnleft = turnright = false;
+    }
+
+    // The SR50 modifier: the right stick strafes as a mouse would, and does
+    // not turn.
+    if (pad->held & LP_SR50)
+    {
+        side += SR50Side(pad->turn);
+        pad->turn = 0;
+    }
 
     // The D-pad turns as player 1's turn keys do: slowly at first.
     if (turnleft || turnright || pad->turn)
@@ -1237,7 +1432,7 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
         cmd->arti |= AFLAG_JUMP;
     }
 
-    if (pad->held & LP_FIRE)
+    if ((pad->held & LP_FIRE) && !D_SplitAutomapOpen(playernum))
     {
         cmd->buttons |= BT_ATTACK;
     }
@@ -1287,7 +1482,7 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
         cmd->sidemove = -cmd->sidemove;
     }
 
-    if (lowres_turn)
+    if (LOWRES_TURN)
     {
         cmd->angleturn = (cmd->angleturn + 128) & 0xff00;
     }
@@ -1359,6 +1554,10 @@ static void G_SetLocalPlayersFromSave (void)
 void G_DoLoadLevel (void) 
 { 
     int             i; 
+
+#ifdef __LIBRETRO__
+    ClearQuickTurns(); // [AYCDoom]
+#endif
 
     // [crispy] NRFTL / The Master Levels
     if (crispy->havenerve || crispy->havemaster)
@@ -1557,21 +1756,6 @@ void G_DoLoadLevel (void)
     }
 } 
 
-#ifdef __LIBRETRO__
-// [AYCDoom] Player 1's automap is open: the previous and next weapon
-// buttons zoom it (AM_Responder) and do not change weapons.
-static boolean WeaponButtonsZoom (void)
-{
-    if (gamestate != GS_LEVEL)
-    {
-        return false;
-    }
-
-    return D_SplitActive() ? D_SplitAutomapOpen(D_SplitFirstPlayer())
-                           : automapactive;
-}
-#endif
-
 static void SetJoyButtons(unsigned int buttons_mask)
 {
     int i;
@@ -1587,7 +1771,16 @@ static void SetJoyButtons(unsigned int buttons_mask)
             // Weapon cycling:
 
 #ifdef __LIBRETRO__
-            if (WeaponButtonsZoom())
+            // [AYCDoom] quick turn taps
+            if (i == joybturnleft || i == joybturnright)
+            {
+                G_TurnTap(consoleplayer, i == joybturnleft ? 1 : -1,
+                          gamekeydown[key_strafe] || mousebuttons[mousebstrafe]
+                          || (joybstrafe >= 0
+                              && (buttons_mask & (1u << joybstrafe)) != 0));
+            }
+
+            if (AutomapTakesButtons())
             {
             }
             else
@@ -1619,7 +1812,7 @@ static void SetMouseButtons(unsigned int buttons_mask)
         if (!mousebuttons[i] && button_on)
         {
 #ifdef __LIBRETRO__
-            if (WeaponButtonsZoom())
+            if (AutomapTakesButtons())
             {
             }
             else
@@ -1766,6 +1959,16 @@ boolean G_Responder (event_t* ev)
 	}
         else if (ev->data1 <NUMKEYS) 
         {
+#ifdef __LIBRETRO__
+	    // [AYCDoom] quick turn taps
+	    if (!gamekeydown[ev->data1]
+	     && (ev->data1 == key_left || ev->data1 == key_right))
+	    {
+		G_TurnTap(consoleplayer, ev->data1 == key_left ? 1 : -1,
+		          gamekeydown[key_strafe] || mousebuttons[mousebstrafe]
+		          || joybuttons[joybstrafe]);
+	    }
+#endif
 	    gamekeydown[ev->data1] = true; 
         }
 

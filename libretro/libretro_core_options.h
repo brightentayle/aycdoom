@@ -31,7 +31,8 @@
 
 // RetroArch has one level of categories, listed in the order in which
 // their first option appears below: General, Gameplay, HUD/Menus,
-// Automap, Video, Audio, Input, Demos, Skins, Multiplayer, Compatibility.
+// Automap, Video, Audio, Input, Demos, Vanilla-Breaking, Skins,
+// Multiplayer, Compatibility.
 static struct retro_core_option_v2_category option_cats_us[] =
 {
     {
@@ -42,8 +43,7 @@ static struct retro_core_option_v2_category option_cats_us[] =
     {
         "gameplay",
         "Gameplay",
-        "Weapon bobbing and recoil, vertical aiming, jumping, walking "
-        "over and under monsters."
+        "Weapon bobbing, weapon attack alignment and recoil pitch."
     },
     {
         "hud",
@@ -80,6 +80,14 @@ static struct retro_core_option_v2_category option_cats_us[] =
         "demos",
         "Demos",
         "Demo timer and progress bar, \"Use\" button timer."
+    },
+    {
+        "vanilla",
+        "Vanilla-Breaking",
+        "Settings that change how the game plays compared with the "
+        "original: vertical aiming, jumping, walking over and under "
+        "monsters, projectile self-damage. Single player and local "
+        "multiplayer only (not in demos)."
     },
     {
         "skins",
@@ -232,50 +240,6 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Gameplay > Weapon Recoil Pitch",
         "Weapon Recoil Pitch",
         "The view kicks up a little when firing.",
-        NULL,
-        "gameplay",
-        OPT_OFF_ON,
-        "disabled"
-    },
-    {
-        "aycdoom_freeaim",
-        "Gameplay > Vertical Aiming",
-        "Vertical Aiming",
-        "Autoaim: the aim assistance of the original. Direct: shots go "
-        "where the player looks. Both: autoaim, or where the player looks "
-        "when no target is lined up. Single player only (not in demos).",
-        NULL,
-        "gameplay",
-        {
-            { "autoaim", "Autoaim" },
-            { "direct",  "Direct" },
-            { "both",    "Both" },
-            { NULL, NULL },
-        },
-        "autoaim"
-    },
-    {
-        "aycdoom_jump",
-        "Gameplay > Allow Jumping",
-        "Allow Jumping",
-        "Jump with the Jump control. Single player only (not in demos).",
-        NULL,
-        "gameplay",
-        {
-            { "off",  "OFF" },
-            { "low",  "Low" },
-            { "high", "High" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    {
-        "aycdoom_overunder",
-        "Gameplay > Walk Over/Under Monsters",
-        "Walk Over/Under Monsters",
-        "The player can walk over and under monsters and other things "
-        "instead of being blocked as if they reached from floor to "
-        "ceiling. Single player only (not in demos).",
         NULL,
         "gameplay",
         OPT_OFF_ON,
@@ -878,6 +842,18 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "10"
     },
     {
+        "aycdoom_shorttics",
+        "Input > Shorttic Turning",
+        "Shorttic Turning",
+        "Turn in the coarse steps of the original game recording a demo "
+        "(as Chocolate and Crispy Doom's -shorttics), whether a demo is "
+        "recorded or not. Small turns add up over the next tics.",
+        NULL,
+        "input",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
         "aycdoom_pad_deadzone",
         "Input > Gamepad Stick Dead Zone",
         "Gamepad Stick Dead Zone",
@@ -1054,6 +1030,68 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "seconds, for timing runs.",
         NULL,
         "demos",
+        OPT_OFF_ON,
+        "disabled"
+    },
+
+    // -----------------------------------------------------------------
+    // Vanilla-Breaking (Crispness: some of Tactical and Physical): single
+    // player and local multiplayer only, not in demos
+    // -----------------------------------------------------------------
+    {
+        "aycdoom_freeaim",
+        "Vanilla-Breaking > Vertical Aiming",
+        "Vertical Aiming",
+        "Autoaim: the aim assistance of the original. Direct: shots go "
+        "where the player looks. Both: autoaim, or where the player looks "
+        "when no target is lined up.",
+        NULL,
+        "vanilla",
+        {
+            { "autoaim", "Autoaim" },
+            { "direct",  "Direct" },
+            { "both",    "Both" },
+            { NULL, NULL },
+        },
+        "autoaim"
+    },
+    {
+        "aycdoom_jump",
+        "Vanilla-Breaking > Allow Jumping",
+        "Allow Jumping",
+        "Jump with the Jump control.",
+        NULL,
+        "vanilla",
+        {
+            { "off",  "OFF" },
+            { "low",  "Low" },
+            { "high", "High" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_overunder",
+        "Vanilla-Breaking > Walk Over/Under Monsters",
+        "Walk Over/Under Monsters",
+        "The player can walk over and under monsters and other things "
+        "instead of being blocked as if they reached from floor to "
+        "ceiling.",
+        NULL,
+        "vanilla",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_selfdamage",
+        "Vanilla-Breaking > Projectile Self-Damage",
+        "Projectile Self-Damage",
+        "A projectile (rocket, plasma, fireball...) can hit whoever "
+        "launched it, player or monster, once it has left them: a player "
+        "outrunning their own rocket, a revenant's homing missile coming "
+        "back to it. A monster hurt this way keeps after its target.",
+        NULL,
+        "vanilla",
         OPT_OFF_ON,
         "disabled"
     },

@@ -76,6 +76,27 @@ void M_CrispySetSmoothLighting(int smoothlight);        // m_crispy.c
 void M_CrispyResetLook(void);                           // m_crispy.c
 void M_CrispyLRArmHook(void);                           // m_crispy.c
 void M_LibretroRestart(void);                           // m_menu.c
+void M_LibretroStopGame(void);                          // m_menu.c
+extern boolean shorttics_turning;                       // g_game.c
+void G_TurnTap(int playernum, int dir, boolean strafing); // g_game.c
+void S_LibretroStopSounds(void);                        // s_sound.c
+
+// The Level Warp choice of setup (lr_setup.c), for the game.
+typedef struct
+{
+    int skill;          // 0 to 4
+    int episode;        // 1 for MAPxx levels
+    int map;
+    boolean nomonsters;
+    boolean fast;
+    boolean respawn;
+} lr_warp_t;
+
+// A reset with "Boot Into Setup" on: setup runs again in front of the
+// game (d_main.c).
+void D_LibretroEnterSetup(void);    // stops the game, saves its settings
+void D_LibretroReloadConfig(void);  // the game's settings again
+void D_LibretroLeaveSetup(const lr_warp_t *warp);  // warp, or NULL: title
 
 // Shown when a Crispness menu item is owned by the core options.
 void LR_CoreOptionHint(const char *option);
@@ -89,6 +110,10 @@ void LR_CrispnessStartup(void);
 
 // The core options changed while the game runs.
 void LR_CrispnessUpdate(void);
+
+// The Crispness settings as the core options have them, again (after the
+// configuration file was read once more).
+void LR_CrispnessReapply(void);
 
 // ---------------------------------------------------------------------
 // lr_content.c - IWAD/PWAD handling
@@ -137,6 +162,10 @@ void LR_SetupShutdown(void);
 
 // Adds the game's command line arguments chosen in setup (Level Warp).
 void LR_SetupAddLaunchArgs(void (*add_arg)(const char *arg));
+
+// The same choice for a game that already runs (setup came back after a
+// reset): false if the game is to start at the title screen.
+boolean LR_SetupGetWarp(lr_warp_t *warp);
 
 // ---------------------------------------------------------------------
 // lr_limiter.c - holds the framerate when the frontend does not
@@ -192,6 +221,10 @@ void LR_InputPollSetup(unsigned int now_ms);
 
 // The game starts after setup: input still held is not a new press.
 void LR_InputTakeHeldState(void);
+
+// Called when setup comes back in front of the game (a reset with "Boot
+// Into Setup"): what is held must not reach setup as a new press.
+void LR_InputEnterSetup(void);
 
 // Input settings that live in the core options (filled in by libretro.c).
 typedef struct

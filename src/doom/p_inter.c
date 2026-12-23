@@ -1042,7 +1042,15 @@ P_DamageMobj
     target->reactiontime = 0;		// we're awake now...	
 
     if ( (!target->threshold || target->type == MT_VILE)
+#ifdef __LIBRETRO__
+	 // [AYCDoom] with Projectile Self-Damage, a monster hurt by its own
+	 // projectile keeps after its target (also in Doom 1.2 mode, where
+	 // it would turn on itself)
+	 && source && (source != target || (gameversion < exe_doom_1_5
+	                                    && !critical->selfdamage))
+#else
 	 && source && (source != target || gameversion < exe_doom_1_5)
+#endif
 	 && source->type != MT_VILE)
     {
 	// if not intent on another player,

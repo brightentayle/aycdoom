@@ -233,9 +233,9 @@ keyboard and mouse off, should they get in the way; only player 1 reads them.
 
 | RetroPad | Xbox / PlayStation | Action |
 | --- | --- | --- |
-| Left stick | | Move and strafe |
+| Left stick | | Move and strafe; with the automap not following the player: pan the map |
 | Right stick | | Turn; up/down: look (with Free Look) |
-| D-Pad | | Up/down: move, left/right: turn as the arrow keys do (strafe with B held); menu navigation |
+| D-Pad | | Up/down: move, left/right: turn as the arrow keys do (strafe with B held), pressed twice quickly: turn around; with the automap not following the player: pan the map; menu navigation |
 | B | A / Cross | Use / Strafe On: opens doors when pressed, strafes while held; in menus: select |
 | Y | X / Square | Jump (with Jumping allowed); in menus: back |
 | X | Y / Triangle | Previous weapon; with the automap open: zoom out (while held) |
@@ -243,9 +243,9 @@ keyboard and mouse off, should they get in the way; only player 1 reads them.
 | L1 | LB / L1 | Quick save (F6) |
 | R1 | RB / R1 | Quick load (F9) |
 | L2 | LT / L2 | Run (while held) |
-| R2 | RT / R2 | Fire |
+| R2 | RT / R2 | Fire; with the automap open: follow mode on/off |
 | L3 | Left stick click | Toggle always run |
-| R3 | Right stick click | Show last message (Enter) |
+| R3 | Right stick click | SR50 Modifier (while held, see below); pressed alone: show last message (Enter) |
 | Select | View / Share | Automap; in Setup: back |
 | Start | Menu / Options | Game menu |
 
@@ -261,7 +261,17 @@ Movement Sensitivity at 10), once Quick Save and Quick Load are moved off
 them.
 
 Jumping and free look are off by default, as in Crispy Doom: turn on the
-core options Gameplay > "Allow Jumping" and Input > "Allow Free Look".
+core options Vanilla-Breaking > "Allow Jumping" and Input > "Allow Free
+Look".
+
+**SR50 Modifier** (R3): while it is held, the right stick no longer turns;
+it slides a mouse sideways instead, as if the strafe button were held with
+the mouse moving that way, further the more the stick is tilted. In Doom the
+keys and the mouse add up when both strafe, up to the game's limit, so with
+the left stick pushed forward and to one side (SR40: forward and strafe) and
+R3 held with the right stick tilted the same way, the player moves at SR50,
+the fastest straferunning of the original game. Pressed and let go without
+tilting the right stick, R3 shows the last message again.
 
 Quick save first opens Save Game to pick a slot (B on a slot saves at once),
 then saves there straight away; quick load loads that slot (or first opens
@@ -290,12 +300,24 @@ both and letting go of one keeps running.
 While the automap is open (its overlay mode too), whatever is bound to
 Previous Weapon and Next Weapon (gamepad X and A, the mouse wheel, keys if
 bound) zooms it out and in instead of changing weapons; Run zooms faster.
+Fire (R2, Ctrl, the left mouse button) turns follow mode on and off instead
+of firing, as the Follow Mode key (F) does. With follow mode off, the left
+stick and the D-pad pan the map (faster with Run) and the player stays
+where they are; the arrow keys pan it as in Crispy Doom. In local
+multiplayer every player's automap has its own follow mode, turned on and
+off with their R2, and panned with their stick and D-pad.
 
 The Turn Left and Turn Right keys (the arrow keys by default) and the D-pad
 of every player turn at the speed of Input > Arrow/D-Pad Turn Sensitivity,
 or of Arrow/D-Pad Turn Sensitivity (Running) when running (Run held, or
 Always Run on). 10 is Doom's own speed; turning starts slower for a moment,
-as in Doom.
+as in Doom. Pressing one of them twice within 150 ms turns the player around
+(180 degrees, that way) in a few tics; not while strafing (Strafe On held).
+
+Input > **Shorttic Turning** turns in the coarse steps that the original
+game uses while it records a demo (`-shorttics` in Chocolate Doom and Crispy
+Doom), whether a demo is recorded or not: smaller turns add up until they
+make a step.
 
 RetroArch cannot reassign the keys of a keyboard-driven core. The keyboard
 and mouse bindings are those of Crispy Doom's configuration: change them in
@@ -344,8 +366,8 @@ players, whatever Setup says.
   default). They have the buttons of the table above, reassignable there,
   and follow the same Input core options (dead zone, sensitivities, invert
   look, free look, always run). L3 toggles always run for that player alone,
-  and R3 shows that player's last message again; quick save and quick load
-  work from any player's gamepad.
+  R3 is their SR50 Modifier and, pressed alone, shows that player's last
+  message again; quick save and quick load work from any player's gamepad.
 * Any player's Start opens the game's menu, which pauses the game. Players
   2 to 16 move through it with the D-Pad or the left stick, B selects, Y goes
   back. Cheats typed on the keyboard are player 1's. There is no chat, and
@@ -487,7 +509,13 @@ device type and the "Keyboard and Mouse Controls" option (it binds their
 controls). With a gamepad: D-Pad or left stick to move, B to select, Y or
 Select to go back, X to clear a binding, L1 / R1 to scroll a page. Use Game Focus to bind keys that RetroArch
 uses as hotkeys. A change of "Boot Into Setup" takes effect the next time
-content is loaded.
+content is loaded or reset.
+
+With "Boot Into Setup" on, Quick Menu > Restart (resetting the content)
+also comes back to Setup, wherever the game was: the game stops, its
+configuration is saved, and Setup starts afresh. Warp to level or "Save
+parameters and launch DOOM" starts the game again from there, with what
+was changed in Setup, and Esc > Quit closes the content.
 
 ## Core options
 
@@ -507,9 +535,6 @@ apply immediately.
 | Gameplay | Player View/Weapon Bobbing | Full, 75%, OFF |
 | | Weapon Attack Alignment | OFF, Centered, Bobbing |
 | | Weapon Recoil Pitch | OFF, ON |
-| | Vertical Aiming | Autoaim, Direct, Both |
-| | Allow Jumping | OFF, Low, High |
-| | Walk Over/Under Monsters | OFF, ON |
 | HUD/Menus | Colorize HUD Elements | OFF, Status Bar, HUD Texts, Both |
 | | Negative Player Health | OFF, ON |
 | | Draw Crosshair | OFF, Static, Projected |
@@ -551,6 +576,7 @@ apply immediately.
 | | Run Centers View | Enabled, Disabled |
 | | Arrow/D-Pad Turn Sensitivity | 10, 0 to 20 |
 | | Arrow/D-Pad Turn Sensitivity (Running) | 10, 0 to 20 |
+| | Shorttic Turning | OFF, ON |
 | | Gamepad Stick Dead Zone | 15%, 0% to 30% |
 | | Gamepad Movement / Turn / Look Sensitivity | 10, 0 to 20 |
 | | Gamepad Invert Look | Disabled, Enabled |
@@ -561,6 +587,10 @@ apply immediately.
 | | Playback Timer Direction | Forward, Backward |
 | | Show Demo Progress Bar | OFF, ON |
 | | "Use" Button Timer | OFF, ON |
+| Vanilla-Breaking | Vertical Aiming | Autoaim, Direct, Both |
+| | Allow Jumping | OFF, Low, High |
+| | Walk Over/Under Monsters | OFF, ON |
+| | Projectile Self-Damage | OFF, ON |
 | Skins | Preserve Original PLAYPAL | Disabled, Enabled |
 | | Player 1 Skin | Default, then the skins found (see Skins) |
 | | Player 2 to Player 16 Skin | Default, then the skins found |
@@ -576,9 +606,17 @@ Audio Sync both off), and never slows down fast-forward.
 
 Two Crispness entries have no core option, as RetroArch does them: "Enable
 VSync" (Settings > Video > Synchronization) and "Smooth Pixel Scaling"
-(Settings > Video > Scaling, or a shader). Vertical Aiming, Allow Jumping and
-Walk Over/Under Monsters only act in single player games, not while a demo
-records or plays, as in Crispy Doom. Colored Blood and Randomly Mirrored
+(Settings > Video > Scaling, or a shader). The Vanilla-Breaking options
+change how the game plays compared with the original, so they only act in
+single player and local multiplayer games, not while a demo records or
+plays, as in Crispy Doom.
+
+Vanilla-Breaking > **Projectile Self-Damage** lets a projectile (rocket,
+plasma, fireball, BFG ball...) hit whoever launched it, player or monster,
+once it has been clear of them: never as it leaves them, but a player who
+outruns their own rocket, or a revenant whose homing missile comes back
+through it, is hit. A monster hurt by its own projectile keeps after its
+target rather than turning on itself. Colored Blood and Randomly Mirrored
 Corpses are always off in Chex Quest.
 
 Black HUD Borders puts plain black where the game draws its border pattern

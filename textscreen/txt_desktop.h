@@ -62,6 +62,9 @@ void TXT_GUIMainLoop(void);
 #ifdef __LIBRETRO__
 // [AYCDoom] one iteration of TXT_GUIMainLoop(); 0 when it would end
 int TXT_LR_MainLoopIteration(void);
+
+// [AYCDoom] Closes every window (setup can run again later).
+void TXT_LR_CloseAllWindows(void);
 #endif
 
 /**

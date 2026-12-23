@@ -237,6 +237,7 @@ static const crispness_option_t crispness_options[] =
     { "aycdoom_freeaim",         choices_freeaim,      CRISPY(freeaim),        EFFECT_NONE },
     { "aycdoom_jump",            choices_jump,         CRISPY(jump),           EFFECT_NONE },
     { "aycdoom_overunder",       choices_off_on,       CRISPY(overunder),      EFFECT_NONE },
+    { "aycdoom_selfdamage",      choices_off_on,       CRISPY(selfdamage),     EFFECT_NONE },
 
     // Demos
     { "aycdoom_demotimer",       choices_demotimer,    CRISPY(demotimer),      EFFECT_NONE },
@@ -419,6 +420,27 @@ void LR_CrispnessStartup(void)
         else
         {
             *Variable(o) = value;
+        }
+    }
+}
+
+// The values the core options set, back in their variables (the
+// configuration file was read again after setup ran).
+void LR_CrispnessReapply(void)
+{
+    size_t i;
+
+    for (i = 0; i < NUM_CRISPNESS_OPTIONS; ++i)
+    {
+        const crispness_option_t *o = &crispness_options[i];
+
+        if (o->effect == EFFECT_SNDCHANNELS)
+        {
+            snd_channels = option_values[i];
+        }
+        else
+        {
+            *Variable(o) = option_values[i];
         }
     }
 }

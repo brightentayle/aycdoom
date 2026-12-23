@@ -20,6 +20,7 @@
 #define __AMMAP_H__
 
 #include "d_event.h"
+#include "m_fixed.h"
 #include "m_cheat.h"
 
 // Used by ST StatusBar stuff.
@@ -50,6 +51,13 @@ void AM_DrawSplitView (int playernum, boolean own, int x, int y);
 // The previous and next weapon buttons of a player after player 1 zoom
 // their automap out (direction < 0) and in (> 0) while it is open.
 void AM_SplitZoom (int playernum, int direction, boolean fast);
+
+// Follow mode of the players' own automaps (the fire button toggles it),
+// and the panning of those after player 1 while it is off.
+void AM_SplitOpened (int playernum);
+void AM_SplitToggleFollow (int playernum);
+boolean AM_SplitFollowing (int playernum);
+void AM_SplitPan (int playernum, fixed_t x, fixed_t y, boolean fast);
 #endif
 
 // [crispy] re-init in G_Responder on toggling spy mode (F12)

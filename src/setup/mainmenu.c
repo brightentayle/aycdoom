@@ -454,6 +454,8 @@ setup_status_t SETUP_RunFrame(void)
 
 void SETUP_Shutdown(void)
 {
+    // Setup can run again (after a reset): nothing of this run stays.
+    TXT_LR_CloseAllWindows();
     TXT_Shutdown();
 }
 

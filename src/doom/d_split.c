@@ -325,6 +325,11 @@ static void OpenAutomap(int player)
     }
 
     automap_players |= 1u << player;
+
+    if (player != D_SplitFirstPlayer())
+    {
+        AM_SplitOpened(player);
+    }
 }
 
 void D_SplitCloseAutomap(int player)

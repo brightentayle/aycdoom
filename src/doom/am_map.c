@@ -329,6 +329,15 @@ static fixed_t local_scale_mtof = (fixed_t)INITSCALEMTOF;
 static fixed_t split_scale_mtof[MAXPLAYERS];
 static fixed_t split_zoommul[MAXPLAYERS];
 static boolean padzoom; // player 1's gamepad zooms
+
+// [AYCDoom] Follow mode of the split views' own automaps (players after
+// player 1): off, the view stays on its center (map coordinates), panned
+// by the player's gamepad.
+static boolean split_nofollow[MAXPLAYERS];
+static mpoint_t split_center[MAXPLAYERS];
+static fixed_t split_pan_x[MAXPLAYERS], split_pan_y[MAXPLAYERS];
+static boolean split_pan_fast[MAXPLAYERS];
+static boolean padpan; // player 1's gamepad pans
 #endif
 
 static player_t *plr; // the player represented by an arrow
@@ -938,6 +947,18 @@ void AM_maxOutWindowScale(void)
 }
 
 
+#ifdef __LIBRETRO__
+// [AYCDoom] follow mode on or off (key_map_follow, and the fire buttons)
+static void AM_toggleFollow (void)
+{
+    followplayer = !followplayer;
+    if (followplayer)
+        plr->message = DEH_String(AMSTR_FOLLOWON);
+    else
+        plr->message = DEH_String(AMSTR_FOLLOWOFF);
+}
+#endif
+
 //
 // Handle events (user inputs) in automap mode
 //
@@ -951,6 +972,27 @@ AM_Responder
     static char buffer[20];
     int key;
     extern boolean speedkeydown (void);
+#ifdef __LIBRETRO__
+    // [AYCDoom] presses of the fire buttons, which toggle follow mode
+    // while the automap is open (and do not fire, see G_BuildTiccmd)
+    static boolean mousefire, padfire;
+    boolean firepress = false;
+
+    if (ev->type == ev_mouse)
+    {
+	const boolean held = mousebfire >= 0 && (ev->data1 & (1 << mousebfire));
+
+	firepress = held && !mousefire;
+	mousefire = held;
+    }
+    else if (ev->type == ev_joystick)
+    {
+	const boolean held = joybfire >= 0 && (ev->data1 & (1 << joybfire));
+
+	firepress = held && !padfire;
+	padfire = held;
+    }
+#endif
 
     // [crispy] toggleable pan/zoom speed
     if (speedkeydown())
@@ -995,11 +1037,23 @@ AM_Responder
 
         if (!D_SplitAutomapOpen(first))
         {
-            // (no zooming on with it closed)
+            // (no zooming or panning on with it closed)
             mtof_zoommul = ftom_zoommul = FRACUNIT;
             padzoom = false;
+
+            if (padpan)
+            {
+                m_paninc.x = m_paninc.y = 0;
+                padpan = false;
+            }
+
             return false;
         }
+    }
+
+    if (firepress && automapactive && !menuactive)
+    {
+	AM_toggleFollow();
     }
 #endif
 
@@ -1074,6 +1128,40 @@ AM_Responder
 	    mtof_zoommul = FRACUNIT;
 	    ftom_zoommul = FRACUNIT;
 	    padzoom = false;
+	}
+
+	// [AYCDoom] not following the player, the left stick and the D-pad
+	// pan the map (and do not move the player, see G_BuildTiccmd)
+	if (!followplayer)
+	{
+	    fixed_t px = ev->data4, py = -ev->data3;
+
+	    if (joybturnright >= 0 && (ev->data1 & (1 << joybturnright)))
+		px += FRACUNIT;
+	    if (joybturnleft >= 0 && (ev->data1 & (1 << joybturnleft)))
+		px -= FRACUNIT;
+
+	    px = BETWEEN(-FRACUNIT, FRACUNIT, px);
+	    py = BETWEEN(-FRACUNIT, FRACUNIT, py);
+
+	    if (px || py)
+	    {
+		const fixed_t step = (fixed_t) FTOM(f_paninc << crispy->hires);
+
+		m_paninc.x = FixedMul(step, crispy->fliplevels ? -px : px);
+		m_paninc.y = FixedMul(step, py);
+		padpan = true;
+	    }
+	    else if (padpan)
+	    {
+		m_paninc.x = m_paninc.y = 0;
+		padpan = false;
+	    }
+	}
+	else if (padpan)
+	{
+	    m_paninc.x = m_paninc.y = 0;
+	    padpan = false;
 	}
 
 	// (the rest of the gamepad works the game)
@@ -1182,6 +1270,11 @@ AM_Responder
         {
             mtof_zoommul = m_zoomin_kbd;
             ftom_zoommul = m_zoomout_kbd;
+        }
+        // [AYCDoom] and the fire key toggles follow mode
+        else if (key == key_fire)
+        {
+            AM_toggleFollow();
         }
 #endif
         else if (key == key_map_toggle)
@@ -1384,6 +1477,29 @@ void AM_Ticker (void)
 
 	    split_scale_mtof[i] = BETWEEN(min_scale_mtof, max_scale_mtof,
 	                                  FixedMul(scale, split_zoommul[i]));
+	}
+
+	// and their pans, not following the player
+	if (split_nofollow[i] && (split_pan_x[i] || split_pan_y[i])
+	 && D_SplitAutomapOpen(i) && i != D_SplitFirstPlayer())
+	{
+	    const fixed_t scale = split_scale_mtof[i] ? split_scale_mtof[i]
+	                                              : local_scale_mtof;
+	    const int paninc = (split_pan_fast[i] ? F2_PANINC : F_PANINC)
+	                       << crispy->hires;
+	    const fixed_t step = FixedMul(paninc << FRACBITS,
+	                                  FixedDiv(FRACUNIT, scale));
+	    int64_t incx = FixedMul(step, crispy->fliplevels ? -split_pan_x[i]
+	                                                     : split_pan_x[i]);
+	    int64_t incy = FixedMul(step, split_pan_y[i]);
+
+	    if (crispy->automaprotate && players[i].mo)
+	    {
+		AM_rotate(&incx, &incy, -(ANG90 - players[i].mo->angle));
+	    }
+
+	    split_center[i].x = BETWEEN(min_x, max_x, split_center[i].x + incx);
+	    split_center[i].y = BETWEEN(min_y, max_y, split_center[i].y + incy);
 	}
     }
 #endif
@@ -2576,13 +2692,22 @@ void AM_DrawSplitView (int playernum, boolean own, int x, int y)
 	const angle_t saved_mapangle = mapangle;
 
 	plr = &players[playernum];
-	followplayer = 1;
+	followplayer = !split_nofollow[playernum];
 	scale_mtof = split_scale_mtof[playernum] ? split_scale_mtof[playernum]
 	                                         : local_scale_mtof;
 	scale_ftom = FixedDiv(FRACUNIT, scale_mtof);
 	m_w = FTOM(f_w);
 	m_h = FTOM(f_h);
 	m_paninc_target.x = m_paninc_target.y = 0;
+
+	if (!followplayer)
+	{
+	    // where the player panned it
+	    next_m_x = prev_m_x = m_x = split_center[playernum].x - m_w / 2;
+	    next_m_y = prev_m_y = m_y = split_center[playernum].y - m_h / 2;
+	    m_x2 = m_x + m_w;
+	    m_y2 = m_y + m_h;
+	}
 
 	AM_Drawer();
 
@@ -2600,6 +2725,58 @@ void AM_DrawSplitView (int playernum, boolean own, int x, int y)
     }
 
     am_fb_x = am_fb_y = 0;
+}
+
+// The automap of a player after player 1 opens: not following the player,
+// it starts where the player is.
+void AM_SplitOpened (int playernum)
+{
+    const mobj_t *const mo = players[playernum].mo;
+
+    if (mo != NULL)
+    {
+	split_center[playernum].x = mo->x >> FRACTOMAPBITS;
+	split_center[playernum].y = mo->y >> FRACTOMAPBITS;
+    }
+
+    split_pan_x[playernum] = split_pan_y[playernum] = 0;
+}
+
+// The fire button of a player after player 1 toggles follow mode.
+void AM_SplitToggleFollow (int playernum)
+{
+    player_t *const player = &players[playernum];
+
+    split_nofollow[playernum] = !split_nofollow[playernum];
+
+    if (split_nofollow[playernum])
+    {
+	AM_SplitOpened(playernum);
+    }
+
+    player->message = DEH_String(split_nofollow[playernum] ? AMSTR_FOLLOWOFF
+                                                           : AMSTR_FOLLOWON);
+}
+
+// Whether the automap of a player follows them (player 1: the automap's
+// own follow mode).
+boolean AM_SplitFollowing (int playernum)
+{
+    if (!D_SplitActive() || playernum == D_SplitFirstPlayer())
+    {
+	return followplayer != 0;
+    }
+
+    return !split_nofollow[playernum];
+}
+
+// How the automap of a player after player 1 pans each tic, not following
+// them: -FRACUNIT to FRACUNIT both ways (x to the right, y up).
+void AM_SplitPan (int playernum, fixed_t x, fixed_t y, boolean fast)
+{
+    split_pan_x[playernum] = BETWEEN(-FRACUNIT, FRACUNIT, x);
+    split_pan_y[playernum] = BETWEEN(-FRACUNIT, FRACUNIT, y);
+    split_pan_fast[playernum] = fast;
 }
 
 // How the automap of a player after player 1 zooms each tic while open:

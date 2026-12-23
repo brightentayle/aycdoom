@@ -1933,9 +1933,9 @@ int     quitsounds2[8] =
 
 
 #ifdef __LIBRETRO__
-// [AYCDoom] "Restart" in the frontend: back to the title screen, like
-// "End Game" in the menu.
-void M_LibretroRestart(void)
+// [AYCDoom] The game stops what it was doing, as for "End Game" in the
+// menu.
+void M_LibretroStopGame(void)
 {
     if (demorecording || singledemo)
         G_CheckDemoStatus();
@@ -1950,6 +1950,13 @@ void M_LibretroRestart(void)
     }
 
     M_ClearMenus ();
+}
+
+// [AYCDoom] "Restart" in the frontend: back to the title screen, like
+// "End Game" in the menu.
+void M_LibretroRestart(void)
+{
+    M_LibretroStopGame ();
     D_StartTitle ();
 }
 #endif

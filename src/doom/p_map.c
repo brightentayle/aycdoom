@@ -347,6 +347,18 @@ boolean PIT_CheckThing (mobj_t* thing)
 	    return true;		// overhead
 	if (tmthing->z+tmthing->height < thing->z)
 	    return true;		// underneath
+
+#ifdef __LIBRETRO__
+	// [AYCDoom] Projectile Self-Damage: whoever launched the projectile
+	// is hit by it too, once it has been clear of them.
+	if (thing == tmthing->target && critical->selfdamage
+	 && tmthing->leftshooter && (thing->flags & MF_SHOOTABLE))
+	{
+	    damage = ((P_Random()%8)+1)*tmthing->info->damage;
+	    P_DamageMobj (thing, tmthing, tmthing->target, damage);
+	    return false;
+	}
+#endif
 		
 	if (tmthing->target 
          && (tmthing->target->type == thing->type || 

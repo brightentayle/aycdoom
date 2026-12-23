@@ -305,6 +305,10 @@ typedef struct mobj_s
     // when the player respawns and leaves the body behind as a corpse.
     // 0: none.
     int			skinplayer;
+
+    // [AYCDoom] Projectile Self-Damage: the projectile has been clear of
+    // whoever launched it (its target), and can hit them from now on.
+    boolean		leftshooter;
 #endif
 
 } mobj_t;

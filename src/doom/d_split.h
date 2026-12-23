@@ -83,6 +83,7 @@ enum
     LP_AUTOMAP    = 1 << 9,
     LP_TURNLEFT   = 1 << 10, // D-pad left and right
     LP_TURNRIGHT  = 1 << 11,
+    LP_SR50       = 1 << 12, // SR50 modifier: the right stick strafes
 };
 
 typedef struct

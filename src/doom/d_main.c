@@ -2672,3 +2672,58 @@ void D_DoomMain (void)
     D_DoomLoop ();  // never returns
 }
 
+
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] A reset with "Boot Into Setup" on brings setup back: the game
+// waits behind it, then starts again from what was chosen there.
+//
+
+// The game stops, and leaves its settings in the configuration file for
+// setup to read.
+void D_LibretroEnterSetup(void)
+{
+    M_LibretroStopGame();
+    S_StopMusic();
+    S_LibretroStopSounds();
+    M_SaveDefaults();
+}
+
+// The game's settings again: setup bound its own copies of some of them,
+// and may have saved new ones. The core options still come first.
+void D_LibretroReloadConfig(void)
+{
+    M_SetConfigFilenames("default.cfg", PROGRAM_PREFIX "doom.cfg");
+    D_BindVariables();
+    M_LoadDefaults();
+    LR_ApplyCoreOptions();
+    LR_CrispnessReapply();
+}
+
+// Back from setup: its Level Warp choice (as -warp and the other options
+// do at startup), or the title screen.
+void D_LibretroLeaveSetup(const lr_warp_t *warp)
+{
+    D_LibretroReloadConfig();
+
+    advancedemo = false;
+    demoplayback = false;
+    netdemo = false;
+    gameaction = ga_nothing;
+
+    if (warp != NULL)
+    {
+        nomonsters = warp->nomonsters;
+        fastparm = warp->fast;
+        respawnparm = warp->respawn;
+        G_SetLocalPlayers(local_players, local_gamemode);
+        G_InitNew(warp->skill, warp->episode, warp->map);
+    }
+    else
+    {
+        nomonsters = fastparm = respawnparm = false;
+        G_SetLocalPlayers(1, 0);
+        D_StartTitle();
+    }
+}
+#endif

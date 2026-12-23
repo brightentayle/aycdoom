@@ -276,6 +276,7 @@ typedef struct
     int run_centers_view;
     int arrow_turn_speed;
     int arrow_turn_speed_run;
+    int shorttics;
     int pad_deadzone;
     int pad_move_speed;
     int pad_turn_speed;
@@ -441,6 +442,7 @@ static void ReadCoreOptions(core_options_t *o)
     o->run_centers_view = OptionEnabled("aycdoom_run_centers_view");
     o->arrow_turn_speed = BETWEEN(0, 20, OptionInt("aycdoom_arrow_turn_speed"));
     o->arrow_turn_speed_run = BETWEEN(0, 20, OptionInt("aycdoom_arrow_turn_speed_run"));
+    o->shorttics = OptionEnabled("aycdoom_shorttics");
     o->pad_deadzone = BETWEEN(0, 90, OptionInt("aycdoom_pad_deadzone"));
     o->pad_move_speed = BETWEEN(0, 20, OptionInt("aycdoom_pad_move_speed"));
     o->pad_turn_speed = BETWEEN(0, 20, OptionInt("aycdoom_pad_turn_speed"));
@@ -522,6 +524,7 @@ static void ApplySimpleOptions(const core_options_t *o)
     runcentering = o->run_centers_view;
     arrowturn_sensitivity = o->arrow_turn_speed;
     arrowturn_sensitivity_run = o->arrow_turn_speed_run;
+    shorttics_turning = o->shorttics;
     joystick_move_sensitivity = o->pad_move_speed;
     joystick_turn_sensitivity = o->pad_turn_speed;
     joystick_look_sensitivity = o->pad_look_speed;
@@ -1281,10 +1284,49 @@ static void RestartGame(void)
     M_LibretroRestart();
 }
 
+// "Boot Into Setup": a reset brings setup back in front of the game,
+// which waits behind it (it cannot start twice) and starts again from
+// what was chosen there.
+static void ReturnToSetup(void)
+{
+    struct retro_game_geometry geometry;
+
+    LR_InputEnterSetup();
+
+    if (!RunGuarded(D_LibretroEnterSetup))
+    {
+        GameEnded();
+        return;
+    }
+
+    LR_SetupSetContent(content.iwad, content.pwad);
+
+    if (!RunGuarded(LR_SetupStart))
+    {
+        LR_ShowMessage(error_occurred ? error_message
+                                      : "Setup could not start.", 600);
+        RunGuarded(D_LibretroReloadConfig);
+        lr_environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
+        return;
+    }
+
+    setup_running = true;
+    setup_frame_count = 0;
+
+    GetSetupGeometry(&geometry);
+    lr_environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry);
+}
+
 void retro_reset(void)
 {
     if (setup_running || !game_running || quit_scheduled)
     {
+        return;
+    }
+
+    if (OptionEnabled("aycdoom_boot_setup"))
+    {
+        ReturnToSetup();
         return;
     }
 
@@ -1416,6 +1458,12 @@ static void SetupOptionChanges(void)
     core_options_t o;
     boolean av_changed = false;
 
+    // The game waits behind setup: it applies them when it starts again.
+    if (game_running)
+    {
+        return;
+    }
+
     ReadCoreOptions(&o);
 
     if (o.fps != options.fps)
@@ -1450,11 +1498,49 @@ static void RunSetupGUI(void)
     setup_status = LR_SetupRunFrame();
 }
 
+static lr_warp_t setup_warp;
+static boolean setup_warp_chosen;
+
+static void LeaveSetup(void)
+{
+    D_LibretroLeaveSetup(setup_warp_chosen ? &setup_warp : NULL);
+}
+
+// The game waited behind setup (a reset): it reads the configuration
+// setup saved, and starts again from setup's choice.
+static void ResumeGameAfterSetup(void)
+{
+    struct retro_system_av_info info;
+
+    setup_warp_chosen = LR_SetupGetWarp(&setup_warp);
+    LR_SetupShutdown();
+    setup_running = false;
+    LR_InputTakeHeldState();
+
+    // The core options that changed while setup ran.
+    options_changed = true;
+
+    if (!RunGuarded(LeaveSetup))
+    {
+        GameEnded();
+    }
+
+    GetAVInfo(&info);
+    lr_environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info.geometry);
+    LR_VideoGeometryChanged();
+}
+
 // The user chose "Save parameters and launch DOOM": start the game with
 // the configuration that setup saved.
 static void LaunchGameAfterSetup(void)
 {
     struct retro_system_av_info info;
+
+    if (game_running)
+    {
+        ResumeGameAfterSetup();
+        return;
+    }
 
     LR_SetupShutdown();
     setup_running = false;
@@ -1500,6 +1586,16 @@ static void LaunchGameAfterSetup(void)
     LR_VideoGeometryChanged();
 }
 
+// Setup closes the content while the game waits behind it: the game's own
+// settings again, which it saves when it shuts down.
+static void QuitBehindSetup(void)
+{
+    if (game_running)
+    {
+        RunGuarded(D_LibretroReloadConfig);
+    }
+}
+
 static void RunSetupFrame(void)
 {
     unsigned ms = (unsigned) ((uint64_t) setup_frame_count * 1000
@@ -1529,6 +1625,7 @@ static void RunSetupFrame(void)
         // I_Error() in setup.
         setup_running = false;
         LR_ShowMessage(error_occurred ? error_message : "Setup ended.", 600);
+        QuitBehindSetup();
         lr_environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
     }
     else if (setup_status == LR_SETUP_LAUNCH)
@@ -1539,6 +1636,7 @@ static void RunSetupFrame(void)
     {
         LR_SetupShutdown();
         setup_running = false;
+        QuitBehindSetup();
         lr_environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
     }
 }

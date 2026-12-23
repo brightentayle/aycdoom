@@ -597,6 +597,24 @@ void LR_SetupAddLaunchArgs(void (*add_arg)(const char *arg))
     }
 }
 
+// The Level Warp window's choice, if the game is to start from it.
+boolean LR_SetupGetWarp(lr_warp_t *warp)
+{
+    if (!warp_requested)
+    {
+        return false;
+    }
+
+    warp->skill = skill >= 0 ? skill : DefaultSkill();
+    warp->episode = episode_maps ? warpepisode : 1;
+    warp->map = warpmap;
+    warp->nomonsters = nomonsters != 0;
+    warp->fast = fast != 0;
+    warp->respawn = respawn != 0;
+
+    return true;
+}
+
 int LR_SetupRunFrame(void)
 {
     switch (SETUP_RunFrame())

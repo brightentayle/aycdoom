@@ -981,6 +981,19 @@ void S_StartSoundOptional(void *origin_p, int sfx_id, int old_sfx_id)
 // Stop and resume music, during game PAUSE.
 //
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Every sound effect stops (the game waits behind setup).
+void S_LibretroStopSounds(void)
+{
+    int cnum;
+
+    for (cnum = 0; cnum < snd_channels; cnum++)
+    {
+        S_StopChannel(cnum);
+    }
+}
+#endif
+
 void S_PauseSound(void)
 {
     if (mus_playing && !mus_paused)

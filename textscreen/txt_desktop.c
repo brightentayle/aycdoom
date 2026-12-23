@@ -355,6 +355,16 @@ void TXT_SetPeriodicCallback(TxtIdleCallback callback,
 #ifdef __LIBRETRO__
 // [AYCDoom] One iteration of TXT_GUIMainLoop(): the libretro core runs
 // the GUI one frame at a time. Returns 0 when the main loop would end.
+void TXT_LR_CloseAllWindows(void)
+{
+    while (num_windows > 0)
+    {
+        TXT_CloseWindow(all_windows[num_windows - 1]);
+    }
+
+    periodic_callback = NULL;
+}
+
 int TXT_LR_MainLoopIteration(void)
 {
     TXT_DispatchEvents();

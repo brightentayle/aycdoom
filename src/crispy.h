@@ -69,6 +69,7 @@ typedef struct
 	int mouselook;
 	int neghealth;
 	int overunder;
+	int selfdamage; // [AYCDoom] projectiles can hit whoever launched them
 	int pitch;
 	int playercoords;
 	int secretmessage;

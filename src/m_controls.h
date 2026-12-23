@@ -188,6 +188,7 @@ extern int joybstraferight;
 #ifdef __LIBRETRO__
 extern int joybturnleft;
 extern int joybturnright;
+extern int joybsr50;
 extern int arrowturn_sensitivity;
 extern int arrowturn_sensitivity_run;
 #endif

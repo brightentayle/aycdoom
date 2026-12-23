@@ -23,6 +23,7 @@
 #include "m_random.h"
 
 #include "doomdef.h"
+#include <stdlib.h> // [AYCDoom] abs()
 #include "p_local.h"
 #include "sounds.h"
 
@@ -558,6 +559,26 @@ void P_MobjThinker (mobj_t* mobj)
     {
 	return MusInfoThinker(mobj);
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] Projectile Self-Damage: a projectile can hit whoever
+    // launched it once it has been clear of them (not when it is fired
+    // from inside them).
+    if ((mobj->flags & MF_MISSILE) && !mobj->leftshooter && mobj->target
+     && critical->selfdamage)
+    {
+        const mobj_t *const shooter = mobj->target;
+        const fixed_t blockdist = mobj->radius + shooter->radius;
+
+        if (abs(mobj->x - shooter->x) >= blockdist
+         || abs(mobj->y - shooter->y) >= blockdist
+         || mobj->z > shooter->z + shooter->height
+         || mobj->z + mobj->height < shooter->z)
+        {
+            mobj->leftshooter = true;
+        }
+    }
+#endif
+
     // [crispy] suppress interpolation of player missiles for the first tic
     // and Archvile fire to mitigate it being spawned at the wrong location
     if (mobj->interp < 0)

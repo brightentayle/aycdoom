@@ -230,6 +230,7 @@ int joybstraferight = -1;
 // Doom's speed).
 int joybturnleft = -1;
 int joybturnright = -1;
+int joybsr50 = -1;      // SR50 modifier: the right stick strafes as a mouse
 int arrowturn_sensitivity = 10;
 int arrowturn_sensitivity_run = 10;
 #endif

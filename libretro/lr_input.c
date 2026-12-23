@@ -674,6 +674,7 @@ enum
     VB_JUMP       = 8,
     VB_TURNLEFT   = 9,  // D-pad left and right, which turn as the turn
     VB_TURNRIGHT  = 10, // keys do
+    VB_SR50       = 11, // R3 held: SR50 modifier
 };
 
 #define PAD_BIT(id) (1u << (id))
@@ -709,7 +710,6 @@ static padkey_t padkeys[] =
     { RETRO_DEVICE_ID_JOYPAD_R,  &key_menu_qload,      0 }, // Quick Load
     { RETRO_DEVICE_ID_JOYPAD_L2, &key_speed,           0 }, // Run
     { RETRO_DEVICE_ID_JOYPAD_L3, &key_toggleautorun,   0 }, // Toggle Always Run
-    { RETRO_DEVICE_ID_JOYPAD_R3, &key_message_refresh, 0 }, // Show Last Message
 };
 
 static void ReadPad(unsigned port, padstate_t *state)
@@ -880,6 +880,38 @@ static int AxisToFixed(int value)
 
 #define DIRECTION_DEADZONE (50 * 32768 / 100)
 
+// R3: held, the SR50 modifier (the right stick slides a mouse that
+// strafes, see G_BuildTiccmd); pressed and let go without the right stick
+// tilted, Show Last Message.
+#define R3_STICK_THRESHOLD (25 * 32768 / 100)
+
+static boolean r3_tap;
+
+static void UpdateR3(void)
+{
+    if (menuactive)
+    {
+        r3_tap = false;
+    }
+    else if (PadPressed(RETRO_DEVICE_ID_JOYPAD_R3))
+    {
+        if (PadJustPressed(RETRO_DEVICE_ID_JOYPAD_R3))
+        {
+            r3_tap = true;
+        }
+
+        if (abs(pad.rx) > R3_STICK_THRESHOLD)
+        {
+            r3_tap = false;
+        }
+    }
+    else if (r3_tap)
+    {
+        r3_tap = false;
+        TapKey(key_message_refresh);
+    }
+}
+
 static int StickDirections(int x, int y)
 {
     int dir = JOY_DIR_NONE;
@@ -928,6 +960,7 @@ static void PostGamepadEvent(void)
         if (PadPressed(RETRO_DEVICE_ID_JOYPAD_A))  vbuttons |= 1u << VB_NEXTWEAPON;
         if (dpad & JOY_DIR_LEFT)  vbuttons |= 1u << VB_TURNLEFT;
         if (dpad & JOY_DIR_RIGHT) vbuttons |= 1u << VB_TURNRIGHT;
+        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_R3)) vbuttons |= 1u << VB_SR50;
 
         // Turning (right stick X; D-pad left/right as buttons, above),
         // moving (left stick Y, D-pad up/down), strafing (left stick X),
@@ -961,6 +994,9 @@ typedef struct
     // Menu presses (VB_FIRE confirm, VB_USE back, VB_MENU), latched until
     // the menu has seen them, as player 1's.
     unsigned int latched_vbuttons;
+
+    // R3 pressed, not yet with the right stick tilted (see UpdateR3).
+    boolean r3_tap;
 } localport_t;
 
 static localport_t localports[MAXLOCALPLAYERS] = {
@@ -1009,6 +1045,7 @@ static void UpdateLocalPad(int player)
         if (PRESSED(B)) lport->latched_vbuttons |= 1u << VB_FIRE;
         if (PRESSED(Y)) lport->latched_vbuttons |= 1u << VB_USE;
 
+        lport->r3_tap = false;
         ClearLocalPad(player);
         return;
     }
@@ -1021,11 +1058,37 @@ static void UpdateLocalPad(int player)
     if (HELD(X))   held |= LP_PREVWEAPON;  // held: automap zoom
     if (HELD(A))   held |= LP_NEXTWEAPON;
 
+    if (PRESSED(R2))     lp->pressed |= LP_FIRE;  // automap follow mode
     if (PRESSED(X))      lp->pressed |= LP_PREVWEAPON;
     if (PRESSED(A))      lp->pressed |= LP_NEXTWEAPON;
     if (PRESSED(L3))     lp->pressed |= LP_AUTORUN;
-    if (PRESSED(R3))     lp->pressed |= LP_MESSAGE;
     if (PRESSED(SELECT)) lp->pressed |= LP_AUTOMAP;
+
+    // D-pad left and right pressed twice: a quick turn.
+    if (PRESSED(LEFT))   G_TurnTap(player, 1, HELD(B));
+    if (PRESSED(RIGHT))  G_TurnTap(player, -1, HELD(B));
+
+    // R3: held, the SR50 modifier; a tap without the right stick, Show
+    // Last Message (as player 1's, UpdateR3).
+    if (HELD(R3))
+    {
+        held |= LP_SR50;
+
+        if (PRESSED(R3))
+        {
+            lport->r3_tap = true;
+        }
+
+        if (abs(lpad->rx) > R3_STICK_THRESHOLD)
+        {
+            lport->r3_tap = false;
+        }
+    }
+    else if (lport->r3_tap)
+    {
+        lport->r3_tap = false;
+        lp->pressed |= LP_MESSAGE;
+    }
 
     // Quick Save and Quick Load are the game's, whoever presses them.
     if (PRESSED(L))      TapKey(key_menu_qsave);
@@ -1144,6 +1207,7 @@ static void SetJoystickBindings(void)
     joybstraferight = -1;
     joybturnleft = VB_TURNLEFT;
     joybturnright = VB_TURNRIGHT;
+    joybsr50 = VB_SR50;
 
     // joyb_speed doubles as the "always run" switch; keep that state.
     if (joybspeed < DOOM_MAX_JOY_BUTTONS)
@@ -1366,7 +1430,7 @@ void LR_InputRegisterControls(void)
         DESC(port, L2,     "Run"), \
         DESC(port, R2,     "Fire"), \
         DESC(port, L3,     "Toggle Always Run"), \
-        DESC(port, R3,     "Show Last Message"), \
+        DESC(port, R3,     "SR50 Modifier"), \
         ADESC(port, LEFT,  X, "Strafe Left / Right"), \
         ADESC(port, LEFT,  Y, "Move Forward / Backward"), \
         ADESC(port, RIGHT, X, "Turn Left / Right"), \
@@ -1410,6 +1474,7 @@ void LR_InputPoll(void)
         PollGamepad();
         LatchPadButtons();
         UpdatePadKeys(!menuactive);
+        UpdateR3();
         pad_prev_buttons = pad.buttons;
     }
 
@@ -1677,6 +1742,45 @@ void LR_InputPollSetup(unsigned int now_ms)
 
     PollSetupKeys(now_ms);
     PollSetupMouse();
+}
+
+// Setup comes back in front of the game (a reset with "Boot Into
+// Setup"): the game's keys are let go, and what is held now (the buttons
+// of a reset hotkey) is not a new press for setup.
+void LR_InputEnterSetup(void)
+{
+    size_t i;
+
+    ReleaseAll();
+
+    if (input_poll_cb == NULL || input_state_cb == NULL)
+    {
+        return;
+    }
+
+    input_poll_cb();
+    memset(setup_keydown, 0, sizeof(setup_keydown));
+
+    for (i = 0; i < arrlen(keymap); ++i)
+    {
+        if (input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, keymap[i].retrok))
+        {
+            setup_keydown[keymap[i].key] = true;
+        }
+    }
+
+    PollGamepad();
+
+    for (i = 0; i < arrlen(setup_pad_keys); ++i)
+    {
+        if (PadPressed(setup_pad_keys[i].id))
+        {
+            setup_keydown[setup_pad_keys[i].key] = true;
+        }
+    }
+
+    setup_repeat_key = 0;
+    setup_mouse_buttons = 0;
 }
 
 // Called when the game starts after setup: what is still held from
