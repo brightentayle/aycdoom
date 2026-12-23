@@ -829,6 +829,19 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "10"
     },
     {
+        "aycdoom_quickturn",
+        "Input > Double-Tap for 180 Turn",
+        "Double-Tap for 180 Turn",
+        "Pressing Turn Left or Turn Right (the arrow keys by default, the "
+        "D-pad) twice within 200 ms, or pushing the right stick sideways "
+        "twice within 250 ms, turns the player around, not while "
+        "strafing.",
+        NULL,
+        "input",
+        OPT_OFF_ON,
+        "enabled"
+    },
+    {
         "aycdoom_shorttics",
         "Input > Shorttic Turning",
         "Shorttic Turning",

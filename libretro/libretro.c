@@ -277,6 +277,7 @@ typedef struct
     int run_centers_view;
     int arrow_turn_speed;
     int arrow_turn_speed_run;
+    int quickturn;
     int shorttics;
     int pad_deadzone;
     int pad_move_speed;
@@ -443,6 +444,7 @@ static void ReadCoreOptions(core_options_t *o)
     o->run_centers_view = OptionEnabled("aycdoom_run_centers_view");
     o->arrow_turn_speed = BETWEEN(0, 20, OptionInt("aycdoom_arrow_turn_speed"));
     o->arrow_turn_speed_run = BETWEEN(0, 20, OptionInt("aycdoom_arrow_turn_speed_run"));
+    o->quickturn = OptionEnabled("aycdoom_quickturn");
     o->shorttics = OptionEnabled("aycdoom_shorttics");
     o->pad_deadzone = BETWEEN(0, 90, OptionInt("aycdoom_pad_deadzone"));
     o->pad_move_speed = BETWEEN(0, 20, OptionInt("aycdoom_pad_move_speed"));
@@ -525,6 +527,7 @@ static void ApplySimpleOptions(const core_options_t *o)
     runcentering = o->run_centers_view;
     arrowturn_sensitivity = o->arrow_turn_speed;
     arrowturn_sensitivity_run = o->arrow_turn_speed_run;
+    quickturn_enabled = o->quickturn;
     shorttics_turning = o->shorttics;
     joystick_move_sensitivity = o->pad_move_speed;
     joystick_turn_sensitivity = o->pad_turn_speed;

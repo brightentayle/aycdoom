@@ -78,6 +78,7 @@ void M_CrispyLRArmHook(void);                           // m_crispy.c
 void M_LibretroRestart(void);                           // m_menu.c
 void M_LibretroStopGame(void);                          // m_menu.c
 extern boolean shorttics_turning;                       // g_game.c
+extern boolean quickturn_enabled;                       // g_game.c
 void G_SetGameParms(boolean respawn, boolean fast,
                     boolean nomonsters);                // g_game.c
 void G_TurnTap(int playernum, int dir, boolean strafing); // g_game.c

@@ -292,19 +292,21 @@ static boolean PadPansAutomap (void)
                                               : consoleplayer);
 }
 
-// [AYCDoom] Quick turn: a turn key or D-pad direction pressed twice within
-// QUICKTURN_MS turns the player around that way, over QUICKTURN_TICS tics
-// (8192 angle units a tic, whole steps of the original's demo turning, so
-// demos record it exactly). The turning stick pushed sideways twice counts
-// too, within QUICKTURN_STICK_MS (it travels back and out again).
+// [AYCDoom] Quick turn ("Double-Tap for 180 Turn" core option): a turn key
+// or D-pad direction pressed twice within QUICKTURN_MS turns the player
+// around that way, over QUICKTURN_TICS tics (8192 angle units a tic, whole
+// steps of the original's demo turning, so demos record it exactly). The
+// turning stick pushed sideways twice counts too, within QUICKTURN_STICK_MS
+// (it travels back and out again).
 #define QUICKTURN_MS       200
 #define QUICKTURN_STICK_MS 250
 #define QUICKTURN_TICS     4
 
-// The turning stick past STICKTAP_ON of its throw is pressed that way, and
-// let go once back under STICKTAP_OFF.
-#define STICKTAP_ON  (FRACUNIT * 6 / 10)
-#define STICKTAP_OFF (FRACUNIT * 3 / 10)
+boolean quickturn_enabled = true;
+
+// The turning stick past STICKTAP_THRESHOLD of its throw is pressed that
+// way, and let go once back under it.
+#define STICKTAP_THRESHOLD (FRACUNIT / 2)
 
 static int quickturn[MAXPLAYERS];      // tics left: > 0 left, < 0 right
 static int lasttap_dir[MAXPLAYERS];    // the last press: 1 left, -1 right
@@ -338,7 +340,8 @@ static void TurnTap (int playernum, int dir, boolean strafing, int window)
         pans = automapactive && !AM_SplitFollowing(playernum);
     }
 
-    if (strafing || pans || gamestate != GS_LEVEL || menuactive
+    if (!quickturn_enabled
+     || strafing || pans || gamestate != GS_LEVEL || menuactive
      || demoplayback || players[playernum].mo == NULL)
     {
         lasttap_dir[playernum] = 0;
@@ -372,17 +375,17 @@ void G_TurnTap (int playernum, int dir, boolean strafing)
 void G_StickTurnTap (int playernum, int *side, fixed_t turn,
                      boolean strafing)
 {
-    const int dir = turn < -STICKTAP_ON ? 1 : turn > STICKTAP_ON ? -1 : 0;
+    const int dir = turn < -STICKTAP_THRESHOLD ? 1
+                  : turn > STICKTAP_THRESHOLD ? -1 : 0;
 
-    if (*side != 0 && (abs(turn) < STICKTAP_OFF || dir == -*side))
-    {
-        *side = 0;
-    }
-
-    if (*side == 0 && dir != 0)
+    if (dir != *side)
     {
         *side = dir;
-        TurnTap(playernum, dir, strafing, QUICKTURN_STICK_MS);
+
+        if (dir != 0)
+        {
+            TurnTap(playernum, dir, strafing, QUICKTURN_STICK_MS);
+        }
     }
 }
 
