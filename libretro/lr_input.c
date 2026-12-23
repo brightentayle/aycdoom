@@ -672,6 +672,8 @@ enum
     VB_MENU       = 6,
     VB_AUTOMAP    = 7,
     VB_JUMP       = 8,
+    VB_TURNLEFT   = 9,  // D-pad left and right, which turn as the turn
+    VB_TURNRIGHT  = 10, // keys do
 };
 
 #define PAD_BIT(id) (1u << (id))
@@ -895,14 +897,14 @@ static void PostGamepadEvent(void)
     event_t ev;
     unsigned int vbuttons = latched_vbuttons;
     int dpad = JOY_DIR_NONE;
-    int dpad_x = 0, dpad_y = 0;
+    int dpad_y = 0;
 
     latched_vbuttons = 0;
 
     if (PadPressed(RETRO_DEVICE_ID_JOYPAD_UP))    { dpad |= JOY_DIR_UP;    dpad_y -= FRACUNIT; }
     if (PadPressed(RETRO_DEVICE_ID_JOYPAD_DOWN))  { dpad |= JOY_DIR_DOWN;  dpad_y += FRACUNIT; }
-    if (PadPressed(RETRO_DEVICE_ID_JOYPAD_LEFT))  { dpad |= JOY_DIR_LEFT;  dpad_x -= FRACUNIT; }
-    if (PadPressed(RETRO_DEVICE_ID_JOYPAD_RIGHT)) { dpad |= JOY_DIR_RIGHT; dpad_x += FRACUNIT; }
+    if (PadPressed(RETRO_DEVICE_ID_JOYPAD_LEFT))  dpad |= JOY_DIR_LEFT;
+    if (PadPressed(RETRO_DEVICE_ID_JOYPAD_RIGHT)) dpad |= JOY_DIR_RIGHT;
 
     ev.type = ev_joystick;
     ev.data6 = (dpad << DPAD_SHIFT)
@@ -924,10 +926,13 @@ static void PostGamepadEvent(void)
         if (PadPressed(RETRO_DEVICE_ID_JOYPAD_Y))  vbuttons |= 1u << VB_JUMP;
         if (PadPressed(RETRO_DEVICE_ID_JOYPAD_X))  vbuttons |= 1u << VB_PREVWEAPON;
         if (PadPressed(RETRO_DEVICE_ID_JOYPAD_A))  vbuttons |= 1u << VB_NEXTWEAPON;
+        if (dpad & JOY_DIR_LEFT)  vbuttons |= 1u << VB_TURNLEFT;
+        if (dpad & JOY_DIR_RIGHT) vbuttons |= 1u << VB_TURNRIGHT;
 
-        // Turning (right stick X, D-pad left/right), moving (left stick Y,
-        // D-pad up/down), strafing (left stick X), looking (right stick Y).
-        ev.data2 = BETWEEN(-FRACUNIT, FRACUNIT, AxisToFixed(pad.rx) + dpad_x);
+        // Turning (right stick X; D-pad left/right as buttons, above),
+        // moving (left stick Y, D-pad up/down), strafing (left stick X),
+        // looking (right stick Y).
+        ev.data2 = AxisToFixed(pad.rx);
         ev.data3 = BETWEEN(-FRACUNIT, FRACUNIT, AxisToFixed(pad.ly) + dpad_y);
         ev.data4 = AxisToFixed(pad.lx);
         ev.data5 = AxisToFixed(pad.ry);
@@ -988,7 +993,7 @@ static void UpdateLocalPad(int player)
     const uint32_t buttons = lpad->buttons;
     const uint32_t pressed = buttons & ~lport->prev_buttons;
     unsigned int held = 0;
-    fixed_t dpad_x = 0, dpad_y = 0;
+    fixed_t dpad_y = 0;
 
 #define HELD(id)    ((buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_ ## id)) != 0)
 #define PRESSED(id) ((pressed & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_ ## id)) != 0)
@@ -1028,14 +1033,14 @@ static void UpdateLocalPad(int player)
 
     if (HELD(UP))    dpad_y -= FRACUNIT;
     if (HELD(DOWN))  dpad_y += FRACUNIT;
-    if (HELD(LEFT))  dpad_x -= FRACUNIT;
-    if (HELD(RIGHT)) dpad_x += FRACUNIT;
+    if (HELD(LEFT))  held |= LP_TURNLEFT;   // as the turn keys
+    if (HELD(RIGHT)) held |= LP_TURNRIGHT;
 
 #undef HELD
 #undef PRESSED
 
     lp->held = held;
-    lp->turn = BETWEEN(-FRACUNIT, FRACUNIT, AxisToFixed(lpad->rx) + dpad_x);
+    lp->turn = AxisToFixed(lpad->rx);
     lp->move = BETWEEN(-FRACUNIT, FRACUNIT, AxisToFixed(lpad->ly) + dpad_y);
     lp->strafe = AxisToFixed(lpad->lx);
     lp->look = AxisToFixed(lpad->ry);
@@ -1137,6 +1142,8 @@ static void SetJoystickBindings(void)
     joybjump = VB_JUMP;
     joybstrafeleft = -1;
     joybstraferight = -1;
+    joybturnleft = VB_TURNLEFT;
+    joybturnright = VB_TURNRIGHT;
 
     // joyb_speed doubles as the "always run" switch; keep that state.
     if (joybspeed < DOOM_MAX_JOY_BUTTONS)

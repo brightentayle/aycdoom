@@ -235,7 +235,7 @@ keyboard and mouse off, should they get in the way; only player 1 reads them.
 | --- | --- | --- |
 | Left stick | | Move and strafe |
 | Right stick | | Turn; up/down: look (with Free Look) |
-| D-Pad | | Up/down: move, left/right: turn; menu navigation |
+| D-Pad | | Up/down: move, left/right: turn as the arrow keys do (strafe with B held); menu navigation |
 | B | A / Cross | Use / Strafe On: opens doors when pressed, strafes while held; in menus: select |
 | Y | X / Square | Jump (with Jumping allowed); in menus: back |
 | X | Y / Triangle | Previous weapon; with the automap open: zoom out (while held) |
@@ -290,6 +290,12 @@ both and letting go of one keeps running.
 While the automap is open (its overlay mode too), whatever is bound to
 Previous Weapon and Next Weapon (gamepad X and A, the mouse wheel, keys if
 bound) zooms it out and in instead of changing weapons; Run zooms faster.
+
+The Turn Left and Turn Right keys (the arrow keys by default) and the D-pad
+of every player turn at the speed of Input > Arrow/D-Pad Turn Sensitivity,
+or of Arrow/D-Pad Turn Sensitivity (Running) when running (Run held, or
+Always Run on). 10 is Doom's own speed; turning starts slower for a moment,
+as in Doom.
 
 RetroArch cannot reassign the keys of a keyboard-driven core. The keyboard
 and mouse bindings are those of Crispy Doom's configuration: change them in
@@ -543,6 +549,8 @@ apply immediately.
 | | Allow Free Look | OFF, Spring, Lock |
 | | Permanent Mouse Look | OFF, ON |
 | | Run Centers View | Enabled, Disabled |
+| | Arrow/D-Pad Turn Sensitivity | 10, 0 to 20 |
+| | Arrow/D-Pad Turn Sensitivity (Running) | 10, 0 to 20 |
 | | Gamepad Stick Dead Zone | 15%, 0% to 30% |
 | | Gamepad Movement / Turn / Look Sensitivity | 10, 0 to 20 |
 | | Gamepad Invert Look | Disabled, Enabled |

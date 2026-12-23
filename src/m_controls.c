@@ -224,6 +224,16 @@ int joybspeed = 2;
 int joybstrafeleft = -1;
 int joybstraferight = -1;
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Joystick buttons that turn (the D-pad) as the turn keys do,
+// and the turning speed of both when walking and when running (10 is
+// Doom's speed).
+int joybturnleft = -1;
+int joybturnright = -1;
+int arrowturn_sensitivity = 10;
+int arrowturn_sensitivity_run = 10;
+#endif
+
 int joybjump = -1;
 
 int joybprevweapon = -1;

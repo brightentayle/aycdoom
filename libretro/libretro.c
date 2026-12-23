@@ -274,6 +274,8 @@ typedef struct
     boolean black_borders;
     boolean fix_intermission_delay;
     int run_centers_view;
+    int arrow_turn_speed;
+    int arrow_turn_speed_run;
     int pad_deadzone;
     int pad_move_speed;
     int pad_turn_speed;
@@ -437,6 +439,8 @@ static void ReadCoreOptions(core_options_t *o)
     o->keyboard_mouse = OptionEnabled("aycdoom_kbm");
     o->always_run = OptionEnabled("aycdoom_always_run");
     o->run_centers_view = OptionEnabled("aycdoom_run_centers_view");
+    o->arrow_turn_speed = BETWEEN(0, 20, OptionInt("aycdoom_arrow_turn_speed"));
+    o->arrow_turn_speed_run = BETWEEN(0, 20, OptionInt("aycdoom_arrow_turn_speed_run"));
     o->pad_deadzone = BETWEEN(0, 90, OptionInt("aycdoom_pad_deadzone"));
     o->pad_move_speed = BETWEEN(0, 20, OptionInt("aycdoom_pad_move_speed"));
     o->pad_turn_speed = BETWEEN(0, 20, OptionInt("aycdoom_pad_turn_speed"));
@@ -516,6 +520,8 @@ static void ApplySimpleOptions(const core_options_t *o)
     snd_pitchshift = o->pitch_shift;
 
     runcentering = o->run_centers_view;
+    arrowturn_sensitivity = o->arrow_turn_speed;
+    arrowturn_sensitivity_run = o->arrow_turn_speed_run;
     joystick_move_sensitivity = o->pad_move_speed;
     joystick_turn_sensitivity = o->pad_turn_speed;
     joystick_look_sensitivity = o->pad_look_speed;

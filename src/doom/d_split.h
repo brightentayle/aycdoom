@@ -81,13 +81,15 @@ enum
     LP_MESSAGE    = 1 << 7,  // show the last message again
     LP_AUTORUN    = 1 << 8,
     LP_AUTOMAP    = 1 << 9,
+    LP_TURNLEFT   = 1 << 10, // D-pad left and right
+    LP_TURNRIGHT  = 1 << 11,
 };
 
 typedef struct
 {
     unsigned int held;     // LP_* buttons held
     unsigned int pressed;  // LP_* presses not yet seen by the game
-    fixed_t turn;          // right stick X and D-pad, -FRACUNIT (left) to FRACUNIT
+    fixed_t turn;          // right stick X, -FRACUNIT (left) to FRACUNIT
     fixed_t move;          // left stick Y and D-pad, -FRACUNIT (forward) to FRACUNIT
     fixed_t strafe;        // left stick X, -FRACUNIT (left) to FRACUNIT
     fixed_t look;          // right stick Y, -FRACUNIT (up) to FRACUNIT

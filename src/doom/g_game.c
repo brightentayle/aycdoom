@@ -230,6 +230,17 @@ static const struct
 
 static boolean  gamekeydown[NUMKEYS]; 
 static int      turnheld;		// for accelerative turning 
+
+#ifdef __LIBRETRO__
+// [AYCDoom] The turning speed of the turn keys and buttons and of the
+// D-pad: angleturn[] times their sensitivity when walking or when running
+// (10 is Doom's speed).
+static int ArrowTurn (int tspeed, int speed)
+{
+    return angleturn[tspeed] * (speed ? arrowturn_sensitivity_run
+                                      : arrowturn_sensitivity) / 10;
+}
+#endif
 static int      lookheld;		// [crispy] for accelerative looking
  
 static boolean  mousearray[MAX_MOUSE_BUTTONS + 1];
@@ -490,6 +501,9 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     int		lspeed;
     int		angle = 0; // [crispy]
     short	mousex_angleturn; // [crispy]
+#ifdef __LIBRETRO__
+    boolean	turnleft, turnright; // [AYCDoom] keys, mouse buttons, D-pad
+#endif
     int		forward;
     int		side;
     int		look;
@@ -518,14 +532,25 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
  
     forward = side = look = 0;
     
+#ifdef __LIBRETRO__
+    turnleft = gamekeydown[key_left] || mousebuttons[mousebturnleft]
+            || joybuttons[joybturnleft];
+    turnright = gamekeydown[key_right] || mousebuttons[mousebturnright]
+             || joybuttons[joybturnright];
+#endif
+
     // use two stage accelerative turning
     // on the keyboard and joystick
     if (joyxmove < 0
 	|| joyxmove > 0  
+#ifdef __LIBRETRO__
+	|| turnleft || turnright)
+#else
 	|| gamekeydown[key_right]
 	|| gamekeydown[key_left]
 	|| mousebuttons[mousebturnright]
 	|| mousebuttons[mousebturnleft])
+#endif
 	turnheld += ticdup; 
     else 
 	turnheld = 0; 
@@ -624,12 +649,20 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     { 
         if (!cmd->angleturn)
         {
+#ifdef __LIBRETRO__
+            if (turnright)
+#else
             if (gamekeydown[key_right] || mousebuttons[mousebturnright])
+#endif
             {
                 // fprintf(stderr, "strafe right\n");
                 side += sidemove[speed];
             }
+#ifdef __LIBRETRO__
+            if (turnleft)
+#else
             if (gamekeydown[key_left] || mousebuttons[mousebturnleft])
+#endif
             {
                 //	fprintf(stderr, "strafe left\n");
                 side -= sidemove[speed];
@@ -651,10 +684,17 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     } 
     else 
     { 
+#ifdef __LIBRETRO__
+	if (turnright)
+	    angle -= ArrowTurn(tspeed, speed);
+	if (turnleft)
+	    angle += ArrowTurn(tspeed, speed);
+#else
 	if (gamekeydown[key_right] || mousebuttons[mousebturnright])
 	    angle -= angleturn[tspeed];
 	if (gamekeydown[key_left] || mousebuttons[mousebturnleft])
 	    angle += angleturn[tspeed];
+#endif
         if (use_analog && joyxmove)
         {
             // Cubic response curve allows for finer control when stick
@@ -1041,12 +1081,16 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
     static boolean autorun[MAXLOCALPLAYERS];
     static boolean autorun_set[MAXLOCALPLAYERS];
     static unsigned int lookctrl[MAXLOCALPLAYERS];
+    static int turnheld_local[MAXLOCALPLAYERS];
     static char playermessage[MAXLOCALPLAYERS][48];
     player_t *const player = &players[playernum];
     localpad_t *const pad = &localpads[playernum];
     const unsigned int pressed = pad->pressed;
+    const boolean turnleft = (pad->held & LP_TURNLEFT) != 0;
+    const boolean turnright = (pad->held & LP_TURNRIGHT) != 0;
     boolean strafe;
     int speed;
+    int tspeed;
     int angle = 0;
     int forward = 0;
     int side = 0;
@@ -1095,11 +1139,33 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
     strafe = (pad->held & LP_STRAFE) != 0;
     speed = autorun[playernum] ^ ((pad->held & LP_RUN) != 0);
 
+    // The D-pad turns as player 1's turn keys do: slowly at first.
+    if (turnleft || turnright || pad->turn)
+    {
+        turnheld_local[playernum] += ticdup;
+    }
+    else
+    {
+        turnheld_local[playernum] = 0;
+    }
+
+    tspeed = (turnheld_local[playernum] < SLOWTURNTICS) ? 2 : speed;
+
     // Turning (or strafing with the strafe button held).
     value = pad->turn;
 
     if (strafe)
     {
+        if (turnright)
+        {
+            side += sidemove[speed];
+        }
+
+        if (turnleft)
+        {
+            side -= sidemove[speed];
+        }
+
         if (value)
         {
             value = value * joystick_move_sensitivity / 10;
@@ -1107,12 +1173,25 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
             side += FixedMul(sidemove[speed], value);
         }
     }
-    else if (value)
+    else
     {
-        // Cubic response curve, as for player 1.
-        value = FixedMul(FixedMul(value, value), value);
-        value = value * joystick_turn_sensitivity / 10;
-        angle -= FixedMul(angleturn[1], value);
+        if (turnright)
+        {
+            angle -= ArrowTurn(tspeed, speed);
+        }
+
+        if (turnleft)
+        {
+            angle += ArrowTurn(tspeed, speed);
+        }
+
+        if (value)
+        {
+            // Cubic response curve, as for player 1.
+            value = FixedMul(FixedMul(value, value), value);
+            value = value * joystick_turn_sensitivity / 10;
+            angle -= FixedMul(angleturn[1], value);
+        }
     }
 
     // Moving and strafing.

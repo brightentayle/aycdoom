@@ -72,7 +72,7 @@ static struct retro_core_option_v2_category option_cats_us[] =
         "input",
         "Input",
         "Keyboard and mouse on/off, running, free look, mouse look, "
-        "gamepad stick tuning and mouse acceleration. Game controls are bound in Quick Menu > Controls "
+        "arrow/D-pad turning, gamepad stick tuning and mouse acceleration. Game controls are bound in Quick Menu > Controls "
         "(gamepad) or in Setup (keyboard and mouse, see General > Boot "
         "Into Setup)."
     },
@@ -853,6 +853,29 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "input",
         OPT_ENABLED_DISABLED,
         "enabled"
+    },
+    {
+        "aycdoom_arrow_turn_speed",
+        "Input > Arrow/D-Pad Turn Sensitivity",
+        "Arrow/D-Pad Turn Sensitivity",
+        "Turning speed of the Turn Left and Turn Right keys (the arrow "
+        "keys by default) and the D-pad, when walking (10 is normal).",
+        NULL,
+        "input",
+        OPT_SENSITIVITY,
+        "10"
+    },
+    {
+        "aycdoom_arrow_turn_speed_run",
+        "Input > Arrow/D-Pad Turn Sensitivity (Running)",
+        "Arrow/D-Pad Turn Sensitivity (Running)",
+        "Turning speed of the Turn Left and Turn Right keys (the arrow "
+        "keys by default) and the D-pad, when running: with the Run "
+        "button held, or with Always Run on (10 is normal).",
+        NULL,
+        "input",
+        OPT_SENSITIVITY,
+        "10"
     },
     {
         "aycdoom_pad_deadzone",
