@@ -238,15 +238,15 @@ keyboard and mouse off, should they get in the way; only player 1 reads them.
 | D-Pad | | Up/down: move, left/right: turn; menu navigation |
 | B | A / Cross | Use / Strafe On: opens doors when pressed, strafes while held; in menus: select |
 | Y | X / Square | Jump (with Jumping allowed); in menus: back |
-| X | Y / Triangle | Previous weapon |
-| A | B / Circle | Next weapon |
+| X | Y / Triangle | Previous weapon; with the automap open: zoom out (while held) |
+| A | B / Circle | Next weapon; with the automap open: zoom in (while held) |
 | L1 | LB / L1 | Quick save (F6) |
 | R1 | RB / R1 | Quick load (F9) |
 | L2 | LT / L2 | Run (while held) |
 | R2 | RT / R2 | Fire |
 | L3 | Left stick click | Toggle always run |
 | R3 | Right stick click | Show last message (Enter) |
-| Select | View / Share | Automap |
+| Select | View / Share | Automap; in Setup: back |
 | Start | Menu / Options | Game menu |
 
 All of these can be reassigned in Quick Menu > Controls > Port 1 Controls,
@@ -286,6 +286,10 @@ registering a keyboard callback).
 The keys that gamepad buttons press (Quick Save, Quick Load, Run, Toggle
 Always Run, Show Last Message) are shared with the keyboard: holding Run on
 both and letting go of one keeps running.
+
+While the automap is open (its overlay mode too), whatever is bound to
+Previous Weapon and Next Weapon (gamepad X and A, the mouse wheel, keys if
+bound) zooms it out and in instead of changing weapons; Run zooms faster.
 
 RetroArch cannot reassign the keys of a keyboard-driven core. The keyboard
 and mouse bindings are those of Crispy Doom's configuration: change them in
@@ -391,9 +395,11 @@ players, whatever Setup says.
   are player 1's, recolored the same way, unless a PWAD has its own (STFB4
   to STFB15, STPB4 to STPB15), and the automap shows them in those colors. Each player
   has their own messages, crosshair, automap (Tab for player 1, Select on
-  each gamepad: one player can look at the map while the others play) and
-  screen tints (damage, item pickups, radiation suit). Screen Size and the
-  status bar do not apply to split views.
+  each gamepad: one player can look at the map while the others play,
+  zoomed with their own previous and next weapon buttons) and screen tints
+  (damage, item pickups, radiation suit). Messages too long for a view go
+  on over as many lines as they need (a word too long for a line is cut
+  over two). Screen Size and the status bar do not apply to split views.
 * Co-operative games have the multiplayer things of the maps. Doom's maps
   have the starts of four players: players 5 to 8 start on thing types 4001
   to 4004 (their starts in ZDoom) where a map has them, and otherwise, like
@@ -461,8 +467,8 @@ Crispy Doom, built into the core, with what still applies in RetroArch:
   mode** (see Local multiplayer), then **Launch DOOM** saves the
   configuration and runs the game at that level. The skill starts at the core option
   HUD/Menus > "Default Difficulty". As in every window of Setup, the bar at
-  the bottom shows ESC=Close and ENTER=Select: Esc (Y on a gamepad) closes
-  the window, Enter (B) selects.
+  the bottom shows ESC=Close and ENTER=Select: Esc (Y or Select on a
+  gamepad) closes the window, Enter (B) selects.
 
 Esc > Quit closes the content (asking whether to save). Setup has no help
 pages (F1 in Crispy Doom, which opens a web page). The display and
@@ -472,8 +478,8 @@ network game pages.
 
 Setup reads the keyboard, the mouse and the gamepad whatever the port's
 device type and the "Keyboard and Mouse Controls" option (it binds their
-controls). With a gamepad: D-Pad or left stick to move, B to select, Y to go
-back, X to clear a binding, L1 / R1 to scroll a page. Use Game Focus to bind keys that RetroArch
+controls). With a gamepad: D-Pad or left stick to move, B to select, Y or
+Select to go back, X to clear a binding, L1 / R1 to scroll a page. Use Game Focus to bind keys that RetroArch
 uses as hotkeys. A change of "Boot Into Setup" takes effect the next time
 content is loaded.
 

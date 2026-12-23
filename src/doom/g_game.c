@@ -1168,9 +1168,16 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
         cmd->buttons |= BT_USE;
     }
 
-    // Weapon cycling.
-    if (gamestate == GS_LEVEL && player->mo != NULL
-     && (pressed & (LP_PREVWEAPON | LP_NEXTWEAPON)))
+    // Weapon cycling; with the player's automap open, the same buttons
+    // zoom it out and in while held (faster with the run button).
+    if (D_SplitAutomapOpen(playernum))
+    {
+        AM_SplitZoom(playernum, (pad->held & LP_NEXTWEAPON) ? 1
+                              : (pad->held & LP_PREVWEAPON) ? -1 : 0,
+                     (pad->held & LP_RUN) != 0);
+    }
+    else if (gamestate == GS_LEVEL && player->mo != NULL
+          && (pressed & (LP_PREVWEAPON | LP_NEXTWEAPON)))
     {
         const int direction = (pressed & LP_NEXTWEAPON) ? 1 : -1;
 
@@ -1471,6 +1478,21 @@ void G_DoLoadLevel (void)
     }
 } 
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Player 1's automap is open: the previous and next weapon
+// buttons zoom it (AM_Responder) and do not change weapons.
+static boolean WeaponButtonsZoom (void)
+{
+    if (gamestate != GS_LEVEL)
+    {
+        return false;
+    }
+
+    return D_SplitActive() ? D_SplitAutomapOpen(D_SplitFirstPlayer())
+                           : automapactive;
+}
+#endif
+
 static void SetJoyButtons(unsigned int buttons_mask)
 {
     int i;
@@ -1485,6 +1507,12 @@ static void SetJoyButtons(unsigned int buttons_mask)
         {
             // Weapon cycling:
 
+#ifdef __LIBRETRO__
+            if (WeaponButtonsZoom())
+            {
+            }
+            else
+#endif
             if (i == joybprevweapon)
             {
                 next_weapon = -1;
@@ -1511,6 +1539,12 @@ static void SetMouseButtons(unsigned int buttons_mask)
 
         if (!mousebuttons[i] && button_on)
         {
+#ifdef __LIBRETRO__
+            if (WeaponButtonsZoom())
+            {
+            }
+            else
+#endif
             if (i == mousebprevweapon)
             {
                 next_weapon = -1;

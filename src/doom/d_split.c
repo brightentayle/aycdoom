@@ -649,12 +649,20 @@ static int Frags(int playernum)
     return frags;
 }
 
-// A line of HUD text (with Crispy's color codes) from x, cut at maxx.
-static void DrawText(int x, int y, int maxx, const char *text)
+// The width of a character of HUD text.
+static int CharWidth(int c)
 {
-    const char *s;
+    c = toupper(c);
 
-    for (s = text; *s != '\0'; s++)
+    return (c >= HU_FONTSTART && c <= '_')
+         ? SHORT(hu_font[c - HU_FONTSTART]->width) : 4;
+}
+
+// The characters of HUD text from s to end (with Crispy's color codes,
+// which stay on after it) from x, cut at maxx (when too long).
+static void DrawSpan(int x, int y, int maxx, const char *s, const char *end)
+{
+    for (; s < end && *s != '\0'; s++)
     {
         const int c = toupper((unsigned char) *s);
 
@@ -690,37 +698,91 @@ static void DrawText(int x, int y, int maxx, const char *text)
             }
         }
     }
-
-    dp_translation = NULL;
 }
 
-static int TextWidth(const char *text)
+#define LINEHEIGHT (SHORT(hu_font[0]->height) + 1)
+
+// HUD text word wrapped to the lines that fit from x to maxx (a word too
+// long for a line goes on over the next one), each of them centered there
+// or not, from y down to maxy at most. Returns the number of lines, drawn
+// or (draw false) not.
+static int WrapText(int x, int y, int maxx, int maxy, boolean center,
+                    const char *text, boolean draw)
 {
-    const char *s;
-    int w = 0;
+    const int lineh = LINEHEIGHT;
+    const char *s = text;
+    int lines = 0;
 
-    for (s = text; *s != '\0'; s++)
+    while (*s != '\0' && y + lineh - 1 <= maxy)
     {
-        const int c = toupper((unsigned char) *s);
+        const char *p, *end = NULL, *next = NULL;
+        int w = 0, endw = 0;
 
-        if (c == cr_esc)
+        // no spaces at the start of a line
+        while (*s == ' ')
         {
-            if (s[1] != '\0')
+            s++;
+        }
+
+        for (p = s; ; p++)
+        {
+            if (*p == '\0' || *p == '\n')
             {
-                s++;
+                end = p;
+                endw = w;
+                next = (*p == '\n') ? p + 1 : p;
+                break;
+            }
+
+            if (*p == cr_esc && p[1] != '\0')
+            {
+                p++;
+                continue;
+            }
+
+            if (*p == ' ')
+            {
+                // a place to break the line
+                end = p;
+                endw = w;
+                next = p + 1;
+            }
+
+            w += CharWidth((unsigned char) *p);
+
+            if (w > maxx - x)
+            {
+                if (end == NULL || end == s)
+                {
+                    // one word too long: cut it (one character at least)
+                    end = (p > s) ? p : p + 1;
+                    endw = w - ((p > s) ? CharWidth((unsigned char) *p) : 0);
+                    next = end;
+                }
+                break;
             }
         }
-        else if (c >= HU_FONTSTART && c <= '_')
+
+        if (draw)
         {
-            w += SHORT(hu_font[c - HU_FONTSTART]->width);
+            DrawSpan(center ? x + MAX(0, (maxx - x - endw) / 2) : x, y,
+                     maxx, s, end);
         }
-        else
-        {
-            w += 4;
-        }
+
+        s = next;
+        y += lineh;
+        lines++;
     }
 
-    return w;
+    dp_translation = NULL;
+
+    return lines;
+}
+
+static void DrawWrappedText(int x, int y, int maxx, int maxy, boolean center,
+                            const char *text)
+{
+    WrapText(x, y, maxx, maxy, center, text, true);
 }
 
 // The key cards and skull keys of a player, in a row ending at x.
@@ -819,15 +881,17 @@ static void DrawHUD(int playernum, const splitview_t *view)
     {
         if (HUD_SMALL)
         {
-            DrawText(vx + 2, vy + 2, vx + vw - 2, "RESPAWNING");
+            DrawWrappedText(vx + 2, vy + 2, vx + vw - 2, vy + vh - 2, false,
+                            "RESPAWNING");
         }
         else
         {
             const char *const text = "WAITING TO RESPAWN";
-            const int w = TextWidth(text);
+            const int lines = WrapText(vx + 2, 0, vx + vw - 2, vh, true,
+                                       text, false);
 
-            DrawText(vx + MAX(2, (vw - w) / 2), vy + vh / 2 - 4, vx + vw - 2,
-                     text);
+            DrawWrappedText(vx + 2, vy + (vh - lines * LINEHEIGHT) / 2,
+                            vx + vw - 2, vy + vh - 2, true, text);
         }
 
         return;
@@ -909,18 +973,17 @@ static void DrawHUD(int playernum, const splitview_t *view)
         dp_translation = NULL;
     }
 
-    // Messages, top left; the centered one (a secret found) in the middle.
+    // Messages, top left; the centered one (a secret found) in the middle;
+    // on as many lines as they need in the view.
     if (m->tics > 0)
     {
-        DrawText(vx + 2, vy + 2, msgmaxx, m->text);
+        DrawWrappedText(vx + 2, vy + 2, msgmaxx, vy + vh - 2, false, m->text);
     }
 
     if (m->centertics > 0)
     {
-        const int w = TextWidth(m->center);
-
-        DrawText(vx + MAX(2, (vw - w) / 2), vy + vh / 2 - 24, vx + vw - 2,
-                 m->center);
+        DrawWrappedText(vx + 2, vy + vh / 2 - 24, vx + vw - 2, vy + vh - 2,
+                        true, m->center);
     }
 }
 

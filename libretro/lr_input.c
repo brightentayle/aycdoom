@@ -1013,6 +1013,8 @@ static void UpdateLocalPad(int player)
     if (HELD(B))   held |= LP_USE | LP_STRAFE;  // Use / Strafe On
     if (HELD(L2))  held |= LP_RUN;
     if (HELD(Y))   held |= LP_JUMP;
+    if (HELD(X))   held |= LP_PREVWEAPON;  // held: automap zoom
+    if (HELD(A))   held |= LP_NEXTWEAPON;
 
     if (PRESSED(X))      lp->pressed |= LP_PREVWEAPON;
     if (PRESSED(A))      lp->pressed |= LP_NEXTWEAPON;
@@ -1431,8 +1433,9 @@ void LR_InputReset(void)
 // type of port 1: the keyboard and mouse to set up their controls, the
 // gamepad to find one's way around.
 //
-// Gamepad: D-pad or left stick to move, B to select, Y to go back
-// (as in the game's menus), X to clear a control, L and R to scroll a page.
+// Gamepad: D-pad or left stick to move, B to select, Y (as in the game's
+// menus) or Select to go back, X to clear a control, L and R to scroll a
+// page.
 
 static const struct
 {
@@ -1447,6 +1450,7 @@ static const struct
     { RETRO_DEVICE_ID_JOYPAD_B,     KEY_ENTER },
     { RETRO_DEVICE_ID_JOYPAD_START, KEY_ENTER },
     { RETRO_DEVICE_ID_JOYPAD_Y,     KEY_ESCAPE },
+    { RETRO_DEVICE_ID_JOYPAD_SELECT, KEY_ESCAPE },
     { RETRO_DEVICE_ID_JOYPAD_X,     KEY_BACKSPACE },
     { RETRO_DEVICE_ID_JOYPAD_L,     KEY_PGUP },
     { RETRO_DEVICE_ID_JOYPAD_R,     KEY_PGDN },

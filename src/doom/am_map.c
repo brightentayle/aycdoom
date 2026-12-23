@@ -322,9 +322,13 @@ static fixed_t scale_mtof = (fixed_t)INITSCALEMTOF;
 static fixed_t scale_ftom;
 
 #ifdef __LIBRETRO__
-// [AYCDoom] the scale of the automaps of the local players after player 1
-// (they cannot zoom: the level's initial scale)
+// [AYCDoom] the level's initial scale, for the automaps of the local
+// players after player 1, who zoom their own (0: not zoomed yet) by their
+// zoom multipliers (AM_SplitZoom)
 static fixed_t local_scale_mtof = (fixed_t)INITSCALEMTOF;
+static fixed_t split_scale_mtof[MAXPLAYERS];
+static fixed_t split_zoommul[MAXPLAYERS];
+static boolean padzoom; // player 1's gamepad zooms
 #endif
 
 static player_t *plr; // the player represented by an arrow
@@ -646,6 +650,9 @@ void AM_clearMarks(void)
 void AM_LevelInit(boolean reinit)
 {
     fixed_t a, b;
+#ifdef __LIBRETRO__
+    int i;
+#endif
     static int f_h_old;
     // [crispy] Only need to precalculate color lookup tables once
     static int precalc_once;
@@ -674,6 +681,17 @@ void AM_LevelInit(boolean reinit)
 	scale_mtof = scale_mtof * f_h / f_h_old;
 #ifdef __LIBRETRO__
 	local_scale_mtof = local_scale_mtof * f_h / f_h_old;
+
+	for (i = 0; i < MAXPLAYERS; i++)
+	{
+	    split_scale_mtof[i] = split_scale_mtof[i] * f_h / f_h_old;
+
+	    if (split_scale_mtof[i] > max_scale_mtof
+	     || split_scale_mtof[i] < min_scale_mtof)
+	    {
+		split_scale_mtof[i] = 0;
+	    }
+	}
 #endif
 	AM_drawCrosshair(XHAIRCOLORS, true);
     }
@@ -693,6 +711,7 @@ void AM_LevelInit(boolean reinit)
     if (!(reinit && f_h_old))
     {
 	local_scale_mtof = scale_mtof;
+	memset(split_scale_mtof, 0, sizeof(split_scale_mtof));
     }
     else if (local_scale_mtof > max_scale_mtof || local_scale_mtof < min_scale_mtof)
     {
@@ -976,6 +995,9 @@ AM_Responder
 
         if (!D_SplitAutomapOpen(first))
         {
+            // (no zooming on with it closed)
+            mtof_zoommul = ftom_zoommul = FRACUNIT;
+            padzoom = false;
             return false;
         }
     }
@@ -1010,6 +1032,54 @@ AM_Responder
 	    rc = true;
 	}
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] the previous and next weapon buttons zoom out and in (and
+    // do not change weapons, see G_Responder), in the overlay mode too: the
+    // mouse (wheel) as its zoom buttons, the gamepad and the keys while
+    // held
+    else if (ev->type == ev_mouse && !menuactive && !inhelpscreens
+          && ((mousebprevweapon >= 0 && (ev->data1 & (1 << mousebprevweapon)))
+           || (mousebnextweapon >= 0 && (ev->data1 & (1 << mousebnextweapon)))))
+    {
+	if (mousebprevweapon >= 0 && (ev->data1 & (1 << mousebprevweapon)))
+	{
+	    mtof_zoommul = m_zoomout_mouse;
+	    ftom_zoommul = m_zoomin_mouse;
+	}
+	else
+	{
+	    mtof_zoommul = m_zoomin_mouse;
+	    ftom_zoommul = m_zoomout_mouse;
+	}
+
+	mousewheelzoom = true;
+	// (the overlay's mouse turns the player)
+	rc = !crispy->automapoverlay;
+    }
+    else if (ev->type == ev_joystick)
+    {
+	const boolean out = joybprevweapon >= 0
+	                 && (ev->data1 & (1 << joybprevweapon)) != 0;
+	const boolean in = joybnextweapon >= 0
+	                && (ev->data1 & (1 << joybnextweapon)) != 0;
+
+	if (out || in)
+	{
+	    mtof_zoommul = out ? m_zoomout_kbd : m_zoomin_kbd;
+	    ftom_zoommul = out ? m_zoomin_kbd : m_zoomout_kbd;
+	    padzoom = true;
+	}
+	else if (padzoom)
+	{
+	    mtof_zoommul = FRACUNIT;
+	    ftom_zoommul = FRACUNIT;
+	    padzoom = false;
+	}
+
+	// (the rest of the gamepad works the game)
+	rc = false;
+    }
+#endif
     // [crispy] zoom and move Automap with the mouse (wheel)
     else if (ev->type == ev_mouse && !crispy->automapoverlay && !menuactive && !inhelpscreens)
     {
@@ -1101,6 +1171,19 @@ AM_Responder
             mtof_zoommul = m_zoomin_kbd;
             ftom_zoommul = m_zoomout_kbd;
         }
+#ifdef __LIBRETRO__
+        // [AYCDoom] and the previous and next weapon keys
+        else if (key == key_prevweapon)
+        {
+            mtof_zoommul = m_zoomout_kbd;
+            ftom_zoommul = m_zoomin_kbd;
+        }
+        else if (key == key_nextweapon)
+        {
+            mtof_zoommul = m_zoomin_kbd;
+            ftom_zoommul = m_zoomout_kbd;
+        }
+#endif
         else if (key == key_map_toggle)
         {
             bigstate = 0;
@@ -1203,7 +1286,11 @@ AM_Responder
         {
             if (!followplayer) m_paninc.y = 0;
         }
-        else if (key == key_map_zoomout || key == key_map_zoomin)
+        else if (key == key_map_zoomout || key == key_map_zoomin
+#ifdef __LIBRETRO__
+              || key == key_prevweapon || key == key_nextweapon
+#endif
+                )
         {
             mtof_zoommul = FRACUNIT;
             ftom_zoommul = FRACUNIT;
@@ -1275,11 +1362,31 @@ void AM_updateLightLev(void)
 //
 void AM_Ticker (void)
 {
+#ifdef __LIBRETRO__
+    int i;
+#endif
 
     if (!automapactive)
 	return;
 
     amclock++;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the zooms of the split views' own automaps
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+	if (split_zoommul[i] != 0 && split_zoommul[i] != FRACUNIT
+	 && D_SplitAutomapOpen(i)
+	 && i != D_SplitFirstPlayer())
+	{
+	    const fixed_t scale = split_scale_mtof[i] ? split_scale_mtof[i]
+	                                              : local_scale_mtof;
+
+	    split_scale_mtof[i] = BETWEEN(min_scale_mtof, max_scale_mtof,
+	                                  FixedMul(scale, split_zoommul[i]));
+	}
+    }
+#endif
 
     // [crispy] sync up for interpolation
     m_x = prev_m_x = next_m_x;
@@ -2446,7 +2553,7 @@ void AM_SetSplitView (int width, int height)
 // Draws the automap of a player in its view at x, y (the view of the
 // player was rendered last: viewx, viewy and viewangle are the player's).
 // The first view's automap (player 1's) is the automap's own state; the
-// others follow their player at the level's initial scale.
+// others follow their player, at their own scale.
 void AM_DrawSplitView (int playernum, boolean own, int x, int y)
 {
     am_fb_x = x;
@@ -2470,7 +2577,8 @@ void AM_DrawSplitView (int playernum, boolean own, int x, int y)
 
 	plr = &players[playernum];
 	followplayer = 1;
-	scale_mtof = local_scale_mtof;
+	scale_mtof = split_scale_mtof[playernum] ? split_scale_mtof[playernum]
+	                                         : local_scale_mtof;
 	scale_ftom = FixedDiv(FRACUNIT, scale_mtof);
 	m_w = FTOM(f_w);
 	m_h = FTOM(f_h);
@@ -2492,5 +2600,14 @@ void AM_DrawSplitView (int playernum, boolean own, int x, int y)
     }
 
     am_fb_x = am_fb_y = 0;
+}
+
+// How the automap of a player after player 1 zooms each tic while open:
+// out (direction < 0), in (> 0) or not, fast (the run button) or not.
+void AM_SplitZoom (int playernum, int direction, boolean fast)
+{
+    split_zoommul[playernum] = direction > 0 ? (fast ? M2_ZOOMIN : M_ZOOMIN)
+                             : direction < 0 ? (fast ? M2_ZOOMOUT : M_ZOOMOUT)
+                             : FRACUNIT;
 }
 #endif
