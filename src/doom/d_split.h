@@ -33,8 +33,9 @@
 #include "d_player.h"
 #include "d_ticcmd.h"
 #include "m_fixed.h"
+#include "lr_game.h"
 
-#define MAXLOCALPLAYERS 16
+#define MAXLOCALPLAYERS LR_MAXLOCALPLAYERS
 
 // Setup's choices (Level Warp), kept in the configuration file: the
 // players sharing the screen when a game starts (1 to 16), and the game
@@ -56,47 +57,14 @@ extern int localplayers;
     (localplayers > 1 && (p) - players >= 0 && (p) - players < localplayers)
 
 // Core option Multiplayer > 2P Screen Layout.
-typedef enum
-{
-    SPLIT_HORIZONTAL,   // player 1 above, player 2 below
-    SPLIT_VERTICAL,     // player 1 on the left, player 2 on the right
-} split_layout_t;
+typedef lr_split_layout_t split_layout_t;
+#define SPLIT_HORIZONTAL LR_SPLIT_HORIZONTAL
+#define SPLIT_VERTICAL   LR_SPLIT_VERTICAL
 
 extern split_layout_t split_layout_2p;
 
-//
-// Gamepads of the players after player 1 (filled in by the libretro
-// input code, read when their ticcmds are built).
-//
-
-enum
-{
-    LP_FIRE       = 1 << 0,
-    LP_USE        = 1 << 1,
-    LP_STRAFE     = 1 << 2,
-    LP_RUN        = 1 << 3,
-    LP_JUMP       = 1 << 4,
-    LP_PREVWEAPON = 1 << 5,
-    LP_NEXTWEAPON = 1 << 6,
-    LP_MESSAGE    = 1 << 7,  // show the last message again
-    LP_AUTORUN    = 1 << 8,
-    LP_AUTOMAP    = 1 << 9,
-    LP_TURNLEFT   = 1 << 10, // D-pad left and right
-    LP_TURNRIGHT  = 1 << 11,
-    LP_SR50       = 1 << 12, // SR50 modifier: the right stick strafes
-};
-
-typedef struct
-{
-    unsigned int held;     // LP_* buttons held
-    unsigned int pressed;  // LP_* presses not yet seen by the game
-    fixed_t turn;          // right stick X, -FRACUNIT (left) to FRACUNIT
-    fixed_t move;          // left stick Y and D-pad, -FRACUNIT (forward) to FRACUNIT
-    fixed_t strafe;        // left stick X, -FRACUNIT (left) to FRACUNIT
-    fixed_t look;          // right stick Y, -FRACUNIT (up) to FRACUNIT
-} localpad_t;
-
-extern localpad_t localpads[MAXLOCALPLAYERS];
+// The gamepads of the players after player 1 (localpad_t, LP_*,
+// localpads[]): lr_game.h.
 
 // g_game.c
 

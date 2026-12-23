@@ -24,6 +24,9 @@
 #include "i_sound.h"
 #include "r_local.h"
 #include "p_local.h"
+#ifdef __LIBRETRO__
+#include "lr_skins.h"
+#endif
 
 #include "sounds.h"
 
@@ -133,6 +136,7 @@ void S_StartSound(void *_origin, int sound_id)
 {
     mobj_t *origin = _origin;
     mobj_t *listener;
+    sfxinfo_t *sfx;
     int dist, vol;
     int i;
     int priority;
@@ -252,9 +256,18 @@ void S_StartSound(void *_origin, int sound_id)
             }
         }
     }
-    if (S_sfx[sound_id].lumpnum == 0)
+#ifdef __LIBRETRO__
+    // [AYCDoom] the sound of the player's skin
+    if ((sfx = R_SkinSound(origin, sound_id)) == NULL)
     {
-        S_sfx[sound_id].lumpnum = I_GetSfxLumpNum(&S_sfx[sound_id]);
+        sfx = &S_sfx[sound_id];
+    }
+#else
+    sfx = &S_sfx[sound_id];
+#endif
+    if (sfx->lumpnum == 0)
+    {
+        sfx->lumpnum = I_GetSfxLumpNum(sfx);
     }
 
     // calculate the volume based upon the distance from the sound origin.
@@ -284,7 +297,7 @@ void S_StartSound(void *_origin, int sound_id)
     }
 
     channel[i].pitch = (byte) (NORM_PITCH + (M_Random() & 7) - (M_Random() & 7));
-    channel[i].handle = I_StartSound(&S_sfx[sound_id], i, vol, sep, channel[i].pitch);
+    channel[i].handle = I_StartSound(sfx, i, vol, sep, channel[i].pitch);
     channel[i].mo = origin;
     channel[i].sound_id = sound_id;
     channel[i].priority = priority;
@@ -661,6 +674,49 @@ void S_ShutDown(void)
     I_UnRegisterSong(rs);
     I_ShutdownSound();
 }
+
+#ifdef __LIBRETRO__
+// [AYCDoom] The sound effects or music device changed (core options):
+// start the sound again, and the song that played.
+void S_RestartSoundDevices(void)
+{
+    const int song = mus_song;
+    int i;
+
+    for (i = 0; i < snd_Channels; i++)
+    {
+        if (channel[i].handle)
+        {
+            S_StopSound(channel[i].mo);
+        }
+    }
+    memset(channel, 0, snd_Channels * sizeof(channel_t));
+
+    if (rs != NULL)
+    {
+        I_StopSong();
+        I_UnRegisterSong(rs);
+        rs = NULL;
+    }
+    mus_song = -1;
+
+    I_ShutdownSound();
+    I_InitSound(heretic);
+
+    for (i = 1; i < NUMSFX; i++)
+    {
+        S_sfx[i].lumpnum = -1;
+    }
+    I_PrecacheSounds(S_sfx, NUMSFX);
+
+    I_SetMusicVolume(snd_MusicVolume * 8);
+
+    if (song >= 0)
+    {
+        S_StartSong(song, true);
+    }
+}
+#endif
 
 // [crispy] variable number of sound channels
 void S_UpdateSndChannels (int option)

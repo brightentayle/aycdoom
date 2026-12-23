@@ -83,6 +83,16 @@
 
 #include "strife_icon.c"
 
+#ifdef __LIBRETRO__
+#include "lr_private.h" // [AYCDoom]
+#include "lr_skins.h" // [AYCDoom]
+
+// [AYCDoom] A wipe runs over the frames that follow (D_RunFrame), not in
+// a loop of its own.
+static boolean wipe_running;
+static int wipe_lasttime;
+#endif
+
 //
 // D-DoomLoop()
 // Not a globally visible function,
@@ -424,6 +434,15 @@ void D_Display (void)
 
     wipestart = I_GetTime () - 1;
 
+#ifdef __LIBRETRO__
+    (void) nowtime;
+    (void) tics;
+    (void) done;
+    wipe_lasttime = wipestart;
+    wipe_running = true;
+    return;
+#endif
+
     do
     {
         do
@@ -444,6 +463,34 @@ void D_Display (void)
 
     screenwipe = false; // [crispy]
 }
+
+#ifdef __LIBRETRO__
+// [AYCDoom] A step of the wipe, every 3 tics, as the original's loop:
+// nothing else runs until it is done.
+static void D_WipeStep(void)
+{
+    const int nowtime = I_GetTime();
+    const int tics = nowtime - wipe_lasttime;
+
+    if (tics < 3)
+    {
+        return;
+    }
+
+    wipe_lasttime = nowtime;
+
+    if (wipe_ScreenWipe(wipe_ColorXForm, 0, 0, SCREENWIDTH, SCREENHEIGHT,
+                        tics))
+    {
+        wipe_running = false;
+        screenwipe = false; // [crispy]
+    }
+
+    I_UpdateNoBlit ();
+    M_Drawer ();                            // menu is drawn even on top of wipes
+    I_FinishUpdate ();                      // page flip or blit buffer
+}
+#endif
 
 //
 // Add configuration file variable bindings.
@@ -616,12 +663,21 @@ void EnableLoadingDisk(void)
 //
 //  haleyjd 08/23/10: [STRIFE] Verified unmodified.
 //
+void D_RunFrame(void);
+
 void D_DoomLoop (void)
 {
     if (demorecording)
         G_BeginRecording ();
 
     main_loop_started = true;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the original waits in TryRunTics() for the first tic,
+    // which starts the title screen before anything is drawn. Skip the
+    // virtual clock ahead to that tic instead, so that it runs right away.
+    LR_TimerWaitForNextTic();
+#endif
 
     TryRunTics();
 
@@ -644,9 +700,26 @@ void D_DoomLoop (void)
         wipegamestate = gamestate;
     }
 
+#ifndef __LIBRETRO__
     while (1)
     {
+        D_RunFrame();
+    }
+#endif
+}
+
+// [AYCDoom] retro_run() calls it once per frame.
+void D_RunFrame(void)
+{
         static int oldgametic;
+
+#ifdef __LIBRETRO__
+        if (wipe_running)
+        {
+            D_WipeStep();
+            return;
+        }
+#endif
 
         // frame syncronous IO operations
         I_StartFrame ();
@@ -663,7 +736,6 @@ void D_DoomLoop (void)
         // Update display, next frame, with current state.
         if (screenvisible)
             D_Display ();
-    }
 }
 
 
@@ -1854,6 +1926,13 @@ void D_DoomMain (void)
     D_BindVariables();
     M_LoadDefaults();
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] the core options take precedence over the config file;
+    // no startup animation nor text mode startup screen
+    LR_ApplyCoreOptions();
+    graphical_startup = false;
+#endif
+
     // [crispy] show exit screen only if showing ENDOOM
     show_exitscreen = show_endoom;
 
@@ -1862,6 +1941,11 @@ void D_DoomMain (void)
 
     // Find the main IWAD file and load it.
     iwadfile = D_FindIWAD(IWAD_MASK_STRIFE, &gamemission);
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the core found the IWAD Strife's, whatever its name
+    gamemission = strife;
+#endif
 
     // None found?
     if (iwadfile == NULL)
@@ -1897,6 +1981,14 @@ void D_DoomMain (void)
 
     // Load dehacked patches specified on the command line.
     DEH_ParseCommandLine();
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] The DEHACKED patch next to the loaded WAD, named after it.
+    if (LR_GetContentDeh() != NULL)
+    {
+        DEH_LoadFile(LR_GetContentDeh());
+    }
+#endif
 
     // Load PWAD files.
     modifiedgame = W_ParseCommandLine();
@@ -2038,7 +2130,12 @@ void D_DoomMain (void)
     InitTitleString();
     D_SetGameDescription();
     I_SetWindowTitle(gamedescription);
+#ifdef __LIBRETRO__
+    // [AYCDoom] savegames in the frontend's save folder, per IWAD and PWAD
+    savegamedir = LR_GetSaveGameDir("strife1.wad");
+#else
     savegamedir = M_GetSaveGameDir("strife1.wad");
+#endif
 
     // fraggle 20130405: I_InitTimer is needed here for the netgame
     // startup. Start low-level sound init here too.
@@ -2263,6 +2360,13 @@ void D_DoomMain (void)
     if(devparm) // [STRIFE]
         DEH_printf("\nP_Init: Init Playloop state.\n");
     P_Init ();
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Doom Legacy skins of <system>/aycdoom/skins/doom-all, now
+    // that the player sprites are set up: the chosen ones are loaded.
+    R_InitSkins(LR_GetSkinsDir());
+    R_SkinsReady();
+#endif
     D_IntroTick(); // [STRIFE]
 
     if(devparm) // [STRIFE]
@@ -2351,6 +2455,9 @@ void D_DoomMain (void)
         singledemo = true;              // quit after one demo
         G_DeferedPlayDemo (demolumpname);
         D_DoomLoop ();  // never returns
+#ifdef __LIBRETRO__
+        return;
+#endif
     }
     D_IntroTick(); // [STRIFE]
 
@@ -2359,6 +2466,9 @@ void D_DoomMain (void)
     {
         G_TimeDemo (demolumpname);
         D_DoomLoop ();  // never returns
+#ifdef __LIBRETRO__
+        return;
+#endif
     }
     D_IntroTick(); // [STRIFE]
 

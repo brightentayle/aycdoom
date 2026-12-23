@@ -35,6 +35,9 @@
 #include "m_argv.h"
 
 #include "p_local.h"
+#ifdef __LIBRETRO__
+#include "lr_skins.h"
+#endif
 #include "w_wad.h"
 #include "z_zone.h"
 
@@ -462,6 +465,18 @@ void S_StartSound(void *origin_p, int sfx_id)
     }
 
     sfx = &S_sfx[sfx_id];
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the sound of the player's skin
+    {
+        sfxinfo_t *skin = R_SkinSound(origin, sfx_id);
+
+        if (skin != NULL)
+        {
+            sfx = skin;
+        }
+    }
+#endif
 
     // Initialize sound parameters
     if (sfx->link)
@@ -918,3 +933,48 @@ void S_UpdateStereoSeparation (void)
         stereo_swing = S_STEREO_SWING;
 }
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Restart the low-level sound and music modules after the sound
+// devices were changed in the core options, and resume the current music.
+void S_RestartSoundDevices(void)
+{
+    musicinfo_t *music = mus_playing;
+    int i;
+
+    for (i = 0; i < snd_channels; i++)
+    {
+        if (channels[i].sfxinfo)
+        {
+            S_StopChannel(i);
+        }
+    }
+
+    S_StopMusic();
+
+    I_ShutdownSound();
+    I_InitSound(strife);
+
+    for (i = 1; i < NUMSFX; i++)
+    {
+        S_sfx[i].lumpnum = -1;
+    }
+
+    I_PrecacheSounds(S_sfx, NUMSFX);
+
+    S_SetMusicVolume(musicVolume * 8);
+
+    if (music != NULL && music->lumpnum > 0)
+    {
+        music->data = W_CacheLumpNum(music->lumpnum, PU_STATIC);
+        music->handle = I_RegisterSong(music->data,
+                                       W_LumpLength(music->lumpnum));
+        I_PlaySong(music->handle, true);
+        mus_playing = music;
+
+        if (mus_paused)
+        {
+            I_PauseSong();
+        }
+    }
+}
+#endif

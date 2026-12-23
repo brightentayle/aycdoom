@@ -185,7 +185,6 @@ byte		consistancy[MAXPLAYERS][BACKUPTICS];
 int             local_players = 1;
 int             local_gamemode = 0;
 int             localplayers = 1;
-localpad_t      localpads[MAXLOCALPLAYERS];
 
 // G_DoNewGame() keeps the players of the game in progress (restarting or
 // skipping a level), unless the menu started a new game.

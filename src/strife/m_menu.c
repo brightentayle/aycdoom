@@ -290,6 +290,43 @@ menu_t  MainDef =
     0
 };
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Main Menu Layout core option: the Heretic/Hexen layout has
+// "Game Files" in place of Load Game and Save Game, which it opens. The
+// item has no graphic in the Strife IWAD: M_DrawMainMenu draws the
+// M_GFILES graphic of a PWAD, or else the words.
+static void M_GameFiles(int choice);
+
+enum
+{
+    files_load,
+    files_save,
+    files_end
+};
+
+static menuitem_t FilesMenu[] =
+{
+    {1,"M_LOADG",M_LoadGame,'l'},
+    {1,"M_SAVEG",M_SaveGame,'s'},
+};
+
+static menu_t FilesDef =
+{
+    files_end,
+    &MainDef,
+    FilesMenu,
+    M_DrawMainMenu,
+    97,45,
+    0
+};
+
+static const menuitem_t gamefiles_item = {1,"",M_GameFiles,'g'};
+
+// The line spacing of the main menu and of Game Files: that of the
+// layout's game (DOOM 16, Heretic and Hexen 20, Strife 19).
+static int main_lineheight = LINEHEIGHT;
+#endif
+
 
 //
 // EPISODE SELECT
@@ -451,12 +488,23 @@ enum
 static menuitem_t Crispness1Menu[] =
 {
     {-1, "", 0, '\0'},
+#ifdef __LIBRETRO__
+    // [AYCDoom] Hi-res rendering, the aspect ratio and the framerate are
+    // the core options' (Visuals); the frontend scales and syncs.
+    {-1, "", 0, '\0'},
+    {-1, "", 0, '\0'},
+    {-1, "", 0, '\0'},
+    {-1, "", 0, '\0'},
+    {-1, "", 0, '\0'},
+    {-1, "", 0, '\0'},
+#else
     {2, "", M_CrispyToggleHires, 'h'},
     {2, "", M_CrispyToggleWidescreen, 'w'},
     {2, "", M_CrispyToggleSmoothScaling, 's'},
     {2, "", M_CrispyToggleUncapped, 'u'},
     {3, "", M_CrispyToggleFpsLimit, 'f'},
     {2, "", M_CrispyToggleVsync, 'v'},
+#endif
     {-1, "", 0, '\0'},
     {-1, "", 0, '\0'},
     {2, "", M_CrispyToggleSmoothLighting, 's'},
@@ -473,7 +521,11 @@ static menu_t Crispness1Def =
     Crispness1Menu,
     M_DrawCrispness1,
     48, 30,
+#ifdef __LIBRETRO__
+    crispness_smoothlight   // [AYCDoom] the first item left
+#else
     1
+#endif
 };
 
 enum
@@ -1016,9 +1068,69 @@ void M_DoSave(int slot)
 //
 // User wants to save. Start string input for M_Responder
 //
+#ifdef __LIBRETRO__
+// [AYCDoom] Was the save slot picked with the gamepad?
+static boolean joypadSave = false;
+
+// A slot named after a map ("MAP03").
+static boolean StartsWithMapIdentifier(const char *str)
+{
+    return strlen(str) >= 5
+        && toupper(str[0]) == 'M' && toupper(str[1]) == 'A'
+        && toupper(str[2]) == 'P' && isdigit(str[3]) && isdigit(str[4]);
+}
+
+// The name of a slot saved with the gamepad: the map's, as Crispy Doom
+// prefills it; a new character's, the map the game starts on.
+static void SetDefaultSaveName(int slot)
+{
+    int map = gamemap;
+
+    if (gameversion != exe_strife_1_31 || namingCharacter
+     || gamestate != GS_LEVEL)
+    {
+        map = isdemoversion ? 33 : 2;
+    }
+
+    M_snprintf(savegamestrings[slot], sizeof(savegamestrings[slot]),
+               "MAP%02d", map);
+}
+#endif
+
 void M_SaveSelect(int choice)
 {
     int x, y;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] A slot picked with the gamepad saves at once, without
+    // typing a name (as in DOOM), and a new character starts at once: the
+    // slot keeps the name the player gave it, and an empty slot or one
+    // named after a map gets the map's name. Strife takes no character
+    // without a name, which the gamepad could not type.
+    if (joypadSave)
+    {
+        joypadSave = false;
+        quickSaveSlot = choice;
+
+        if (!savegamestrings[choice][0]
+         || !strcmp(savegamestrings[choice], DEH_String(EMPTYSTRING))
+         || StartsWithMapIdentifier(savegamestrings[choice]))
+        {
+            SetDefaultSaveName(choice);
+        }
+
+        if (gameversion == exe_strife_1_31 && !namingCharacter)
+        {
+            M_DoSave(choice);
+        }
+        else
+        {
+            M_DoNameChar(choice);
+        }
+
+        return;
+    }
+#endif
 
     // we are going to be intercepting all chars
     saveStringEnter = 1;
@@ -1289,7 +1401,173 @@ void M_DrawMainMenu(void)
 {
     V_DrawPatchDirect(84, 2,
                       W_CacheLumpName(DEH_String("M_STRIFE"), PU_CACHE));
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the Heretic/Hexen layout's "Game Files"
+    if (currentMenu == &MainDef)
+    {
+        int i;
+
+        for (i = 0; i < MainDef.numitems; i++)
+        {
+            if (MainMenu[i].routine == M_GameFiles)
+            {
+                const int y = MainDef.y + i * main_lineheight;
+
+                if (W_CheckNumForName("M_GFILES") >= 0)
+                {
+                    V_DrawPatchDirect(MainDef.x, y,
+                                      W_CacheLumpName("M_GFILES", PU_CACHE));
+                }
+                else
+                {
+                    M_WriteText(MainDef.x,
+                                y + 12 - M_StringHeight("GAME FILES") / 2,
+                                "GAME FILES");
+                }
+            }
+        }
+    }
+#endif
 }
+
+#ifdef __LIBRETRO__
+#include "lr_game.h"
+
+// [AYCDoom] Main Menu Layout core option: the items of a game's main
+// menu, spaced as there; the default layout is Strife's. DOOM and Strife:
+// New Game, Options, Load Game, Save Game, Read This!, Quit Game. DOOM
+// II: no Read This!. Heretic/Hexen: Game Files in place of Load Game and
+// Save Game.
+static menuitem_t main_items[main_end];
+static boolean main_items_saved;
+
+static void M_GameFiles(int choice)
+{
+    M_SetupNextMenu(&FilesDef);
+}
+
+// Where an item of the old menu is in the new one: the same item, Game
+// Files for Load Game and Save Game (and the reverse), or the last item.
+static short M_MainMenuItemFor(void (*routine)(int choice))
+{
+    short i;
+
+    for (i = 0; i < MainDef.numitems; i++)
+    {
+        if (MainMenu[i].routine == routine)
+        {
+            return i;
+        }
+    }
+
+    for (i = 0; i < MainDef.numitems; i++)
+    {
+        if ((routine == M_LoadGame || routine == M_SaveGame)
+            && MainMenu[i].routine == M_GameFiles)
+        {
+            return i;
+        }
+        if (routine == M_GameFiles && MainMenu[i].routine == M_LoadGame)
+        {
+            return i;
+        }
+    }
+
+    return MainDef.numitems - 1;
+}
+
+void M_SetMainMenuLayout(lr_menu_layout_t layout)
+{
+    void (*on_routine)(int choice) = NULL;
+    void (*last_routine)(int choice);
+    short n = 0;
+
+    if (!main_items_saved)
+    {
+        memcpy(main_items, MainMenu, sizeof(main_items));
+        main_items_saved = true;
+    }
+
+    if (layout == LR_MENU_LAYOUT_DEFAULT)
+    {
+        layout = LR_MENU_LAYOUT_STRIFE;
+    }
+
+    // the cursor stays on its item
+    if (currentMenu == &MainDef)
+    {
+        on_routine = MainMenu[itemOn].routine;
+    }
+    else if (currentMenu == &FilesDef && layout != LR_MENU_LAYOUT_RAVEN)
+    {
+        on_routine = M_GameFiles;
+        currentMenu = &MainDef;
+    }
+    last_routine = MainMenu[MainDef.lastOn].routine;
+
+    MainMenu[n++] = main_items[newgame];
+    MainMenu[n++] = main_items[options];
+
+    if (layout == LR_MENU_LAYOUT_RAVEN)
+    {
+        MainMenu[n++] = gamefiles_item;
+    }
+    else
+    {
+        MainMenu[n++] = main_items[loadgame];
+        MainMenu[n++] = main_items[savegame];
+    }
+
+    if (layout != LR_MENU_LAYOUT_DOOM2)
+    {
+        MainMenu[n++] = main_items[readthis];
+    }
+
+    MainMenu[n++] = main_items[quitdoom];
+
+    MainDef.numitems = n;
+
+    // Under Strife's logo; DOOM II's five items half a line lower than
+    // DOOM's six, as in DOOM.
+    switch (layout)
+    {
+        case LR_MENU_LAYOUT_DOOM:
+            main_lineheight = 16;
+            MainDef.y = 45;
+            break;
+
+        case LR_MENU_LAYOUT_DOOM2:
+            main_lineheight = 16;
+            MainDef.y = 53;
+            break;
+
+        case LR_MENU_LAYOUT_RAVEN:
+            main_lineheight = 20;
+            MainDef.y = 45;
+            break;
+
+        default:
+            main_lineheight = LINEHEIGHT;
+            MainDef.y = 45;
+            break;
+    }
+
+    FilesDef.x = MainDef.x;
+    FilesDef.y = MainDef.y;
+    LoadDef.prevMenu = SaveDef.prevMenu =
+        layout == LR_MENU_LAYOUT_RAVEN ? &FilesDef : &MainDef;
+
+    if (on_routine != NULL)
+    {
+        itemOn = M_MainMenuItemFor(on_routine);
+    }
+    MainDef.lastOn = M_MainMenuItemFor(last_routine);
+
+    // check the graphics of the items again
+    MainDef.lumps_missing = 0;
+}
+#endif
 
 
 
@@ -1512,12 +1790,25 @@ static void M_DrawCrispness1(void)
     M_DrawCrispnessHeader("Crispness 1/3");
 
     M_DrawCrispnessSeparator(crispness_sep_rendering, "Rendering");
+#ifdef __LIBRETRO__
+    // [AYCDoom] Where they are set.
+    M_snprintf(crispy_menu_text, sizeof(crispy_menu_text), "%s%s",
+               crstr[CR_NONE], "Hi-Res, Aspect Ratio and Framerate:");
+    M_WriteText(currentMenu->x, currentMenu->y + CRISPY_LINEHEIGHT * crispness_hires,
+                crispy_menu_text);
+    M_snprintf(crispy_menu_text, sizeof(crispy_menu_text), "%s%s",
+               crstr[CR_NONE], "Core Options > Visuals");
+    M_WriteText(currentMenu->x, currentMenu->y + CRISPY_LINEHEIGHT * crispness_widescreen,
+                crispy_menu_text);
+    (void) M_DrawCrispnessNumericItem;  // kept for the other builds
+#else
     M_DrawCrispnessItem(crispness_hires, "High Resolution Rendering", crispy->hires, true);
     M_DrawCrispnessMultiItem(crispness_widescreen, "Aspect Ratio", multiitem_widescreen, crispy->widescreen, aspect_ratio_correct == 1);
     M_DrawCrispnessItem(crispness_smoothscaling, "Smooth Pixel Scaling", smooth_pixel_scaling, !force_software_renderer);
     M_DrawCrispnessItem(crispness_uncapped, "Uncapped Framerate", crispy->uncapped, true);
     M_DrawCrispnessNumericItem(crispness_fpslimit, "Framerate Limit", crispy->fpslimit, "None", crispy->uncapped, "35");
     M_DrawCrispnessItem(crispness_vsync, "Enable VSync", crispy->vsync, !force_software_renderer);
+#endif
 
     M_DrawCrispnessSeparator(crispness_sep_visual, "Visual");
     M_DrawCrispnessItem(crispness_smoothlight, "Smooth Diminishing Lighting", crispy->smoothlight, true);
@@ -2388,6 +2679,15 @@ boolean M_Responder (event_t* ev)
             }
             else
             {
+#ifdef __LIBRETRO__
+                // [AYCDoom] A save slot picked with the gamepad, to
+                // save or to name a new character.
+                if (menuactive && !saveStringEnter
+                 && (currentMenu == &SaveDef || currentMenu == &NameCharDef))
+                {
+                    joypadSave = true;
+                }
+#endif
                 key = key_menu_forward;
             }
             joywait = I_GetTime() + 5;
@@ -3066,6 +3366,11 @@ void M_Drawer (void)
     char		string[80];
     const char          *name;
     int			start;
+#ifdef __LIBRETRO__
+    int			lineheight;
+#else
+    const int		lineheight = LINEHEIGHT;
+#endif
 
     inhelpscreens = false;
     
@@ -3120,6 +3425,11 @@ void M_Drawer (void)
     x = currentMenu->x;
     y = currentMenu->y;
     max = currentMenu->numitems;
+#ifdef __LIBRETRO__
+    // [AYCDoom] the main menu's spacing, that of its layout
+    lineheight = (currentMenu == &MainDef || currentMenu == &FilesDef)
+               ? main_lineheight : LINEHEIGHT;
+#endif
 
     // [crispy] check current menu for missing menu graphics lumps - only once
     if (currentMenu->lumps_missing == 0)
@@ -3146,7 +3456,7 @@ void M_Drawer (void)
             else if (alttext)
                 M_WriteText(x, y + 12 - (M_StringHeight(alttext) / 2), alttext);
         }
-        y += LINEHEIGHT;
+        y += lineheight;
     }
 
     
@@ -3164,7 +3474,7 @@ void M_Drawer (void)
     else if (currentMenu != &ReadDef1 && currentMenu != &ReadDef2 &&
              currentMenu != &ReadDef3)
     {
-    V_DrawPatchDirect(x + CURSORXOFF, currentMenu->y - 5 + itemOn*LINEHEIGHT,
+    V_DrawPatchDirect(x + CURSORXOFF, currentMenu->y - 5 + itemOn*lineheight,
                       W_CacheLumpName(DEH_String(cursorName[whichCursor]),
                                       PU_CACHE));
     }

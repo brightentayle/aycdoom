@@ -48,6 +48,11 @@
 
 #include "hexen_icon.c"
 
+#ifdef __LIBRETRO__
+#include "lr_private.h" // [AYCDoom]
+#include "lr_skins.h" // [AYCDoom]
+#endif
+
 // MACROS ------------------------------------------------------------------
 
 #define MAXWADFILES 20
@@ -236,6 +241,11 @@ void D_BindVariables(void)
 
 static void D_SetDefaultSavePath(void)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] savegames in the frontend's save folder, per IWAD and PWAD
+    SavePath = LR_GetSaveGameDir("hexen.wad");
+    return;
+#endif
     SavePath = M_GetSaveGameDir("hexen.wad");
 
     if (!strcmp(SavePath, ""))
@@ -526,6 +536,13 @@ void D_DoomMain(void)
     M_SetConfigFilenames("hexen.cfg", PROGRAM_PREFIX "hexen.cfg");
     M_LoadDefaults();
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] the core options take precedence over the config file;
+    // no graphical startup screen
+    LR_ApplyCoreOptions();
+    graphical_startup = false;
+#endif
+
     D_SetDefaultSavePath();
 
     I_AtExit(M_SaveDefaults, false);
@@ -544,6 +561,11 @@ void D_DoomMain(void)
     ST_Message("W_Init: Init WADfiles.\n");
 
     iwadfile = D_FindIWAD(IWAD_MASK_HEXEN, &gamemission);
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the core found the IWAD Hexen's, whatever its name
+    gamemission = hexen;
+#endif
 
     if (iwadfile == NULL)
     {
@@ -661,6 +683,13 @@ void D_DoomMain(void)
     ST_Message("P_Init: Init Playloop state.\n");
     P_Init();
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Doom Legacy skins of <system>/aycdoom/skins/doom-all, now
+    // that the player sprites are set up: the chosen ones are loaded.
+    R_InitSkins(LR_GetSkinsDir());
+    R_SkinsReady();
+#endif
+
     // Check for command line warping. Follows P_Init() because the
     // MAPINFO.TXT script must be already processed.
     WarpCheck();
@@ -696,6 +725,9 @@ void D_DoomMain(void)
     {
         G_RecordDemo(startskill, 1, startepisode, startmap, myargv[p + 1]);
         H2_GameLoop();          // Never returns
+#ifdef __LIBRETRO__
+        return;
+#endif
     }
 
     p = M_CheckParmWithArgs("-playdemo", 1);
@@ -704,6 +736,9 @@ void D_DoomMain(void)
         singledemo = true;      // Quit after one demo
         G_DeferedPlayDemo(demolumpname);
         H2_GameLoop();          // Never returns
+#ifdef __LIBRETRO__
+        return;
+#endif
     }
 
     p = M_CheckParmWithArgs("-timedemo", 1);
@@ -711,6 +746,9 @@ void D_DoomMain(void)
     {
         G_TimeDemo(demolumpname);
         H2_GameLoop();          // Never returns
+#ifdef __LIBRETRO__
+        return;
+#endif
     }
 
     //!
@@ -1001,6 +1039,8 @@ static void WarpCheck(void)
 //
 //==========================================================================
 
+void H2_RunFrame(void);
+
 void H2_GameLoop(void)
 {
     // [crispy] update the "singleplayer" variable
@@ -1042,8 +1082,21 @@ void H2_GameLoop(void)
     I_RegisterWindowIcon(hexen_icon_data, hexen_icon_w, hexen_icon_h);
     I_InitGraphics();
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] retro_run() calls H2_RunFrame() once per frame. The
+    // original waits in TryRunTics() for the first tic: skip the virtual
+    // clock ahead to it instead, so that it runs in the first frame.
+    LR_TimerWaitForNextTic();
+#else
     while (1)
     {
+        H2_RunFrame();
+    }
+#endif
+}
+
+void H2_RunFrame(void)
+{
         static int oldgametic;
         // Frame syncronous IO operations
         I_StartFrame();
@@ -1069,7 +1122,6 @@ void H2_GameLoop(void)
             crispy->post_rendering_hook();
             crispy->post_rendering_hook = NULL;
         }
-    }
 }
 
 //==========================================================================

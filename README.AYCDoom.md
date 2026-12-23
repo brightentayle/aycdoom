@@ -1,11 +1,14 @@
 # AYCDoom: Crispy Doom for RetroArch
 
 AYCDoom is a libretro core, a port of [Crispy Doom](https://github.com/fabiangreffrath/crispy-doom)
-7.2 to RetroArch and other libretro frontends. Only the Doom game is ported;
-Heretic, Hexen and Strife are not part of the core. The core boots straight
-to the title screen of the game, or into `crispy-doom-setup` first (core
-option "Boot Into Setup"). Up to sixteen players can play on one screen (local
-multiplayer); network multiplayer is not implemented.
+7.2 to RetroArch and other libretro frontends. It runs DOOM and, with the
+Crispy Heretic, Crispy Hexen and Crispy Strife engines of the same sources,
+Heretic, Hexen and Strife: the WAD that is loaded picks the game (see
+[Heretic, Hexen and Strife](#heretic-hexen-and-strife)). The core boots
+straight to the title screen of the game, or, in DOOM, into
+`crispy-doom-setup` first (core option "Boot Into Setup"). Up to sixteen
+players can play DOOM on one screen (local multiplayer); network
+multiplayer is not implemented.
 
 The port lives in `libretro/` and `Makefile.libretro`. The changes it needs in
 the Crispy Doom sources are marked `__LIBRETRO__` and leave the regular Crispy
@@ -138,13 +141,23 @@ Load a `.wad` file with the core:
   looked for next to the zip.
 * Renamed Final Doom IWADs are recognized when the name still contains
   `plutonia` or `tnt`.
+* The IWADs of Heretic (`heretic.wad`, or the shareware `heretic1.wad`),
+  Hexen (`hexen.wad`) and Strife (`strife1.wad`, or the demo's
+  `strife0.wad`) run those games. A PWAD for one of them is told apart by
+  its maps (Hexen's scripts, Strife's dialogues, Heretic's monsters in
+  `ExMy` maps) and finds the IWAD of its game in the same folders as above;
+  one with episodes 4 and 5 of Heretic needs the IWAD of Heretic: Shadow of
+  the Serpent Riders. In Heretic, the patch next to the WAD can also be
+  named `.hhe`; Hexen has no DEHACKED patches. See
+  [Heretic, Hexen and Strife](#heretic-hexen-and-strife).
 
 To play several PWADs together, or to always load a WAD with an IWAD, use
 Crispy Doom's autoload folders, in RetroArch's "system" folder (Settings >
 Directory > System/BIOS): the core makes `<system>/aycdoom/autoload/` and
 in it, as Crispy Doom does, a folder for the IWAD it runs (for example
-`autoload/doom2.wad/`) and `autoload/doom-all/` (all Doom IWADs but
-Freedoom). The WAD and DEH files of those folders are loaded with every game
+`autoload/doom2.wad/`, or `autoload/heretic.wad/`, `autoload/hexen.wad/`,
+`autoload/strife1.wad/` for the other games) and `autoload/doom-all/` (all
+Doom IWADs but Freedoom). The WAD and DEH files of those folders are loaded with every game
 on that IWAD. A folder named after a PWAD (`autoload/scythe.wad/`, made by
 hand) is loaded with that PWAD. Without a system folder from the frontend,
 the autoload folders go in `<savefiles>/AYCDoom/autoload/`.
@@ -160,8 +173,10 @@ The core plays Doom Legacy skins: WAD files with an `S_SKIN` lump, a
 status bar face, player sprites and player sounds. They go in
 `<system>/aycdoom/skins/doom-all/`, a folder the core makes next to the
 autoload one (without a system folder from the frontend:
-`<savefiles>/AYCDoom/skins/doom-all/`). The skins of the other games will
-get folders of their own there, as their graphics use other palettes.
+`<savefiles>/AYCDoom/skins/doom-all/`). Heretic, Hexen and Strife use the
+skins of the same folder (see [Heretic, Hexen and Strife](#heretic-hexen-and-strife));
+skins drawn in those games' own palettes may get folders of their own
+there later.
 
 Quick Menu > Core Options > Skins > Player 1 Skin to Player 16 Skin pick
 the skins of the players (see Local multiplayer), by the skin's name
@@ -210,7 +225,8 @@ into folders named after the core, that folder is used as it is.
 | File | Contents |
 | --- | --- |
 | `AYCDoom/default.cfg`, `AYCDoom/crispy-doom.cfg` | Crispy Doom's configuration: key bindings, menu settings, volumes... |
-| `AYCDoom/savegames/<iwad>/` | Savegames of an IWAD on its own |
+| `AYCDoom/heretic.cfg`, `AYCDoom/crispy-heretic.cfg`, and the same for `hexen` and `strife` | The configuration of Heretic, Hexen and Strife |
+| `AYCDoom/savegames/<iwad>/` | Savegames of an IWAD on its own (Heretic's, Hexen's and Strife's in `heretic.wad/`, `hexen.wad/` and `strife1.wad/`, whatever the IWAD's name) |
 | `AYCDoom/savegames/<iwad>/<pwad>/` | Savegames of a PWAD, kept apart for each PWAD |
 
 The autoload, skin and demo folders are in RetroArch's "system" folder
@@ -348,6 +364,130 @@ slot keeps the name it has, and an empty slot, or one whose name starts with
 a map (as Crispy Doom names saves), gets Crispy Doom's default name: the map,
 plus the WAD for a PWAD's map ("MAP12", "MAP12 (SCYTHE)"). With the keyboard,
 Enter on a slot asks for a name as usual.
+
+## Heretic, Hexen and Strife
+
+The core runs Heretic, Hexen and Strife with Crispy Heretic, Crispy Hexen
+and Crispy Strife, from the same Crispy Doom 7.2 sources. Load their IWADs
+or PWADs as above. Each game has its own menus, Crispness menu,
+configuration files and savegames; what the core adds to DOOM comes to
+them where it is said below, and the rest of this README is about DOOM.
+
+* Hexen loads Deathkings of the Dark Citadel (`hexdd.wad`) with `hexen.wad`
+  when it is in the IWAD's folder, as Crispy Hexen does. Strife plays the
+  voices of `voices.wad` when it is in the folder of `strife1.wad`.
+* Quick Menu > Restart goes back to the title screen, as in DOOM.
+
+### Controls
+
+The gamepad works as in DOOM's table above, with these differences:
+
+| RetroPad | Action |
+| --- | --- |
+| L2 | **Shift** (while held), see below; not Run |
+| L3 | Toggle always run (running comes from it and from Input > Always Run) |
+| D-Pad left/right | Turn (as the arrow keys do, at the game's speed) |
+| Y | Jump in Hexen and Strife; nothing in Heretic |
+| R3 | Nothing (no SR50 modifier); pressed alone in Strife: show last message |
+
+While **Shift** (L2) is held:
+
+| RetroPad | Action |
+| --- | --- |
+| D-Pad left/right | Move through the inventory (left / right) |
+| R2 | Use the selected item |
+| D-Pad up/down | Fly up / down (Heretic and Hexen, with the Wings of Wrath or Wings of Active Flight) |
+| L3 | Stop flying: back to the floor (Heretic and Hexen) |
+
+Strife has no flying: there, Shift + D-pad up/down and Shift + L3 do
+nothing. The sticks are not shifted: they move, turn and look as always.
+A button keeps what it did when it was pressed until it is let go, whether
+Shift is let go or pressed in between (R2 pressed without Shift keeps
+firing).
+
+Quick Menu > Controls lists L2 as Shift. Keyboard and mouse: the game's own
+bindings (Crispy Heretic's, Hexen's and Strife's defaults: `[` and `]` for
+the inventory, Enter to use the item...), changed in the game's own menus
+or configuration files.
+
+### Saving with the gamepad
+
+As in DOOM, B on a Save Game slot saves at once, without typing a name. The
+slot keeps a name you gave it; an empty slot, or one with a default name,
+gets the game's default name: the map in Heretic ("E1M1"), the hub, map and
+class in Hexen ("HUB 1.1, FIGHTR"), the map in Strife ("MAP02"). Strife's
+New Game asks for the name of the new character in the same way, and the
+gamepad names it after its first map ("MAP02", "MAP33" in the demo). L1 and
+R1 quick save and quick load with the game's own prompts: B answers yes, Y
+no.
+
+### Skins
+
+The skins of `<system>/aycdoom/skins/doom-all/` (see Skins) replace the
+player's sprites and sounds in these games too, with Skins > Player 1 Skin:
+
+* Their graphics are recolored to the nearest colors of the game's palette.
+* DOOM's frames are placed where the game has the like: walking, attacking,
+  pain, death and gibbing. Frames DOOM has no like of stay the game's own:
+  Hexen's frozen players, burning deaths, Heretic's chicken, Hexen's pig and
+  Strife's gibbing sprite.
+* Hexen gives the skin to all three classes, also to the afterimages of the
+  Boots of Speed, and shows it in the skin's own colors (Hexen's player
+  colors are made for each class's sprite). Heretic and Strife give a
+  player's skin the player's color, as they do with their own sprites.
+* Hexen's class screen shows player 1's skin walking for all three classes,
+  unless the skin is Default.
+* The skin's sounds replace the player's pain, death, gibbing and landing
+  ("oof") sounds, and in Hexen and Strife the failed-use sound
+  (`dsnoway`).
+* Heretic's intermission faces stay the game's own.
+* The shareware Heretic and Hexen and the Strife demo get no skins, as with
+  autoload.
+
+### Menus
+
+HUD/Menus > **Main Menu Layout** sets out the main menu of these games too,
+each with its own logo and lettering:
+
+* **Default**: the game's own menu.
+* **DOOM**: New Game, Options, Load Game, Save Game, Read This!
+  (Info in Heretic and Hexen), Quit Game.
+* **DOOM II**: the same without Read This! (Info).
+* **Heretic/Hexen**: Game Files (which opens Load Game and Save Game) in
+  place of Load Game and Save Game.
+* **Strife**: DOOM's items, spaced wider, as in Strife. In Heretic and
+  Hexen it is the same as DOOM; in Strife, Default is the same as Strife.
+
+Each game keeps its own **Crispness** menu (Options > Crispness), as the
+core options of DOOM's Crispness do not apply to these games. Its first
+page leaves out what the core options and the frontend set: hi-res
+rendering, the aspect ratio, the framerate limit and uncapped framerate,
+smooth pixel scaling and VSync; a note there points to Core Options >
+Visuals.
+
+### Core options
+
+Core Options shows only the options these games use: Main Menu Layout, the
+Visuals options Hi-Res Rendering, Aspect Ratio, Aspect Ratio Correction and
+Framerate Limit, the Audio options Sound Effects, Music and Sample Rate
+(and Pitch-Shifted Sounds in Heretic and Hexen), the Input options for the
+keyboard, mouse and gamepad sticks, Always Run (and Run Centers View in
+Strife), Player 1 Skin and Vanilla Savegame Limit. They apply immediately,
+as in DOOM.
+
+### Not supported yet in these games
+
+* Splitscreen (local multiplayer) and the skins of players 2 to 16.
+* Setup: Boot Into Setup starts the game directly.
+* Recording demos (the games play their own demos on the title screen).
+* Double-Tap for 180 Turn, Arrow/D-Pad Turn Sensitivity, Shorttic Turning
+  and the SR50 modifier.
+* DOOM's Crispness core options (the game's own Crispness menu has them),
+  Preserve Original PLAYPAL, Default Difficulty, the Vanilla-Breaking and
+  Demos options.
+* DOOM's automap additions: zooming with Previous/Next Weapon, Fire for
+  follow mode, panning with the stick.
+* Skins drawn in the games' own palettes (only DOOM skins, recolored).
 
 ## Local multiplayer (splitscreen)
 
@@ -493,8 +633,9 @@ players, whatever Setup says.
 
 ## Setup
 
-With the core option General > **Boot Into Setup** turned on, loading a game
-starts `crispy-doom-setup` instead of the game. It is the setup program of
+With the core option General > **Boot Into Setup** turned on, loading a DOOM
+game starts `crispy-doom-setup` instead of the game (Heretic, Hexen and
+Strife always start directly). It is the setup program of
 Crispy Doom, built into the core, with what still applies in RetroArch:
 
 * **Configure Keyboard**: all key bindings (movement, actions, weapons, menu
@@ -643,7 +784,7 @@ apply immediately.
 | | Show Level Time | Never, In Automap, Always |
 | | Report Revealed Secrets | OFF, ON, Count |
 | | Default Difficulty | Hurt Me Plenty, the other four skills |
-| | Main Menu Layout | Default (the game's own: "Read This!" in DOOM and The Ultimate DOOM, none in DOOM II and Final DOOM), DOOM (always "Read This!"), DOOM II (never) |
+| | Main Menu Layout | Default (the game's own: "Read This!" in DOOM and The Ultimate DOOM, none in DOOM II and Final DOOM), DOOM (always "Read This!"), DOOM II (never), Heretic/Hexen (Game Files instead of Load Game and Save Game), Strife (DOOM's items, spaced wider) |
 | | Black HUD Borders | OFF, ON |
 | Automap | Extended Automap Colors | ON, OFF |
 | | Smooth Automap Lines | OFF, ON |
@@ -736,6 +877,9 @@ size the original game could record (see Recording and replaying demos).
 The rest of the game's menus (mouse sensitivity, volumes, screen size...)
 works as in Crispy Doom and is saved in its configuration files.
 
+In Heretic, Hexen and Strife, Core Options shows only the options those
+games use (see [Heretic, Hexen and Strife](#heretic-hexen-and-strife)).
+
 ## Not supported (yet)
 
 * Network multiplayer.
@@ -744,6 +888,8 @@ works as in Crispy Doom and is saved in its configuration files.
   music packs.
 * Reassigning keyboard keys from RetroArch (see above).
 * The ENDOOM screen on exit.
+* In Heretic, Hexen and Strife: see
+  [Not supported yet in these games](#not-supported-yet-in-these-games).
 
 ## Credits
 

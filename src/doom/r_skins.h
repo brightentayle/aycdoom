@@ -18,22 +18,11 @@
 #include "r_defs.h"
 
 // Room for a skin name, as stored in an option value.
-#define SKIN_NAME_LEN 32
+#include "lr_game.h"
 
-// The value for the game's own player graphics and sounds.
-#define SKIN_DEFAULT_NAME "default"
+#define SKIN_NAME_LEN LR_SKIN_NAME_LEN
 
-// Called for each skin found by R_ListSkins(): the value is the skin's
-// name in lower case (unique among the skins listed), the label the name
-// as the skin gives it.
-typedef void (*skin_list_cb_t)(const char *value, const char *label,
-                               void *data);
-
-// Lists the skins of the WAD files of a folder (sorted by file name, then
-// in the order of their S_SKIN lumps). Skins of other games, and skins
-// with a name already listed, are left out. Returns how many were listed.
-// Needs nothing of the game: the core calls it before the game starts.
-int R_ListSkins(const char *dir, skin_list_cb_t callback, void *data);
+// The core lists the skins of a folder with SkinWad_List() (lr_skinwad.h).
 
 // Called by D_DoomMain(): the skins of a folder can be chosen (NULL: none).
 void R_InitSkins(const char *dir);

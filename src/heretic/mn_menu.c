@@ -262,6 +262,29 @@ static Menu_t FilesMenu = {
     MENU_MAIN
 };
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Main Menu Layout core option: the items of the other games'
+// main menus, in Heretic's words ("INFO" for Read This!). DOOM's and
+// Strife's have the same items: Load Game and Save Game in place of Game
+// Files, and Info; DOOM II's no Info.
+static MenuItem_t DoomMainItems[] = {
+    {ITT_EFUNC, "NEW GAME", SCNetCheck, 1, MENU_EPISODE},
+    {ITT_SETMENU, "OPTIONS", NULL, 0, MENU_OPTIONS},
+    {ITT_EFUNC, "LOAD GAME", SCNetCheck, 2, MENU_LOAD},
+    {ITT_SETMENU, "SAVE GAME", NULL, 0, MENU_SAVE},
+    {ITT_EFUNC, "INFO", SCInfo, 0, MENU_NONE},
+    {ITT_EFUNC, "QUIT GAME", SCQuitGame, 0, MENU_NONE}
+};
+
+static MenuItem_t Doom2MainItems[] = {
+    {ITT_EFUNC, "NEW GAME", SCNetCheck, 1, MENU_EPISODE},
+    {ITT_SETMENU, "OPTIONS", NULL, 0, MENU_OPTIONS},
+    {ITT_EFUNC, "LOAD GAME", SCNetCheck, 2, MENU_LOAD},
+    {ITT_SETMENU, "SAVE GAME", NULL, 0, MENU_SAVE},
+    {ITT_EFUNC, "QUIT GAME", SCQuitGame, 0, MENU_NONE}
+};
+#endif
+
 static MenuItem_t LoadItems[] = {
     {ITT_EFUNC, NULL, SCLoadGame, 0, MENU_NONE},
     {ITT_EFUNC, NULL, SCLoadGame, 1, MENU_NONE},
@@ -369,12 +392,23 @@ static int crispnessmenupage;
 #define NUM_CRISPNESS_MENUS 3
 
 static MenuItem_t Crispness1Items[] = {
+#ifdef __LIBRETRO__
+    // [AYCDoom] Hi-res rendering, the aspect ratio and the framerate are
+    // the core options' (Visuals); the frontend scales and syncs.
+    {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
+    {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
+    {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
+    {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
+    {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
+    {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
+#else
     {ITT_LRFUNC2, "HIGH RESOLUTION RENDERING:", CrispyHires, 0, MENU_NONE},
     {ITT_LRFUNC2, "ASPECT RATIO:", CrispyToggleWidescreen, 0, MENU_NONE},
     {ITT_LRFUNC2, "SMOOTH PIXEL SCALING:", CrispySmoothing, 0, MENU_NONE},
     {ITT_LRFUNC2, "UNCAPPED FRAMERATE:", CrispyUncapped, 0, MENU_NONE},
     {ITT_NUMFUNC, "FRAMERATE LIMIT:", CrispyFpsLimit, 0, MENU_NONE},
     {ITT_LRFUNC2, "ENABLE VSYNC:", CrispyVsync, 0, MENU_NONE},
+#endif
     {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
     {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
     {ITT_LRFUNC2, "APPLY BRIGHTMAPS TO:", CrispyBrightmaps, 0, MENU_NONE},
@@ -389,7 +423,11 @@ static Menu_t Crispness1Menu = {
     68, 35,
     DrawCrispness,
     14, Crispness1Items,
+#ifdef __LIBRETRO__
+    8,                  // [AYCDoom] the first item left: brightmaps
+#else
     0,
+#endif
     MENU_OPTIONS
 };
 
@@ -1392,12 +1430,46 @@ static boolean StartsWithMapIdentifier (char *str)
 static boolean SCSaveGame(int option)
 {
     char *ptr;
+#ifdef __LIBRETRO__
+    const boolean from_pad = joypadsave && !FileMenuKeySteal;
+
+    joypadsave = false;
+#endif
 
     // [crispy] check if saving is allowed
     if (!usergame)
     {
         return false;
     }
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] A slot picked with the gamepad saves at once, without
+    // typing a name (as in DOOM): the slot keeps the name the player gave
+    // it, and an empty slot or one named after a map gets the map's name,
+    // as Crispy Heretic prefills it.
+    if (from_pad)
+    {
+        if (!strcmp(SlotText[option], "")
+         || StartsWithMapIdentifier(SlotText[option]))
+        {
+            SetDefaultSaveName(option);
+        }
+
+        G_SaveGame(option, SlotText[option]);
+        SlotStatus[option] = 1;
+        MN_DeactivateMenu();
+        BorderNeedRefresh = true;
+
+        if (quicksave == -1)
+        {
+            quicksave = option + 1;
+            players[consoleplayer].message = NULL;
+            players[consoleplayer].messageTics = 1;
+        }
+
+        return true;
+    }
+#endif
 
     if (!FileMenuKeySteal)
     {
@@ -2836,6 +2908,49 @@ boolean MN_Responder(event_t * event)
 //
 //---------------------------------------------------------------------------
 
+#ifdef __LIBRETRO__
+#include "lr_game.h"
+
+void MN_SetMainMenuLayout(lr_menu_layout_t layout)
+{
+    // Load Game and Save Game go back to where they were chosen from.
+    MenuType_t files_menu = MENU_MAIN;
+
+    switch (layout)
+    {
+        case LR_MENU_LAYOUT_DOOM:
+        case LR_MENU_LAYOUT_STRIFE:
+            MainMenu.items = DoomMainItems;
+            MainMenu.itemCount = arrlen(DoomMainItems);
+            break;
+
+        case LR_MENU_LAYOUT_DOOM2:
+            MainMenu.items = Doom2MainItems;
+            MainMenu.itemCount = arrlen(Doom2MainItems);
+            break;
+
+        default:
+            MainMenu.items = MainItems;
+            MainMenu.itemCount = arrlen(MainItems);
+            files_menu = MENU_FILES;
+            break;
+    }
+
+    LoadMenu.prevMenu = files_menu;
+    SaveMenu.prevMenu = files_menu;
+
+    if (MainMenu.oldItPos >= MainMenu.itemCount)
+    {
+        MainMenu.oldItPos = 0;
+    }
+
+    if (CurrentMenu == &MainMenu && CurrentItPos >= MainMenu.itemCount)
+    {
+        CurrentItPos = MainMenu.itemCount - 1;
+    }
+}
+#endif
+
 void MN_ActivateMenu(void)
 {
     if (MenuActive)
@@ -3103,6 +3218,21 @@ static void DrawCrispness1(void)
 
     DrawCrispnessSubheader("RENDERING", 25);
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Where they are set. Their items' functions stay, for the
+    // other builds.
+    dp_translation = NULL;
+    MN_DrTextA("HI-RES, ASPECT RATIO AND FRAMERATE:", 68, 35);
+    MN_DrTextA("CORE OPTIONS > VISUALS", 68, 45);
+    (void) CrispyHires;
+    (void) CrispyToggleWidescreen;
+    (void) CrispySmoothing;
+    (void) CrispyUncapped;
+    (void) CrispyFpsLimit;
+    (void) CrispyVsync;
+    (void) DrawCrispnessNumericItem;
+    (void) multiitem_widescreen;
+#else
     // Hires rendering
     DrawCrispnessItem(crispy->hires, 254, 35);
 
@@ -3120,6 +3250,7 @@ static void DrawCrispness1(void)
 
     // Vsync
     DrawCrispnessItem(crispy->vsync, 167, 85);
+#endif
 
     DrawCrispnessSubheader("VISUAL", 105);
 

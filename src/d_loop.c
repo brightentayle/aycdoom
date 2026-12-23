@@ -722,7 +722,14 @@ void TryRunTics (void)
 
     // [AM] If we've uncapped the framerate and there are no tics
     //      to run, return early instead of waiting around.
+#ifdef __LIBRETRO__
+    // [AYCDoom] the leveltime of the game that runs (libretro.c): each
+    // game of the core has its own, which only it sees.
+    extern int *lr_leveltime;
+    #define leveltime (*lr_leveltime)
+#else
     extern int leveltime;
+#endif
     #define return_early (crispy->uncapped && counts == 0 && leveltime > oldleveltime && screenvisible)
 
     // get real tics

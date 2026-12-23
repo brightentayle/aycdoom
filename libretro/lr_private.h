@@ -149,8 +149,18 @@ void LR_CrispnessReapply(void);
 // lr_content.c - IWAD/PWAD handling
 // ---------------------------------------------------------------------
 
+// The games of the core (lr_game.h), as the content tells them apart.
+typedef enum
+{
+    LR_GAME_DOOM,
+    LR_GAME_HERETIC,
+    LR_GAME_HEXEN,
+    LR_GAME_STRIFE,
+} lr_game_id_t;
+
 typedef struct
 {
+    lr_game_id_t game;  // the game of the IWAD
     char *iwad;         // IWAD to run
     char *pwad;         // PWAD loaded on top of it (or NULL)
     char *deh;          // DEHACKED patch next to the WAD (or NULL)

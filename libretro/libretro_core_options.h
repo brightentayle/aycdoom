@@ -193,7 +193,8 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "ON starts with crispy-doom-setup, to set up the keyboard and "
         "mouse controls and the accessibility options; its \"Save "
         "parameters and launch DOOM\" button then starts the game. OFF "
-        "starts the game directly. Takes effect when content is loaded.",
+        "starts the game directly. Takes effect when content is loaded. "
+        "DOOM only: Heretic, Hexen and Strife always start directly.",
         NULL,
         "general",
         OPT_OFF_ON,
@@ -409,16 +410,21 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "aycdoom_menulayout",
         "HUD/Menus > Main Menu Layout",
         "Main Menu Layout",
-        "Default: the main menu of the game that runs, with \"Read "
-        "This!\" in DOOM and The Ultimate DOOM, without it in DOOM II and "
-        "Final DOOM. DOOM: always with \"Read This!\". DOOM II: always "
-        "without it. F1 shows the help screens either way.",
+        "Default: the main menu of the game that runs (DOOM and The "
+        "Ultimate DOOM have \"Read This!\", DOOM II and Final DOOM have "
+        "not). DOOM: New Game, Options, Load Game, Save Game, Read This!, "
+        "Quit Game. DOOM II: no Read This!. Heretic/Hexen: Game Files, "
+        "which opens Load Game and Save Game. Strife: DOOM's items, spaced "
+        "wider. Each game keeps its own logo and lettering. F1 shows the "
+        "help screens either way.",
         NULL,
         "hud",
         {
             { "default", "Default" },
             { "doom",    "DOOM" },
             { "doom2",   "DOOM II" },
+            { "raven",   "Heretic/Hexen" },
+            { "strife",  "Strife" },
             { NULL, NULL },
         },
         "default"
@@ -760,7 +766,9 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Always Run",
         "Run without holding the Run button. The Run button then walks. "
         "Can also be toggled in game with the Toggle Always Run button "
-        "(Caps Lock on the keyboard).",
+        "(Caps Lock on the keyboard). In Heretic, Hexen and Strife, L2 is "
+        "Shift (the inventory and flying) rather than Run: running comes "
+        "from this option and Toggle Always Run (L3).",
         NULL,
         "input",
         OPT_DISABLED_ENABLED,
@@ -1145,7 +1153,12 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "landing...) and sprites (seen by the other players, on the "
         "player's corpses and voodoo dolls, in the Crispy HUD's Health "
         "widget when gibbed, and as \"Our Hero\" in the DOOM II cast). "
-        "The list is read when content is loaded.",
+        "In Heretic, Hexen and Strife, the skins of the same folder are "
+        "recolored to the game's palette and replace the player's sprites "
+        "and sounds (all three classes in Hexen, also on the class "
+        "screen); frames DOOM has no like of (frozen, burning, the chicken "
+        "and the pig) stay the game's. Not in the shareware and demo "
+        "versions. The list is read when content is loaded.",
         NULL,
         "skins",
         {

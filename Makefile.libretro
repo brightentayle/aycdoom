@@ -1,4 +1,4 @@
-# AYCDoom - libretro port of Crispy Doom
+# AYCDoom - libretro port of Crispy Doom (Doom, Heretic, Hexen and Strife)
 #
 # Build:   make -f Makefile.libretro
 # Windows: make -f Makefile.libretro platform=win  (MSYS2/MinGW, or cross:
@@ -10,6 +10,8 @@
 # Options: TRUECOLOR=1 (Crispy Doom's true-color renderer)
 
 TARGET_NAME := aycdoom
+
+.DEFAULT_GOAL := all
 
 ifeq ($(platform),)
    platform = unix
@@ -72,24 +74,24 @@ ifeq ($(TRUECOLOR), 1)
    CFLAGS += -DCRISPY_TRUECOLOR
 endif
 
-CFLAGS += -std=gnu11 $(FPIC) -D__LIBRETRO__ \
+CFLAGS += -std=gnu11 $(FPIC) -D__LIBRETRO__ -fno-common \
           -fno-strict-aliasing -Wall -Wno-unused-parameter \
           -Wno-unused-but-set-variable -Wno-format-truncation
 
-INCFLAGS := -Ilibretro -Isrc -Isrc/doom -Iopl -Ipcsound
+INCFLAGS := -Ilibretro -Isrc -Iopl -Ipcsound
 ifeq ($(platform), win)
    INCFLAGS += -Iwin32
 endif
 
-# libretro glue
+# libretro glue, shared by the games
 SOURCES_C := \
    libretro/libretro.c \
    libretro/lr_content.c \
-   libretro/lr_crispness.c \
    libretro/lr_input.c \
    libretro/lr_opl.c \
    libretro/lr_sound.c \
    libretro/lr_limiter.c \
+   libretro/lr_skinwad.c \
    libretro/lr_timer.c \
    libretro/lr_video.c
 
@@ -160,9 +162,6 @@ ifeq ($(platform), win)
    SOURCES_C += win32/win_opendir.c
 endif
 
-# Doom (doom_icon.c is included by d_main.c)
-SOURCES_C += $(filter-out src/doom/doom_icon.c,$(wildcard src/doom/*.c))
-
 # OPL emulation (music) and PC speaker
 SOURCES_C += \
    opl/opl.c \
@@ -206,6 +205,68 @@ SETUP_OBJECTS := $(addprefix $(OBJDIR)/,$(SETUP_SOURCES_C:.c=.o))
 $(SETUP_OBJECTS): EXTRA_FLAGS := -include libretro/lr_setup_names.h \
                                  -Isrc/setup -Itextscreen
 
+# The games. Each one's sources (src/<game>/, its libretro/lr_<game>.c)
+# are built with its headers, then linked into one object, game-<game>.o,
+# in which every name of the game stays local but its lr_game_<game>
+# (lr_game.h): the four games define the same names (players, G_Ticker,
+# D_DoomMain...). The <game>_icon.c files are included by the games'
+# main files.
+GAMES := doom heretic hexen strife
+
+GAME_SOURCES_doom := \
+   $(filter-out src/doom/doom_icon.c,$(wildcard src/doom/*.c)) \
+   libretro/lr_doom.c \
+   libretro/lr_crispness.c
+GAME_SOURCES_heretic := \
+   $(filter-out src/heretic/heretic_icon.c,$(wildcard src/heretic/*.c)) \
+   libretro/lr_heretic.c \
+   libretro/lr_skins.c
+GAME_SOURCES_hexen := \
+   $(filter-out src/hexen/hexen_icon.c,$(wildcard src/hexen/*.c)) \
+   libretro/lr_hexen.c \
+   libretro/lr_skins.c
+GAME_SOURCES_strife := \
+   $(filter-out src/strife/strife_icon.c,$(wildcard src/strife/*.c)) \
+   libretro/lr_strife.c \
+   libretro/lr_skins.c
+
+# Heretic, Hexen and Strife leave some standard headers to SDL's
+# (lr_compat.h); Heretic and Strife have a text mode startup screen
+# (textscreen), which the core does not show.
+GAME_FLAGS_heretic := -include libretro/lr_compat.h -Itextscreen -DLR_ENGINE_HERETIC
+GAME_FLAGS_hexen := -include libretro/lr_compat.h -DLR_ENGINE_HEXEN
+GAME_FLAGS_strife := -include libretro/lr_compat.h -Itextscreen -DLR_ENGINE_STRIFE
+
+# objcopy of the compiler's binutils (cross compilers have their own).
+OBJCOPY ?= $(shell $(CC) -print-prog-name=objcopy 2>/dev/null || echo objcopy)
+
+# The objects of a game, then all of them linked together (*-all.o), then
+# that with its names local (game-<game>.o). On macOS the linker does both.
+define GAME_RULES
+GAME_OBJECTS_$(1) := $$(addprefix $$(OBJDIR)/game-$(1)/,$$(GAME_SOURCES_$(1):.c=.o))
+DEPS += $$(GAME_OBJECTS_$(1):.o=.d)
+
+$$(OBJDIR)/game-$(1)/%.o: %.c
+	@mkdir -p $$(dir $$@)
+	$$(CC) $$(CFLAGS) $$(GAME_FLAGS_$(1)) $$(INCFLAGS) -Isrc/$(1) -MMD -MP -c -o $$@ $$<
+
+ifeq ($$(platform), osx)
+$$(OBJDIR)/game-$(1).o: $$(GAME_OBJECTS_$(1))
+	$$(CC) $$(LDFLAGS) -r -nostdlib -Wl,-exported_symbol,_lr_game_$(1) -o $$@ $$^
+else
+$$(OBJDIR)/game-$(1)-all.o: $$(GAME_OBJECTS_$(1))
+	$$(CC) $$(LDFLAGS) -r -nostdlib -o $$@ $$^
+
+$$(OBJDIR)/game-$(1).o: $$(OBJDIR)/game-$(1)-all.o
+	$$(OBJCOPY) --keep-global-symbol=lr_game_$(1) \
+	            --keep-global-symbol=_lr_game_$(1) $$< $$@
+endif
+endef
+
+$(foreach game,$(GAMES),$(eval $(call GAME_RULES,$(game))))
+
+GAME_OBJECTS := $(addprefix $(OBJDIR)/game-,$(addsuffix .o,$(GAMES)))
+
 all: $(TARGET)
 
 # Every kind of build makes the same file: it is linked again whenever the
@@ -216,8 +277,8 @@ ifneq ($(shell cat $(LAST_BUILD) 2>/dev/null),$(OBJDIR) $(TARGET))
 .PHONY: $(TARGET)
 endif
 
-$(TARGET): $(OBJECTS)
-	$(CC) $(LDFLAGS) $(SHARED) -o $@ $(OBJECTS) $(LIBS)
+$(TARGET): $(OBJECTS) $(GAME_OBJECTS)
+	$(CC) $(LDFLAGS) $(SHARED) -o $@ $(OBJECTS) $(GAME_OBJECTS) $(LIBS)
 	@mkdir -p $(dir $(LAST_BUILD))
 	@echo "$(OBJDIR) $(TARGET)" > $(LAST_BUILD)
 

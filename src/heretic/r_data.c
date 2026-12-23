@@ -74,7 +74,11 @@ fixed_t *spriteoffset;
 fixed_t *spritetopoffset;
 
 lighttable_t *colormaps;
+#ifdef __LIBRETRO__
+extern lighttable_t *pal_color; // [AYCDoom] shared by the games (v_video.c)
+#else
 lighttable_t *pal_color; // [crispy] array holding palette colors for true color mode
+#endif
 
 
 /*

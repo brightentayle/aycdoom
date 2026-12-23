@@ -60,14 +60,15 @@ void M_StartControlPanel (void);
 void M_SetDefaultDifficulty (void);
 
 #ifdef __LIBRETRO__
-// [AYCDoom] Main Menu Layout core option. Room for the layouts of other
-// games (Heretic, Hexen, Strife) after these.
-typedef enum
-{
-    MENU_LAYOUT_DEFAULT,    // the game's own
-    MENU_LAYOUT_DOOM,       // with "Read This!"
-    MENU_LAYOUT_DOOM2,      // without "Read This!"
-} menu_layout_t;
+#include "lr_game.h"
+
+// [AYCDoom] Main Menu Layout core option (lr_game.h).
+typedef lr_menu_layout_t menu_layout_t;
+#define MENU_LAYOUT_DEFAULT LR_MENU_LAYOUT_DEFAULT
+#define MENU_LAYOUT_DOOM    LR_MENU_LAYOUT_DOOM
+#define MENU_LAYOUT_DOOM2   LR_MENU_LAYOUT_DOOM2
+#define MENU_LAYOUT_RAVEN   LR_MENU_LAYOUT_RAVEN
+#define MENU_LAYOUT_STRIFE  LR_MENU_LAYOUT_STRIFE
 
 void M_SetMainMenuLayout (menu_layout_t layout);
 #endif

@@ -31,7 +31,6 @@
 #include "config.h"
 #include "crispy.h"
 #include "doomtype.h"
-#include "g_game.h"
 #include "i_endoom.h"
 #include "i_input.h"
 #include "i_joystick.h"
@@ -42,26 +41,27 @@
 #include "m_argv.h"
 #include "m_config.h"
 #include "m_controls.h"
-#include "m_menu.h"
 #include "m_misc.h"
-#include "r_skins.h"
-#include "r_local.h"
-#include "wi_stuff.h"
-#include "d_split.h"
 
+#include "lr_game.h"
 #include "lr_private.h"
 #include "lr_txt.h"
 #include "libretro_core_options.h"
-
-// Defined in src/doom/d_main.c
-void D_DoomMain(void);
-void D_RunFrame(void);
 
 // Defined in src/m_config.c: configuration directory of the libretro build.
 extern const char *lr_config_dir;
 extern const char *lr_autoload_dir;
 
 retro_environment_t lr_environ_cb;
+
+// The game that runs, chosen by its IWAD; Doom until content is loaded.
+const lr_game_t *lr_game = &lr_game_doom;
+
+// The variables of the game that the shared code reads (d_loop.c,
+// deh_main.c).
+int *lr_leveltime;
+deh_section_t **lr_deh_section_types;
+const char **lr_deh_signatures;
 static retro_video_refresh_t video_cb;
 static retro_audio_sample_t audio_cb;
 static retro_audio_sample_batch_t audio_batch_cb;
@@ -271,7 +271,7 @@ typedef struct
     // Input settings
     int keyboard_mouse;
     int always_run;
-    menu_layout_t menu_layout;
+    lr_menu_layout_t menu_layout;
     boolean black_borders;
     boolean fix_intermission_delay;
     int run_centers_view;
@@ -296,17 +296,17 @@ typedef struct
     int vanilla_demo_limit;
 
     // Skins: players 1 to 16
-    char skin[MAXLOCALPLAYERS][SKIN_NAME_LEN];
+    char skin[LR_MAXLOCALPLAYERS][LR_SKIN_NAME_LEN];
     int skin_doompal;
 
     // Multiplayer
-    split_layout_t split2p;
+    lr_split_layout_t split2p;
 } core_options_t;
 
 static core_options_t options;
 
 // The skin options of players 1 to 16.
-static const char *const skin_option_keys[MAXLOCALPLAYERS] =
+static const char *const skin_option_keys[LR_MAXLOCALPLAYERS] =
 {
     "aycdoom_skin", "aycdoom_skin_p2", "aycdoom_skin_p3", "aycdoom_skin_p4",
     "aycdoom_skin_p5", "aycdoom_skin_p6", "aycdoom_skin_p7", "aycdoom_skin_p8",
@@ -318,7 +318,7 @@ static boolean IsSkinOption(const char *key)
 {
     int i;
 
-    for (i = 0; i < MAXLOCALPLAYERS; i++)
+    for (i = 0; i < LR_MAXLOCALPLAYERS; i++)
     {
         if (!strcmp(key, skin_option_keys[i]))
         {
@@ -470,7 +470,7 @@ static void ReadCoreOptions(core_options_t *o)
     }
 
     // Skins
-    for (i = 0; i < MAXLOCALPLAYERS; i++)
+    for (i = 0; i < LR_MAXLOCALPLAYERS; i++)
     {
         M_StringCopy(o->skin[i], OptionValue(skin_option_keys[i]),
                      sizeof(o->skin[i]));
@@ -479,16 +479,20 @@ static void ReadCoreOptions(core_options_t *o)
 
     // Multiplayer
     o->split2p = !strcmp(OptionValue("aycdoom_split2p"), "vertical")
-               ? SPLIT_VERTICAL : SPLIT_HORIZONTAL;
+               ? LR_SPLIT_VERTICAL : LR_SPLIT_HORIZONTAL;
 
     // HUD/Menus
     value = OptionValue("aycdoom_menulayout");
     if (!strcmp(value, "doom"))
-        o->menu_layout = MENU_LAYOUT_DOOM;
+        o->menu_layout = LR_MENU_LAYOUT_DOOM;
     else if (!strcmp(value, "doom2"))
-        o->menu_layout = MENU_LAYOUT_DOOM2;
+        o->menu_layout = LR_MENU_LAYOUT_DOOM2;
+    else if (!strcmp(value, "raven"))
+        o->menu_layout = LR_MENU_LAYOUT_RAVEN;
+    else if (!strcmp(value, "strife"))
+        o->menu_layout = LR_MENU_LAYOUT_STRIFE;
     else
-        o->menu_layout = MENU_LAYOUT_DEFAULT;
+        o->menu_layout = LR_MENU_LAYOUT_DEFAULT;
 
     o->black_borders = OptionEnabled("aycdoom_black_borders");
     o->fix_intermission_delay = OptionEnabled("aycdoom_fix_intermission");
@@ -518,17 +522,40 @@ static void ApplyAlwaysRun(const core_options_t *o)
     joybspeed = o->always_run ? 29 : 2;
 }
 
-static void ApplySimpleOptions(const core_options_t *o)
+// The core options that the game applies itself.
+static void ApplyGameOptions(const core_options_t *o)
 {
+    lr_game_options_t g;
     int i;
 
+    memset(&g, 0, sizeof(g));
+    g.quickturn = o->quickturn;
+    g.shorttics = o->shorttics;
+    g.vanilla_savegame_limit = o->vanilla_savegame_limit;
+    g.vanilla_demo_limit = o->vanilla_demo_limit;
+    g.menu_layout = o->menu_layout;
+    g.black_borders = o->black_borders;
+    g.fix_intermission_delay = o->fix_intermission_delay;
+    for (i = 0; i < LR_MAXLOCALPLAYERS; i++)
+    {
+        M_StringCopy(g.skin[i], o->skin[i], sizeof(g.skin[i]));
+    }
+    g.skin_doompal = o->skin_doompal;
+    g.split2p = o->split2p;
+
+    if (lr_game->ApplyOptions != NULL)
+    {
+        lr_game->ApplyOptions(&g);
+    }
+}
+
+static void ApplySimpleOptions(const core_options_t *o)
+{
     snd_pitchshift = o->pitch_shift;
 
     runcentering = o->run_centers_view;
     arrowturn_sensitivity = o->arrow_turn_speed;
     arrowturn_sensitivity_run = o->arrow_turn_speed_run;
-    quickturn_enabled = o->quickturn;
-    shorttics_turning = o->shorttics;
     joystick_move_sensitivity = o->pad_move_speed;
     joystick_turn_sensitivity = o->pad_turn_speed;
     joystick_look_sensitivity = o->pad_look_speed;
@@ -543,20 +570,7 @@ static void ApplySimpleOptions(const core_options_t *o)
     mouse_acceleration_y = o->mouse_accel_y;
     mouse_threshold_y = o->mouse_threshold_y;
 
-    vanilla_savegame_limit = o->vanilla_savegame_limit;
-    vanilla_demo_limit = o->vanilla_demo_limit;
-
-    M_SetMainMenuLayout(o->menu_layout);
-    R_SetBlackBorders(o->black_borders);
-    fix_intermission_delay = o->fix_intermission_delay;
-    for (i = 0; i < MAXLOCALPLAYERS; i++)
-    {
-        R_SetPlayerSkin(i, o->skin[i]);
-    }
-    R_SetSkinDoomPalette(o->skin_doompal);
-
-    split_layout_2p = o->split2p;
-
+    ApplyGameOptions(o);
     LR_InputApplyOptions();
 }
 
@@ -619,7 +633,10 @@ static void ApplyOptionChanges(void)
      || o.aspect_correction != options.aspect_correction)
     {
         // Applied after the current frame (geometry follows).
-        M_CrispySetVideoMode(o.hires, o.widescreen, o.aspect_correction);
+        if (lr_game->SetVideoMode != NULL)
+        {
+            lr_game->SetVideoMode(o.hires, o.widescreen, o.aspect_correction);
+        }
     }
 
     if (o.fps != options.fps)
@@ -642,14 +659,22 @@ static void ApplyOptionChanges(void)
     }
 
     ApplySimpleOptions(&o);
-    LR_CrispnessUpdate();
+
+    if (lr_game->CrispnessUpdate != NULL)
+    {
+        lr_game->CrispnessUpdate();
+    }
 
     if (o.sfx_device != options.sfx_device
      || o.music_device != options.music_device || o.opl3 != options.opl3)
     {
         ApplySoundDevices(&o);
         options = o;
-        S_RestartSoundDevices();
+
+        if (lr_game->RestartSoundDevices != NULL)
+        {
+            lr_game->RestartSoundDevices();
+        }
     }
 
     options = o;
@@ -841,8 +866,8 @@ char *LR_NewDemoName(int numplayers)
 // <system>/aycdoom/skins/doom-all, as many as an option can list.
 #define MAX_SKIN_VALUES (RETRO_NUM_CORE_OPTION_VALUES_MAX - 2)
 
-static char skin_values[MAX_SKIN_VALUES][SKIN_NAME_LEN];
-static char skin_labels[MAX_SKIN_VALUES][SKIN_NAME_LEN];
+static char skin_values[MAX_SKIN_VALUES][LR_SKIN_NAME_LEN];
+static char skin_labels[MAX_SKIN_VALUES][LR_SKIN_NAME_LEN];
 static int num_skin_values;
 static char *listed_skins_dir = NULL;   // the folder the option lists
 static char *skins_dir = NULL;          // the folder the game reads
@@ -908,9 +933,84 @@ static void AddSkinValue(const char *value, const char *label, void *data)
 {
     if (num_skin_values < MAX_SKIN_VALUES)
     {
-        M_StringCopy(skin_values[num_skin_values], value, SKIN_NAME_LEN);
-        M_StringCopy(skin_labels[num_skin_values], label, SKIN_NAME_LEN);
+        M_StringCopy(skin_values[num_skin_values], value, LR_SKIN_NAME_LEN);
+        M_StringCopy(skin_labels[num_skin_values], label, LR_SKIN_NAME_LEN);
         num_skin_values++;
+    }
+}
+
+// The core options of the other games: the rest are DOOM's alone (its
+// Crispness options, splitscreen, Setup...), hidden while another game
+// runs. Heretic, Hexen and Strife have their own Crispness menu.
+#define IN_RAVEN  ((1u << LR_GAME_HERETIC) | (1u << LR_GAME_HEXEN))
+#define IN_STRIFE (1u << LR_GAME_STRIFE)
+#define IN_ALL    (IN_RAVEN | IN_STRIFE)
+
+static const struct
+{
+    const char *key;
+    unsigned int games;     // the other games that use it
+} other_game_options[] =
+{
+    { "aycdoom_menulayout",             IN_ALL },
+    { "aycdoom_hires",                  IN_ALL },
+    { "aycdoom_widescreen",             IN_ALL },
+    { "aycdoom_aspect_correction",      IN_ALL },
+    { "aycdoom_framerate",              IN_ALL },
+    { "aycdoom_sfx",                    IN_ALL },
+    { "aycdoom_pitchshift",             IN_RAVEN },
+    { "aycdoom_music",                  IN_ALL },
+    { "aycdoom_samplerate",             IN_ALL },
+    { "aycdoom_kbm",                    IN_ALL },
+    { "aycdoom_always_run",             IN_ALL },
+    { "aycdoom_run_centers_view",       IN_STRIFE },
+    { "aycdoom_pad_deadzone",           IN_ALL },
+    { "aycdoom_pad_move_speed",         IN_ALL },
+    { "aycdoom_pad_turn_speed",         IN_ALL },
+    { "aycdoom_pad_look_speed",         IN_ALL },
+    { "aycdoom_pad_invert_look",        IN_ALL },
+    { "aycdoom_mouse_vertical",         IN_ALL },
+    { "aycdoom_mouse_dclick_use",       IN_ALL },
+    { "aycdoom_mouse_accel",            IN_ALL },
+    { "aycdoom_mouse_threshold",        IN_ALL },
+    { "aycdoom_mouse_accel_y",          IN_ALL },
+    { "aycdoom_mouse_threshold_y",      IN_ALL },
+    { "aycdoom_skin",                   IN_ALL },
+    { "aycdoom_vanilla_savegame_limit", IN_ALL },
+};
+
+static boolean GameUsesOption(lr_game_id_t game, const char *key)
+{
+    size_t i;
+
+    if (game == LR_GAME_DOOM)
+    {
+        return true;
+    }
+
+    for (i = 0; i < arrlen(other_game_options); i++)
+    {
+        if (!strcmp(key, other_game_options[i].key))
+        {
+            return (other_game_options[i].games & (1u << game)) != 0;
+        }
+    }
+
+    return false;
+}
+
+// Shows the options of the game that runs, and only those.
+static void ShowGameOptions(lr_game_id_t game)
+{
+    const struct retro_core_option_v2_definition *def;
+
+    for (def = option_defs_us; def->key != NULL; def++)
+    {
+        struct retro_core_option_display display;
+
+        display.key = def->key;
+        display.visible = GameUsesOption(game, def->key);
+        lr_environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
     }
 }
 
@@ -925,9 +1025,9 @@ static void ListSkinValues(const char *dir)
     listed_skins_dir = dir != NULL ? M_StringDuplicate(dir) : NULL;
     num_skin_values = 0;
 
-    if (dir != NULL)
+    if (dir != NULL && lr_game->ListSkins != NULL)
     {
-        R_ListSkins(dir, AddSkinValue, NULL);
+        lr_game->ListSkins(dir, AddSkinValue, NULL);
     }
 
     for (def = option_defs_us; def->key != NULL; def++)
@@ -1163,9 +1263,18 @@ void retro_set_controller_port_device(unsigned port, unsigned device)
     LR_InputSetDevice(port, device);
 }
 
+// The game of the content: the shared code reads its variables.
+static void SelectGame(const lr_game_t *game)
+{
+    lr_game = game;
+    lr_leveltime = game->leveltime;
+    lr_deh_section_types = game->deh_section_types;
+    lr_deh_signatures = game->deh_signatures;
+}
+
 static void StartGame(void)
 {
-    D_DoomMain();
+    lr_game->Main();
 }
 
 bool retro_load_game(const struct retro_game_info *game)
@@ -1197,8 +1306,6 @@ bool retro_load_game(const struct retro_game_info *game)
         LR_Log(RETRO_LOG_ERROR, "XRGB8888 is not supported.\n");
         return false;
     }
-
-    LR_InputRegisterControls();
 
     // A PWAD from a compressed file was extracted to a temporary folder:
     // look for its IWAD next to the compressed file instead.
@@ -1241,6 +1348,22 @@ bool retro_load_game(const struct retro_game_info *game)
         return false;
     }
 
+    {
+        static const lr_game_t *const games[] =
+        {
+            &lr_game_doom,       // LR_GAME_DOOM
+            &lr_game_heretic,    // LR_GAME_HERETIC
+            &lr_game_hexen,      // LR_GAME_HEXEN
+            &lr_game_strife,     // LR_GAME_STRIFE
+        };
+
+        SelectGame(games[content.game]);
+    }
+
+    LR_Log(RETRO_LOG_INFO, "Game: %s\n", lr_game->title);
+
+    // The controls of the game (L2: Run or Shift).
+    LR_InputRegisterControls();
     LR_Log(RETRO_LOG_INFO, "IWAD: %s\n", content.iwad);
 
     if (content.pwad != NULL)
@@ -1277,6 +1400,9 @@ bool retro_load_game(const struct retro_game_info *game)
     LR_Log(RETRO_LOG_INFO, "Skins: %s (%d listed)\n", skins_dir,
            num_skin_values);
 
+    // After the options were set again, if they were.
+    ShowGameOptions(content.game);
+
     ReadCoreOptions(&options);
     LR_TimerInit(options.fps);
     LR_SoundSetSampleRate(options.sample_rate);
@@ -1290,8 +1416,9 @@ bool retro_load_game(const struct retro_game_info *game)
     error_occurred = false;
     quit_requested = false;
 
-    // "Boot Into Setup": crispy-doom-setup first, the game after it.
-    if (OptionEnabled("aycdoom_boot_setup"))
+    // "Boot Into Setup": crispy-doom-setup first, the game after it (the
+    // games that have it).
+    if (OptionEnabled("aycdoom_boot_setup") && lr_game->LeaveSetup != NULL)
     {
         LR_SetupSetContent(content.iwad, content.pwad);
 
@@ -1362,7 +1489,17 @@ unsigned retro_get_region(void)
 
 static void RestartGame(void)
 {
-    M_LibretroRestart();
+    lr_game->Restart();
+}
+
+// The game reads its own settings again (setup closes the content while
+// the game waits behind it, which then saves them as it shuts down).
+static void ReloadGameConfig(void)
+{
+    if (lr_game->ReloadConfig != NULL)
+    {
+        lr_game->ReloadConfig();
+    }
 }
 
 // "Boot Into Setup": a reset brings setup back in front of the game,
@@ -1374,7 +1511,7 @@ static void ReturnToSetup(void)
 
     LR_InputEnterSetup();
 
-    if (!RunGuarded(D_LibretroEnterSetup))
+    if (!RunGuarded(lr_game->EnterSetup))
     {
         GameEnded();
         return;
@@ -1386,7 +1523,7 @@ static void ReturnToSetup(void)
     {
         LR_ShowMessage(error_occurred ? error_message
                                       : "Setup could not start.", 600);
-        RunGuarded(D_LibretroReloadConfig);
+        RunGuarded(ReloadGameConfig);
         lr_environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
         return;
     }
@@ -1405,7 +1542,7 @@ void retro_reset(void)
         return;
     }
 
-    if (OptionEnabled("aycdoom_boot_setup"))
+    if (OptionEnabled("aycdoom_boot_setup") && lr_game->EnterSetup != NULL)
     {
         ReturnToSetup();
         return;
@@ -1442,10 +1579,13 @@ static void RunOneFrame(void)
     }
 
     // Settings waiting for the end of a frame (m_crispy.c).
-    M_CrispyLRArmHook();
+    if (lr_game->StartFrame != NULL)
+    {
+        lr_game->StartFrame();
+    }
 
     LR_TimerAdvanceFrame();
-    D_RunFrame();
+    lr_game->RunFrame();
 }
 
 static void OutputVideo(void)
@@ -1584,7 +1724,10 @@ static boolean setup_warp_chosen;
 
 static void LeaveSetup(void)
 {
-    D_LibretroLeaveSetup(setup_warp_chosen ? &setup_warp : NULL);
+    if (lr_game->LeaveSetup != NULL)
+    {
+        lr_game->LeaveSetup(setup_warp_chosen ? &setup_warp : NULL);
+    }
 }
 
 // The game waited behind setup (a reset): it reads the configuration
@@ -1687,7 +1830,7 @@ static void QuitBehindSetup(void)
 {
     if (game_running)
     {
-        RunGuarded(D_LibretroReloadConfig);
+        RunGuarded(ReloadGameConfig);
     }
 }
 
@@ -1778,7 +1921,8 @@ void retro_run(void)
 
     // A demo of Setup's "Record a demo" or "Replay a demo" is over: back
     // to setup.
-    if (G_LibretroDemoEnded() && !quit_scheduled)
+    if (lr_game->DemoEnded != NULL && lr_game->DemoEnded()
+     && !quit_scheduled)
     {
         ReturnToSetup();
     }

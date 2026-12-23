@@ -22,6 +22,9 @@
 #include "i_system.h"
 #include "r_bmaps.h"
 #include "r_local.h"
+#ifdef __LIBRETRO__
+#include "lr_skins.h"
+#endif
 #include "v_trans.h" // [crispy] blending functions
 #include "a11y.h" // [crispy] A11Y
 
@@ -622,7 +625,12 @@ void R_ProjectSprite(mobj_t * thing)
     if ((unsigned) thing->sprite >= numsprites)
         I_Error("R_ProjectSprite: invalid sprite number %i ", thing->sprite);
 #endif
+#ifdef __LIBRETRO__
+    // [AYCDoom] the player's skin
+    sprdef = R_ThingSprites(thing);
+#else
     sprdef = &sprites[thing->sprite];
+#endif
 #ifdef RANGECHECK
     if ((thing->frame & FF_FRAMEMASK) >= sprdef->numframes)
         I_Error("R_ProjectSprite: invalid sprite frame %i : %i ",

@@ -51,7 +51,7 @@
 #include "m_fixed.h"
 #include "m_misc.h"
 
-#include "d_split.h"
+#include "lr_game.h"
 #include "lr_private.h"
 #include "lr_txt.h"
 
@@ -59,8 +59,18 @@
 // "always run" is enabled.
 #define DOOM_MAX_JOY_BUTTONS 20
 
-// Defined in src/doom/m_menu.c
-extern boolean menuactive;
+// The gamepads of players 2 to 16, read by the game (lr_game.h).
+localpad_t localpads[LR_MAXLOCALPLAYERS];
+
+// The game's menu is open.
+#define menuactive (lr_game->MenuActive())
+
+// The players of the game on this machine.
+#define localplayers (lr_game->LocalPlayers != NULL \
+                      ? lr_game->LocalPlayers() : 1)
+
+#define MAXLOCALPLAYERS LR_MAXLOCALPLAYERS
+#define LOCALGAME (localplayers > 1)
 
 static retro_input_poll_t input_poll_cb;
 static retro_input_state_t input_state_cb;
@@ -675,6 +685,14 @@ enum
     VB_TURNLEFT   = 9,  // D-pad left and right, which turn as the turn
     VB_TURNRIGHT  = 10, // keys do
     VB_SR50       = 11, // R3 held: SR50 modifier
+
+    // L2 held as Shift, in the games with an inventory (see UpdateShift)
+    VB_INVLEFT    = 12, // D-pad left
+    VB_INVRIGHT   = 13, // D-pad right
+    VB_USEARTIFACT = 14, // R2
+    VB_FLYUP      = 15, // D-pad up
+    VB_FLYDOWN    = 16, // D-pad down
+    VB_FLYCENTER  = 17, // L3: stop flying
 };
 
 #define PAD_BIT(id) (1u << (id))
@@ -695,21 +713,49 @@ static uint32_t pad_ignored_buttons;
 // them, since the joystick is only polled when joywait has expired.
 static unsigned int latched_vbuttons;
 
+// L2 is Shift in the games with an inventory (lr_game->inventory): held,
+// D-pad left and right scroll the inventory, R2 uses the item, D-pad up
+// and down fly up and down, L3 stops flying. A button keeps the role it
+// had when it was pressed, so that holding Fire or a direction carries on
+// when L2 is pressed or let go: these are the buttons pressed with L2
+// held.
+static uint32_t pad_shifted;
+
+#define SHIFT_BUTTONS (PAD_BIT(RETRO_DEVICE_ID_JOYPAD_LEFT)  \
+                     | PAD_BIT(RETRO_DEVICE_ID_JOYPAD_RIGHT) \
+                     | PAD_BIT(RETRO_DEVICE_ID_JOYPAD_UP)    \
+                     | PAD_BIT(RETRO_DEVICE_ID_JOYPAD_DOWN)  \
+                     | PAD_BIT(RETRO_DEVICE_ID_JOYPAD_R2)    \
+                     | PAD_BIT(RETRO_DEVICE_ID_JOYPAD_L3))
+
 // Game actions that are delivered as key presses (they have no joyb_*
 // binding in Crispy Doom), and the key currently held for each.
+typedef enum
+{
+    PK_ALWAYS,
+    PK_RUN,     // L2 as Run: not in the games where it is Shift
+    PK_PLAIN,   // unless pressed with Shift held
+    PK_TURN,    // the D-pad turns with the turn keys in the games with an
+                // inventory (they have no D-pad turn buttons), unless
+                // pressed with Shift held
+} padkey_when_t;
+
 typedef struct
 {
     unsigned pad_id;
     int *key_binding;
+    padkey_when_t when;
     int held_key;
 } padkey_t;
 
 static padkey_t padkeys[] =
 {
-    { RETRO_DEVICE_ID_JOYPAD_L,  &key_menu_qsave,      0 }, // Quick Save
-    { RETRO_DEVICE_ID_JOYPAD_R,  &key_menu_qload,      0 }, // Quick Load
-    { RETRO_DEVICE_ID_JOYPAD_L2, &key_speed,           0 }, // Run
-    { RETRO_DEVICE_ID_JOYPAD_L3, &key_toggleautorun,   0 }, // Toggle Always Run
+    { RETRO_DEVICE_ID_JOYPAD_L,     &key_menu_qsave,    PK_ALWAYS, 0 }, // Quick Save
+    { RETRO_DEVICE_ID_JOYPAD_R,     &key_menu_qload,    PK_ALWAYS, 0 }, // Quick Load
+    { RETRO_DEVICE_ID_JOYPAD_L2,    &key_speed,         PK_RUN,    0 }, // Run
+    { RETRO_DEVICE_ID_JOYPAD_L3,    &key_toggleautorun, PK_PLAIN,  0 }, // Toggle Always Run
+    { RETRO_DEVICE_ID_JOYPAD_LEFT,  &key_left,          PK_TURN,   0 }, // Turn Left
+    { RETRO_DEVICE_ID_JOYPAD_RIGHT, &key_right,         PK_TURN,   0 }, // Turn Right
 };
 
 static void ReadPad(unsigned port, padstate_t *state)
@@ -763,6 +809,37 @@ static boolean PadJustPressed(unsigned id)
         && (pad_prev_buttons & PAD_BIT(id)) == 0;
 }
 
+// Held, and pressed with Shift held (PadShifted) or without (PadPlain).
+static boolean PadShifted(unsigned id)
+{
+    return PadPressed(id) && (pad_shifted & PAD_BIT(id)) != 0;
+}
+
+static boolean PadPlain(unsigned id)
+{
+    return PadPressed(id) && (pad_shifted & PAD_BIT(id)) == 0;
+}
+
+// The buttons pressed since the last poll take the role that L2 gives
+// them now; those let go lose theirs.
+static void UpdateShift(void)
+{
+    const uint32_t pressed = pad.buttons & ~pad_prev_buttons & SHIFT_BUTTONS;
+    const boolean shift = lr_game->inventory && !menuactive
+                       && PadPressed(RETRO_DEVICE_ID_JOYPAD_L2);
+
+    pad_shifted &= pad.buttons;
+
+    if (shift)
+    {
+        pad_shifted |= pressed;
+    }
+    else
+    {
+        pad_shifted &= ~pressed;
+    }
+}
+
 static boolean PadHoldsKey(int key)
 {
     size_t i;
@@ -778,6 +855,24 @@ static boolean PadHoldsKey(int key)
     return false;
 }
 
+static boolean PadKeyHeld(const padkey_t *pk)
+{
+    switch (pk->when)
+    {
+        case PK_RUN:
+            return !lr_game->inventory && PadPressed(pk->pad_id);
+
+        case PK_PLAIN:
+            return PadPlain(pk->pad_id);
+
+        case PK_TURN:
+            return lr_game->inventory && PadPlain(pk->pad_id);
+
+        default:
+            return PadPressed(pk->pad_id);
+    }
+}
+
 // Actions delivered as key events: press and release the bound key,
 // unless the keyboard (or another button) holds it too.
 static void UpdatePadKeys(boolean active)
@@ -787,7 +882,7 @@ static void UpdatePadKeys(boolean active)
     for (i = 0; i < arrlen(padkeys); ++i)
     {
         padkey_t *pk = &padkeys[i];
-        boolean pressed = active && PadPressed(pk->pad_id);
+        boolean pressed = active && PadKeyHeld(pk);
 
         if (pressed && pk->held_key == 0)
         {
@@ -933,10 +1028,12 @@ static void PostGamepadEvent(void)
 
     latched_vbuttons = 0;
 
-    if (PadPressed(RETRO_DEVICE_ID_JOYPAD_UP))    { dpad |= JOY_DIR_UP;    dpad_y -= FRACUNIT; }
-    if (PadPressed(RETRO_DEVICE_ID_JOYPAD_DOWN))  { dpad |= JOY_DIR_DOWN;  dpad_y += FRACUNIT; }
-    if (PadPressed(RETRO_DEVICE_ID_JOYPAD_LEFT))  dpad |= JOY_DIR_LEFT;
-    if (PadPressed(RETRO_DEVICE_ID_JOYPAD_RIGHT)) dpad |= JOY_DIR_RIGHT;
+    // The D-pad pressed without Shift: menu navigation, moving, turning.
+    // Shift is off in the menu.
+    if (PadPlain(RETRO_DEVICE_ID_JOYPAD_UP))    { dpad |= JOY_DIR_UP;    dpad_y -= FRACUNIT; }
+    if (PadPlain(RETRO_DEVICE_ID_JOYPAD_DOWN))  { dpad |= JOY_DIR_DOWN;  dpad_y += FRACUNIT; }
+    if (PadPlain(RETRO_DEVICE_ID_JOYPAD_LEFT))  dpad |= JOY_DIR_LEFT;
+    if (PadPlain(RETRO_DEVICE_ID_JOYPAD_RIGHT)) dpad |= JOY_DIR_RIGHT;
 
     ev.type = ev_joystick;
     ev.data6 = (dpad << DPAD_SHIFT)
@@ -950,7 +1047,7 @@ static void PostGamepadEvent(void)
     }
     else
     {
-        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_R2)) vbuttons |= 1u << VB_FIRE;
+        if (PadPlain(RETRO_DEVICE_ID_JOYPAD_R2)) vbuttons |= 1u << VB_FIRE;
         // B: Use / Strafe On, one button for both (it uses when pressed,
         // and strafes while held).
         if (PadPressed(RETRO_DEVICE_ID_JOYPAD_B))
@@ -961,6 +1058,14 @@ static void PostGamepadEvent(void)
         if (dpad & JOY_DIR_LEFT)  vbuttons |= 1u << VB_TURNLEFT;
         if (dpad & JOY_DIR_RIGHT) vbuttons |= 1u << VB_TURNRIGHT;
         if (PadPressed(RETRO_DEVICE_ID_JOYPAD_R3)) vbuttons |= 1u << VB_SR50;
+
+        // Shift (the games with an inventory).
+        if (PadShifted(RETRO_DEVICE_ID_JOYPAD_LEFT))  vbuttons |= 1u << VB_INVLEFT;
+        if (PadShifted(RETRO_DEVICE_ID_JOYPAD_RIGHT)) vbuttons |= 1u << VB_INVRIGHT;
+        if (PadShifted(RETRO_DEVICE_ID_JOYPAD_R2))    vbuttons |= 1u << VB_USEARTIFACT;
+        if (PadShifted(RETRO_DEVICE_ID_JOYPAD_UP))    vbuttons |= 1u << VB_FLYUP;
+        if (PadShifted(RETRO_DEVICE_ID_JOYPAD_DOWN))  vbuttons |= 1u << VB_FLYDOWN;
+        if (PadShifted(RETRO_DEVICE_ID_JOYPAD_L3))    vbuttons |= 1u << VB_FLYCENTER;
 
         // Turning (right stick X; D-pad left/right as buttons, above),
         // moving (left stick Y, D-pad up/down), strafing (left stick X),
@@ -1069,10 +1174,16 @@ static void UpdateLocalPad(int player)
 
     // D-pad left and right, or the right stick pushed sideways, twice: a
     // quick turn (not while strafing: B, or R3 for the stick).
-    if (PRESSED(LEFT))   G_TurnTap(player, 1, HELD(B));
-    if (PRESSED(RIGHT))  G_TurnTap(player, -1, HELD(B));
-    G_StickTurnTap(player, &lport->stickside, AxisToFixed(lpad->rx),
-                   HELD(B) || HELD(R3));
+    if (lr_game->TurnTap != NULL)
+    {
+        if (PRESSED(LEFT))   lr_game->TurnTap(player, 1, HELD(B));
+        if (PRESSED(RIGHT))  lr_game->TurnTap(player, -1, HELD(B));
+    }
+    if (lr_game->StickTurnTap != NULL)
+    {
+        lr_game->StickTurnTap(player, &lport->stickside,
+                              AxisToFixed(lpad->rx), HELD(B) || HELD(R3));
+    }
 
     // R3: held, the SR50 modifier; a tap without the right stick, Show
     // Last Message (as player 1's, UpdateR3).
@@ -1185,6 +1296,7 @@ static void ReleaseGamepad(void)
 
     memset(&pad, 0, sizeof(pad));
     pad_prev_buttons = 0;
+    pad_shifted = 0;
     latched_vbuttons = 0;
     UpdatePadKeys(false);
 
@@ -1214,6 +1326,12 @@ static void SetJoystickBindings(void)
     joybturnleft = VB_TURNLEFT;
     joybturnright = VB_TURNRIGHT;
     joybsr50 = VB_SR50;
+    joybinvleft = VB_INVLEFT;
+    joybinvright = VB_INVRIGHT;
+    joybuseartifact = VB_USEARTIFACT;
+    joybflyup = VB_FLYUP;
+    joybflydown = VB_FLYDOWN;
+    joybflycenter = VB_FLYCENTER;
 
     // joyb_speed doubles as the "always run" switch; keep that state.
     if (joybspeed < DOOM_MAX_JOY_BUTTONS)
@@ -1420,7 +1538,7 @@ void LR_InputRegisterControls(void)
 #define ADESC(port, index, axis, text) \
     { port, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_ ## index, \
       RETRO_DEVICE_ID_ANALOG_ ## axis, text }
-#define PORT_DESCRIPTORS(port) \
+#define PORT_DESCRIPTORS(port, l2) \
         DESC(port, UP,     "Move Forward"), \
         DESC(port, DOWN,   "Move Backward"), \
         DESC(port, LEFT,   "Turn Left"), \
@@ -1433,7 +1551,7 @@ void LR_InputRegisterControls(void)
         DESC(port, START,  "Menu"), \
         DESC(port, L,      "Quick Save"), \
         DESC(port, R,      "Quick Load"), \
-        DESC(port, L2,     "Run"), \
+        DESC(port, L2,     l2), \
         DESC(port, R2,     "Fire"), \
         DESC(port, L3,     "Toggle Always Run"), \
         DESC(port, R3,     "SR50 Modifier"), \
@@ -1444,14 +1562,21 @@ void LR_InputRegisterControls(void)
 
     static const struct retro_input_descriptor descriptors[] =
     {
-        PORT_DESCRIPTORS(0),  PORT_DESCRIPTORS(1),
-        PORT_DESCRIPTORS(2),  PORT_DESCRIPTORS(3),
-        PORT_DESCRIPTORS(4),  PORT_DESCRIPTORS(5),
-        PORT_DESCRIPTORS(6),  PORT_DESCRIPTORS(7),
-        PORT_DESCRIPTORS(8),  PORT_DESCRIPTORS(9),
-        PORT_DESCRIPTORS(10), PORT_DESCRIPTORS(11),
-        PORT_DESCRIPTORS(12), PORT_DESCRIPTORS(13),
-        PORT_DESCRIPTORS(14), PORT_DESCRIPTORS(15),
+        PORT_DESCRIPTORS(0, "Run"),  PORT_DESCRIPTORS(1, "Run"),
+        PORT_DESCRIPTORS(2, "Run"),  PORT_DESCRIPTORS(3, "Run"),
+        PORT_DESCRIPTORS(4, "Run"),  PORT_DESCRIPTORS(5, "Run"),
+        PORT_DESCRIPTORS(6, "Run"),  PORT_DESCRIPTORS(7, "Run"),
+        PORT_DESCRIPTORS(8, "Run"),  PORT_DESCRIPTORS(9, "Run"),
+        PORT_DESCRIPTORS(10, "Run"), PORT_DESCRIPTORS(11, "Run"),
+        PORT_DESCRIPTORS(12, "Run"), PORT_DESCRIPTORS(13, "Run"),
+        PORT_DESCRIPTORS(14, "Run"), PORT_DESCRIPTORS(15, "Run"),
+        { 0, 0, 0, 0, NULL },
+    };
+
+    // The games with an inventory: L2 is Shift (see UpdateShift).
+    static const struct retro_input_descriptor shift_descriptors[] =
+    {
+        PORT_DESCRIPTORS(0, "Shift"),
         { 0, 0, 0, 0, NULL },
     };
 
@@ -1460,7 +1585,8 @@ void LR_InputRegisterControls(void)
 #undef PORT_DESCRIPTORS
 
     lr_environ_cb(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, (void *) ports);
-    lr_environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, (void *) descriptors);
+    lr_environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS,
+                  (void *) (lr_game->inventory ? shift_descriptors : descriptors));
 
     have_bitmasks = lr_environ_cb(RETRO_ENVIRONMENT_GET_INPUT_BITMASKS, NULL);
 }
@@ -1478,6 +1604,7 @@ void LR_InputPoll(void)
     if (pad_enabled)
     {
         PollGamepad();
+        UpdateShift();
         LatchPadButtons();
         UpdatePadKeys(!menuactive);
         UpdateR3();

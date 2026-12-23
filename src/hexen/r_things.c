@@ -22,6 +22,9 @@
 #include "i_swap.h"
 #include "r_bmaps.h"
 #include "r_local.h"
+#ifdef __LIBRETRO__
+#include "lr_skins.h"
+#endif
 #include "v_trans.h" // [crispy] blending functions
 #include "a11y.h" // [crispy] A11Y
 
@@ -583,7 +586,12 @@ void R_ProjectSprite(mobj_t * thing)
     if ((unsigned) thing->sprite >= numsprites)
         I_Error("R_ProjectSprite: invalid sprite number %i ", thing->sprite);
 #endif
+#ifdef __LIBRETRO__
+    // [AYCDoom] the player's skin
+    sprdef = R_ThingSprites(thing);
+#else
     sprdef = &sprites[thing->sprite];
+#endif
 #ifdef RANGECHECK
     if ((thing->frame & FF_FRAMEMASK) >= sprdef->numframes)
         I_Error("R_ProjectSprite: invalid sprite frame %i : %i ",
@@ -622,6 +630,14 @@ void R_ProjectSprite(mobj_t * thing)
 //
     vis = R_NewVisSprite();
     vis->mobjflags = thing->flags;
+#ifdef __LIBRETRO__
+    // [AYCDoom] Hexen's player colors are made for each class's own
+    // sprite: a skin keeps its own colors.
+    if (sprdef != &sprites[thing->sprite])
+    {
+        vis->mobjflags &= ~MF_TRANSLATION;
+    }
+#endif
     vis->psprite = false;
     vis->scale = xscale << detailshift;
     vis->gx = interpx;

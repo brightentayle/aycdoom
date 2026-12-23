@@ -314,6 +314,43 @@ menu_t  MainDef =
     0
 };
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Main Menu Layout core option: the Heretic/Hexen layout has
+// "Game Files" in place of Load Game and Save Game, which it opens. The
+// item has no graphic in the DOOM IWADs: M_DrawMainMenu draws the
+// M_GFILES graphic of a PWAD, or else the words.
+static void M_GameFiles(int choice);
+
+enum
+{
+    files_load,
+    files_save,
+    files_end
+};
+
+static menuitem_t FilesMenu[] =
+{
+    {1,"M_LOADG",M_LoadGame,'l'},
+    {1,"M_SAVEG",M_SaveGame,'s'},
+};
+
+static menu_t FilesDef =
+{
+    files_end,
+    &MainDef,
+    FilesMenu,
+    M_DrawMainMenu,
+    97,64,
+    0
+};
+
+static const menuitem_t gamefiles_item = {1,"",M_GameFiles,'g'};
+
+// The line spacing of the main menu and of Game Files: that of the
+// layout's game (DOOM 16, Heretic and Hexen 20, Strife 19).
+static int main_lineheight = LINEHEIGHT;
+#endif
+
 
 //
 // EPISODE SELECT
@@ -1360,6 +1397,34 @@ void M_DrawMainMenu(void)
 
     V_DrawPatchDirect(94, 2,
                       W_CacheLumpName(DEH_String("M_DOOM"), PU_CACHE));
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the Heretic/Hexen layout's "Game Files"
+    if (currentMenu == &MainDef)
+    {
+        int i;
+
+        for (i = 0; i < MainDef.numitems; i++)
+        {
+            if (MainMenu[i].routine == M_GameFiles)
+            {
+                const int y = MainDef.y + i * main_lineheight;
+
+                if (W_CheckNumForName("M_GFILES") >= 0)
+                {
+                    V_DrawPatchDirect(MainDef.x, y,
+                                      W_CacheLumpName("M_GFILES", PU_CACHE));
+                }
+                else
+                {
+                    M_WriteText(MainDef.x,
+                                y + 8 - M_StringHeight("GAME FILES") / 2,
+                                "GAME FILES");
+                }
+            }
+        }
+    }
+#endif
 }
 
 
@@ -3391,6 +3456,11 @@ void M_Drawer (void)
     char		string[80];
     const char          *name;
     int			start;
+#ifdef __LIBRETRO__
+    int			lineheight;
+#else
+    const int		lineheight = LINEHEIGHT;
+#endif
 
     inhelpscreens = false;
     
@@ -3455,6 +3525,11 @@ void M_Drawer (void)
     x = currentMenu->x;
     y = currentMenu->y;
     max = currentMenu->numitems;
+#ifdef __LIBRETRO__
+    // [AYCDoom] the main menu's spacing, that of its layout
+    lineheight = (currentMenu == &MainDef || currentMenu == &FilesDef)
+               ? main_lineheight : LINEHEIGHT;
+#endif
 
     // [crispy] check current menu for missing menu graphics lumps - only once
     if (currentMenu->lumps_missing == 0)
@@ -3481,7 +3556,7 @@ void M_Drawer (void)
 	    else if (alttext)
 		M_WriteText(x, y+8-(M_StringHeight(alttext)/2), alttext);
 	}
-	y += LINEHEIGHT;
+	y += lineheight;
     }
 
     
@@ -3496,7 +3571,7 @@ void M_Drawer (void)
     }
     else
 #endif
-    V_DrawPatchDirect(x + SKULLXOFF, currentMenu->y - 5 + itemOn*LINEHEIGHT,
+    V_DrawPatchDirect(x + SKULLXOFF, currentMenu->y - 5 + itemOn*lineheight,
 		      W_CacheLumpName(DEH_String(skullName[whichSkull]),
 				      PU_CACHE));
 }
@@ -3552,80 +3627,136 @@ void M_SetDefaultDifficulty (void)
 }
 
 #ifdef __LIBRETRO__
-// [AYCDoom] Main Menu Layout core option: the DOOM layout has "Read
-// This!", the DOOM II layout has not, whichever game runs; the default
-// layout is that of the game. M_Init() first sets up the game's own
-// layout, as the original executables did: DOOM II and Final DOOM
-// (commercial game mode) have no "Read This!".
+// [AYCDoom] Main Menu Layout core option: the items of a game's main
+// menu, spaced as there, whichever game runs; the default layout is that
+// of the game. DOOM: New Game, Options, Load Game, Save Game, Read This!,
+// Quit Game. DOOM II: no Read This!. Heretic/Hexen: Game Files in place
+// of Load Game and Save Game. Strife: DOOM's. M_Init() first sets up the
+// game's own menu, as the original executables did: DOOM II and Final
+// DOOM (commercial game mode) have no "Read This!".
+static menuitem_t main_items[main_end];
 static menuitem_t readthis_item;
 static boolean main_menu_ready;
 static boolean game_has_readthis;
 static menu_layout_t main_menu_layout = MENU_LAYOUT_DEFAULT;
 
+static void M_GameFiles(int choice)
+{
+    M_SetupNextMenu(&FilesDef);
+}
+
+// Where an item of the old menu is in the new one: the same item, Game
+// Files for Load Game and Save Game (and the reverse), or the last item.
+static short M_MainMenuItemFor(void (*routine)(int choice))
+{
+    short i;
+
+    for (i = 0; i < MainDef.numitems; i++)
+    {
+        if (MainMenu[i].routine == routine)
+        {
+            return i;
+        }
+    }
+
+    for (i = 0; i < MainDef.numitems; i++)
+    {
+        if ((routine == M_LoadGame || routine == M_SaveGame)
+            && MainMenu[i].routine == M_GameFiles)
+        {
+            return i;
+        }
+        if (routine == M_GameFiles && MainMenu[i].routine == M_LoadGame)
+        {
+            return i;
+        }
+    }
+
+    return MainDef.numitems - 1;
+}
+
 static void M_ApplyMainMenuLayout (void)
 {
-    const boolean has_readthis = MainDef.numitems == main_end;
-    boolean want_readthis;
+    menu_layout_t layout = main_menu_layout;
+    void (*on_routine)(int choice) = NULL;
+    void (*last_routine)(int choice);
+    short n = 0;
 
     if (!main_menu_ready)
     {
         return;
     }
 
-    switch (main_menu_layout)
+    if (layout == MENU_LAYOUT_DEFAULT)
     {
-        case MENU_LAYOUT_DOOM:
-            // An IWAD without the "Read This!" graphic keeps the DOOM II
-            // layout.
-            want_readthis =
-                W_CheckNumForName(DEH_String(readthis_item.name)) >= 0;
-            break;
-
-        case MENU_LAYOUT_DOOM2:
-            want_readthis = false;
-            break;
-
-        default:
-            want_readthis = game_has_readthis;
-            break;
+        layout = game_has_readthis ? MENU_LAYOUT_DOOM : MENU_LAYOUT_DOOM2;
     }
 
-    if (want_readthis == has_readthis)
+    // the skull stays on its item
+    if (currentMenu == &MainDef)
     {
-        return;
+        on_routine = MainMenu[itemOn].routine;
     }
-
-    if (want_readthis)
+    else if (currentMenu == &FilesDef && layout != MENU_LAYOUT_RAVEN)
     {
-        MainMenu[readthis] = readthis_item;
-        MainDef.numitems = main_end;
-        MainDef.y -= 8;
+        on_routine = M_GameFiles;
+        currentMenu = &MainDef;
+    }
+    last_routine = MainMenu[MainDef.lastOn].routine;
 
-        // the skull stays on "Quit Game"
-        if (currentMenu == &MainDef && itemOn == readthis)
-        {
-            itemOn = quitdoom;
-        }
-        if (MainDef.lastOn == readthis)
-        {
-            MainDef.lastOn = quitdoom;
-        }
+    MainMenu[n++] = main_items[newgame];
+    MainMenu[n++] = main_items[options];
+
+    if (layout == MENU_LAYOUT_RAVEN)
+    {
+        MainMenu[n++] = gamefiles_item;
     }
     else
     {
-        MainMenu[readthis] = MainMenu[quitdoom];
-        MainDef.numitems = main_end - 1;
-        MainDef.y += 8;
-
-        if (currentMenu == &MainDef && itemOn > readthis)
-        {
-            itemOn = readthis;
-        }
-        if (MainDef.lastOn > readthis)
-        {
-            MainDef.lastOn = readthis;
-        }
+        MainMenu[n++] = main_items[loadgame];
+        MainMenu[n++] = main_items[savegame];
     }
+
+    // An IWAD without the "Read This!" graphic has DOOM II's items.
+    if (layout != MENU_LAYOUT_DOOM2
+     && W_CheckNumForName(DEH_String(readthis_item.name)) >= 0)
+    {
+        MainMenu[n++] = readthis_item;
+    }
+
+    MainMenu[n++] = main_items[quitdoom];
+
+    MainDef.numitems = n;
+
+    switch (layout)
+    {
+        case MENU_LAYOUT_RAVEN:
+            main_lineheight = 20;
+            MainDef.y = 64;
+            break;
+
+        case MENU_LAYOUT_STRIFE:
+            main_lineheight = 19;
+            MainDef.y = 64;
+            break;
+
+        default:
+            // DOOM II's five items are half a line lower than DOOM's six.
+            main_lineheight = LINEHEIGHT;
+            MainDef.y = n < main_end ? 72 : 64;
+            break;
+    }
+
+    FilesDef.x = MainDef.x;
+    FilesDef.y = MainDef.y;
+    LoadDef.prevMenu = SaveDef.prevMenu =
+        layout == MENU_LAYOUT_RAVEN ? &FilesDef : &MainDef;
+
+    if (on_routine != NULL)
+    {
+        itemOn = M_MainMenuItemFor(on_routine);
+    }
+    MainDef.lastOn = M_MainMenuItemFor(last_routine);
 
     // check the graphics of the items again
     MainDef.lumps_missing = 0;
@@ -3675,6 +3806,7 @@ void M_Init (void)
     }
 
 #ifdef __LIBRETRO__
+    memcpy(main_items, MainMenu, sizeof(main_items));
     readthis_item = MainMenu[readthis];
     game_has_readthis = gamemode != commercial;
 #endif

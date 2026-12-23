@@ -64,7 +64,11 @@ byte *tinttable = NULL;
 byte *tranmap = NULL;
 byte *dp_translation = NULL;
 boolean dp_translucent = false;
-#ifdef CRISPY_TRUECOLOR
+#ifdef __LIBRETRO__
+// [AYCDoom] The palette colors of the game that runs (filled by its
+// r_data.c): the core builds the four games in, which share this one.
+pixel_t *pal_color;
+#elif defined(CRISPY_TRUECOLOR)
 extern pixel_t *pal_color;
 #endif
 

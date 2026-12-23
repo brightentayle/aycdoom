@@ -32,6 +32,9 @@
 #include "w_wad.h"
 
 #include "r_local.h"
+#ifdef __LIBRETRO__
+#include "lr_skins.h"
+#endif
 #include "v_trans.h" // [crispy] blending functions
 
 #include "doomstat.h"
@@ -597,7 +600,12 @@ void R_ProjectSprite (mobj_t* thing)
 	I_Error ("R_ProjectSprite: invalid sprite number %i ",
 		 thing->sprite);
 #endif
+#ifdef __LIBRETRO__
+    // [AYCDoom] the player's skin
+    sprdef = R_ThingSprites(thing);
+#else
     sprdef = &sprites[thing->sprite];
+#endif
 #ifdef RANGECHECK
     if ( (thing->frame&FF_FRAMEMASK) >= sprdef->numframes )
 	I_Error ("R_ProjectSprite: invalid sprite frame %i : %i ",

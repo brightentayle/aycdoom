@@ -24,6 +24,9 @@
 #include "m_misc.h"
 #include "r_local.h"
 #include "p_local.h"            // for P_AproxDistance
+#ifdef __LIBRETRO__
+#include "lr_skins.h"
+#endif
 #include "sounds.h"
 #include "s_sound.h"
 
@@ -366,6 +369,7 @@ static mobj_t *GetSoundListener(void)
 void S_StartSoundAtVolume(mobj_t * origin, int sound_id, int volume)
 {
     mobj_t *listener;
+    sfxinfo_t *sfx;
     int dist, vol;
     int i;
     int priority;
@@ -510,12 +514,21 @@ void S_StartSoundAtVolume(mobj_t * origin, int sound_id, int volume)
         Channel[i].pitch = NORM_PITCH;
     }
 
-    if (S_sfx[sound_id].lumpnum == 0)
+#ifdef __LIBRETRO__
+    // [AYCDoom] the sound of the player's skin
+    if ((sfx = R_SkinSound(origin, sound_id)) == NULL)
     {
-        S_sfx[sound_id].lumpnum = I_GetSfxLumpNum(&S_sfx[sound_id]);
+        sfx = &S_sfx[sound_id];
+    }
+#else
+    sfx = &S_sfx[sound_id];
+#endif
+    if (sfx->lumpnum == 0)
+    {
+        sfx->lumpnum = I_GetSfxLumpNum(sfx);
     }
 
-    Channel[i].handle = I_StartSound(&S_sfx[sound_id],
+    Channel[i].handle = I_StartSound(sfx,
                                      i,
                                      vol,
                                      sep,
@@ -953,6 +966,45 @@ void S_ShutDown(void)
         I_CDMusStop();
     }
 }
+
+#ifdef __LIBRETRO__
+// [AYCDoom] The sound effects or music device changed (core options):
+// start the sound again, and the music of the level or the title.
+void S_RestartSoundDevices(void)
+{
+    int i;
+
+    S_StopAllSound();
+
+    if (RegisteredSong)
+    {
+        I_StopSong();
+        I_UnRegisterSong(RegisteredSong);
+        RegisteredSong = NULL;
+    }
+    Mus_Song = -1;
+
+    I_ShutdownSound();
+    I_InitSound(hexen);
+
+    for (i = 1; i < NUMSFX; i++)
+    {
+        S_sfx[i].lumpnum = -1;
+    }
+    I_PrecacheSounds(S_sfx, NUMSFX);
+
+    I_SetMusicVolume(snd_MusicVolume * 8);
+
+    if (gamestate == GS_LEVEL)
+    {
+        S_StartSong(gamemap, true);
+    }
+    else if (gamestate == GS_DEMOSCREEN)
+    {
+        S_StartSongName("hexen", true);
+    }
+}
+#endif
 
 //==========================================================================
 //

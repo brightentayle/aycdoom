@@ -57,7 +57,20 @@ typedef struct
     boolean has_e4m1;
     boolean has_freedoom;
     boolean has_freedm;
-    boolean has_other_game; // lumps of Heretic, Hexen or Strife
+
+    // Lumps that only one game has: a sprite of each game's IWAD (as
+    // Chocolate Doom tells them apart), the scripts of Hexen's maps,
+    // the dialogues of Strife's.
+    boolean has_heretic_sprite;  // IMPXA1
+    boolean has_hexen_sprite;    // ETTNA1
+    boolean has_strife_sprite;   // AGRDA1
+    boolean has_behavior;        // BEHAVIOR
+    boolean has_script;          // SCRIPTxx
+
+    // ExMy maps (the PWADs of Doom and of Heretic): things that only the
+    // monsters of one of the two games use.
+    int doom_things;
+    int heretic_things;
 } wadinfo_t;
 
 static uint32_t ReadLE32(const byte *p)
@@ -109,13 +122,88 @@ static void CheckLump(wadinfo_t *info, const char name[8])
     if (LumpIs(buf, "FREEDOOM")) info->has_freedoom = true;
     if (LumpIs(buf, "FREEDM"))   info->has_freedm = true;
 
-    // Heretic (ADVISOR), Hexen (MAPINFO with the Hexen startup screen),
-    // Strife (ENDSTRF).
-    if (LumpIs(buf, "ADVISOR") || LumpIs(buf, "STARTUP")
-     || LumpIs(buf, "ENDSTRF"))
+    if (LumpIs(buf, "IMPXA1"))   info->has_heretic_sprite = true;
+    if (LumpIs(buf, "ETTNA1"))   info->has_hexen_sprite = true;
+    if (LumpIs(buf, "AGRDA1"))   info->has_strife_sprite = true;
+    if (LumpIs(buf, "BEHAVIOR")) info->has_behavior = true;
+
+    if (i == 8 && !strncmp(buf, "SCRIPT", 6)
+     && isdigit((unsigned char) buf[6]) && isdigit((unsigned char) buf[7]))
     {
-        info->has_other_game = true;
+        info->has_script = true;
     }
+}
+
+// Doom's monsters of ExMy maps, Heretic's of the same numbers' range that
+// Doom's ExMy maps never use (Heretic's other monsters have the numbers
+// of Doom's keys and the like).
+static void CheckThing(wadinfo_t *info, int type)
+{
+    switch (type)
+    {
+        case 3001: case 3002: case 3003: case 3004: case 3005: case 3006:
+        case 58:
+            info->doom_things++;
+            break;
+
+        case 45: case 46: case 64: case 65: case 66: case 68: case 69:
+        case 70: case 90: case 92:
+            info->heretic_things++;
+            break;
+
+        default:
+            break;
+    }
+}
+
+// The things of the THINGS lump of a PWAD's ExMy map (10 bytes each in
+// the Doom format, the type at byte 6).
+static void CheckThings(FILE *f, wadinfo_t *info, uint32_t pos,
+                        uint32_t size)
+{
+    byte *things;
+    uint32_t i;
+
+    if (size == 0 || size > 1024 * 1024 || fseek(f, (long) pos, SEEK_SET) != 0)
+    {
+        return;
+    }
+
+    things = malloc(size);
+
+    if (things != NULL && fread(things, 1, size, f) == size)
+    {
+        for (i = 0; i + 10 <= size; i += 10)
+        {
+            CheckThing(info, things[i + 6] | (things[i + 7] << 8));
+        }
+    }
+
+    free(things);
+}
+
+// Which game a WAD is for: the IWAD's own sprites, else what its maps
+// need (a PWAD).
+static lr_game_id_t WadGame(const wadinfo_t *info)
+{
+    if (info->has_hexen_sprite || info->has_behavior)
+    {
+        return LR_GAME_HEXEN;
+    }
+
+    if (info->has_strife_sprite || info->has_script)
+    {
+        return LR_GAME_STRIFE;
+    }
+
+    if (info->has_heretic_sprite
+     || (info->max_episode > 0 && !info->has_mapxx
+         && info->heretic_things > info->doom_things))
+    {
+        return LR_GAME_HERETIC;
+    }
+
+    return LR_GAME_DOOM;
 }
 
 static boolean ReadWadInfo(const char *path, wadinfo_t *info)
@@ -160,13 +248,29 @@ static boolean ReadWadInfo(const char *path, wadinfo_t *info)
         return false;
     }
 
-    fclose(f);
-
     for (i = 0; i < numlumps; ++i)
     {
         CheckLump(info, (const char *) dir + i * 16 + 8);
     }
 
+    // A PWAD's ExMy maps: Doom's or Heretic's?
+    if (!info->iwad && info->max_episode > 0)
+    {
+        for (i = 1; i < numlumps; ++i)
+        {
+            const byte *entry = dir + i * 16;
+            const char *prev = (const char *) entry - 16 + 8;
+
+            if (!strncasecmp((const char *) entry + 8, "THINGS", 8)
+             && toupper((unsigned char) prev[0]) == 'E'
+             && toupper((unsigned char) prev[2]) == 'M')
+            {
+                CheckThings(f, info, ReadLE32(entry), ReadLE32(entry + 4));
+            }
+        }
+    }
+
+    fclose(f);
     free(dir);
 
     info->valid = true;
@@ -201,6 +305,28 @@ static boolean NameContains(const char *name, const char *part)
     return false;
 }
 
+// Rates how well an IWAD of Heretic, Hexen or Strife suits the PWAD of
+// the same game.
+static int ScoreOtherIWAD(lr_game_id_t game, const wadinfo_t *iwad,
+                          const wadinfo_t *pwad)
+{
+    switch (game)
+    {
+        case LR_GAME_HERETIC:
+            // Episodes 4 and 5 are in Heretic: Shadow of the Serpent
+            // Riders only; the shareware IWAD has episode 1 only.
+            if (pwad->max_episode >= 4 && !iwad->has_e4m1) return 0;
+            if (pwad->max_episode >= 2 && !iwad->has_e2m1) return 0;
+            if (iwad->has_e4m1)                            return 100;
+            return iwad->has_e2m1 ? 90 : 10;
+
+        case LR_GAME_HEXEN:
+        case LR_GAME_STRIFE:
+        default:
+            return 100;
+    }
+}
+
 // Rates how well an IWAD suits the PWAD. Returns 0 if it cannot be used.
 static int ScoreIWAD(const char *name, const wadinfo_t *iwad,
                      const wadinfo_t *pwad)
@@ -210,11 +336,22 @@ static int ScoreIWAD(const char *name, const wadinfo_t *iwad,
     boolean shareware = doom1 && !iwad->has_e2m1 && !iwad->has_freedoom;
     boolean final_doom = NameContains(name, "plutonia")
                       || NameContains(name, "tnt");
+    lr_game_id_t game = WadGame(iwad);
+
+    // An IWAD of another game.
+    if (game != WadGame(pwad))
+    {
+        return 0;
+    }
+
+    if (game != LR_GAME_DOOM)
+    {
+        return ScoreOtherIWAD(game, iwad, pwad);
+    }
 
     // Not a Doom IWAD, or a total conversion that PWADs are not made for.
-    if (iwad->has_other_game || (!commercial && !doom1)
-     || NameStartsWith(name, "heretic") || NameStartsWith(name, "hexen")
-     || NameStartsWith(name, "strife") || NameStartsWith(name, "chex")
+    if ((!commercial && !doom1)
+     || NameStartsWith(name, "chex")
      || NameStartsWith(name, "hacx") || NameStartsWith(name, "rekkr"))
     {
         return 0;
@@ -428,8 +565,8 @@ static void ScanFolder(const char *dir, const char *pwad_path,
 }
 
 // Looks for "<wad base name>.deh" or ".bex" next to the WAD (any
-// letter case).
-static char *FindDehackedPatch(const char *wad_path)
+// letter case), also ".hhe" for Heretic. Hexen has no DEHACKED.
+static char *FindDehackedPatch(const char *wad_path, lr_game_id_t game)
 {
     const char *wad_name = M_BaseName(wad_path);
     const char *dot = strrchr(wad_name, '.');
@@ -441,14 +578,17 @@ static char *FindDehackedPatch(const char *wad_path)
     char **names = ListFolder(dir, &num_names);
     size_t i;
 
-    for (i = 0; i < num_names && result == NULL; ++i)
+    for (i = 0; i < num_names && result == NULL && game != LR_GAME_HEXEN;
+         ++i)
     {
         const char *name = names[i];
 
         if (strlen(name) == base_len + 4
          && !strncasecmp(name, wad_name, base_len)
          && (!strcasecmp(name + base_len, ".deh")
-          || !strcasecmp(name + base_len, ".bex")))
+          || !strcasecmp(name + base_len, ".bex")
+          || (game == LR_GAME_HERETIC
+              && !strcasecmp(name + base_len, ".hhe"))))
         {
             result = M_StringJoin(dir, DIR_SEPARATOR_S, name, NULL);
         }
@@ -514,9 +654,11 @@ boolean LR_ResolveContent(const char *path, const char *search_dir,
 
     if (info.iwad)
     {
+        content->game = WadGame(&info);
         content->iwad = M_StringDuplicate(path);
-        content->pack = PackForIWAD(path);
-        content->deh = FindDehackedPatch(path);
+        content->pack = content->game == LR_GAME_DOOM ? PackForIWAD(path)
+                                                      : NULL;
+        content->deh = FindDehackedPatch(path, content->game);
         return true;
     }
 
@@ -559,21 +701,33 @@ boolean LR_ResolveContent(const char *path, const char *search_dir,
 
     if (best.path == NULL)
     {
+        static const char *const needed[] =
+        {
+            NULL,                                // Doom: below
+            "heretic.wad",
+            "hexen.wad",
+            "strife1.wad",
+        };
+        const lr_game_id_t game = WadGame(&info);
+
         M_snprintf(error, error_len,
                    "No compatible IWAD found for %s. Put the IWAD it needs "
                    "(%s) in the same folder, in the folder above it or in "
                    "<system>/aycdoom.",
                    M_BaseName(path),
+                   game != LR_GAME_DOOM ? needed[game] :
                    info.has_mapxx ? "e.g. doom2.wad or freedoom2.wad" :
                    info.max_episode > 0 ? "e.g. doom.wad or freedoom1.wad" :
                                           "e.g. doom2.wad or doom.wad");
         return false;
     }
 
+    content->game = WadGame(&info);
     content->iwad = best.path;
-    content->pack = PackForIWAD(best.path);
+    content->pack = content->game == LR_GAME_DOOM ? PackForIWAD(best.path)
+                                                  : NULL;
     content->pwad = M_StringDuplicate(path);
-    content->deh = FindDehackedPatch(path);
+    content->deh = FindDehackedPatch(path, content->game);
 
     return true;
 }

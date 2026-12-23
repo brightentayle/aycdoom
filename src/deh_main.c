@@ -32,6 +32,15 @@
 #include "deh_io.h"
 #include "deh_main.h"
 
+#ifdef __LIBRETRO__
+// [AYCDoom] the DEHACKED tables of the game that runs (libretro.c): each
+// game of the core has its own, which only it sees.
+extern deh_section_t **lr_deh_section_types;
+extern const char **lr_deh_signatures;
+#define deh_section_types lr_deh_section_types
+#define deh_signatures lr_deh_signatures
+#endif
+
 
 static boolean deh_initialized = false;
 

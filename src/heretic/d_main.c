@@ -51,6 +51,11 @@
 
 #include "heretic_icon.c"
 
+#ifdef __LIBRETRO__
+#include "lr_private.h" // [AYCDoom]
+#include "lr_skins.h" // [AYCDoom]
+#endif
+
 #define CT_KEY_GREEN    'g'
 #define CT_KEY_YELLOW   'y'
 #define CT_KEY_RED      'r'
@@ -383,6 +388,8 @@ boolean D_GrabMouseCallback(void)
 //
 //---------------------------------------------------------------------------
 
+void D_RunFrame(void);
+
 void D_DoomLoop(void)
 {
     // [crispy] update the "singleplayer" variable
@@ -426,8 +433,21 @@ void D_DoomLoop(void)
 
     main_loop_started = true;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] retro_run() calls D_RunFrame() once per frame. The
+    // original waits in TryRunTics() for the first tic: skip the virtual
+    // clock ahead to it instead, so that it runs in the first frame.
+    LR_TimerWaitForNextTic();
+#else
     while (1)
     {
+        D_RunFrame();
+    }
+#endif
+}
+
+void D_RunFrame(void)
+{
         static int oldgametic;
         // Frame syncronous IO operations
         I_StartFrame();
@@ -452,7 +472,6 @@ void D_DoomLoop(void)
             crispy->post_rendering_hook();
             crispy->post_rendering_hook = NULL;
         }
-    }
 }
 
 /*
@@ -763,6 +782,14 @@ void initStartup(void)
 {
     byte *textScreen;
     byte *loading;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the core shows no text mode startup screen
+    (void) textScreen;
+    (void) loading;
+    using_graphical_startup = false;
+    return;
+#endif
 
     if (!graphical_startup || debugmode || testcontrols)
     {
@@ -1103,6 +1130,11 @@ void D_DoomMain(void)
     M_SetConfigFilenames("heretic.cfg", PROGRAM_PREFIX "heretic.cfg");
     M_LoadDefaults();
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] the core options take precedence over the config file
+    LR_ApplyCoreOptions();
+#endif
+
     I_AtExit(M_SaveDefaults, false);
 
     // [crispy] Set startskill after loading config to account for defaultskill
@@ -1130,6 +1162,11 @@ void D_DoomMain(void)
     DEH_printf("W_Init: Init WADfiles.\n");
 
     iwadfile = D_FindIWAD(IWAD_MASK_HERETIC, &gamemission);
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the core found the IWAD Heretic's, whatever its name
+    gamemission = heretic;
+#endif
 
     if (iwadfile == NULL)
     {
@@ -1238,6 +1275,16 @@ void D_DoomMain(void)
     {
         DEH_LoadLumpByName("HEHACKED", true, true);
     }
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] The DEHACKED patch next to the loaded WAD, named after it,
+    // comes after the HEHACKED lumps, so that it wins over them (as in
+    // DOOM).
+    if (LR_GetContentDeh() != NULL)
+    {
+        DEH_LoadFile(LR_GetContentDeh());
+    }
+#endif
 
     //!
     // @arg <demo>
@@ -1353,7 +1400,12 @@ void D_DoomMain(void)
 
     I_SetWindowTitle(gamedescription);
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] savegames in the frontend's save folder, per IWAD and PWAD
+    savegamedir = LR_GetSaveGameDir("heretic.wad");
+#else
     savegamedir = M_GetSaveGameDir("heretic.wad");
+#endif
 
     I_PrintStartupBanner(gamedescription);
 
@@ -1410,6 +1462,13 @@ void D_DoomMain(void)
     tprintf(DEH_String("P_Init: Init Playloop state.\n"), 1);
     hprintf(DEH_String("Init game engine."));
     P_Init();
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Doom Legacy skins of <system>/aycdoom/skins/doom-all, now
+    // that the player sprites are set up: the chosen ones are loaded.
+    R_InitSkins(LR_GetSkinsDir());
+    R_SkinsReady();
+#endif
     IncThermo();
 
     tprintf(DEH_String("I_Init: Setting up machine state.\n"), 1);
@@ -1464,6 +1523,9 @@ void D_DoomMain(void)
     {
         G_RecordDemo(startskill, 1, startepisode, startmap, myargv[p + 1]);
         D_DoomLoop();           // Never returns
+#ifdef __LIBRETRO__
+        return;
+#endif
     }
 
     p = M_CheckParmWithArgs("-playdemo", 1);
@@ -1472,6 +1534,9 @@ void D_DoomMain(void)
         singledemo = true;      // Quit after one demo
         G_DeferedPlayDemo(demolumpname);
         D_DoomLoop();           // Never returns
+#ifdef __LIBRETRO__
+        return;
+#endif
     }
 
     // [crispy] we don't play a demo, so don't skip maps
@@ -1482,6 +1547,9 @@ void D_DoomMain(void)
     {
         G_TimeDemo(demolumpname);
         D_DoomLoop();           // Never returns
+#ifdef __LIBRETRO__
+        return;
+#endif
     }
 
     //!
