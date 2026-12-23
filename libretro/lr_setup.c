@@ -113,7 +113,6 @@ void SetPlayerNameDefault(void)
 
 static int setup_local_players = 1;
 static int setup_local_gamemode = 0;
-static int local_players_index;
 
 // The game modes of a network game (multiplayer.c).
 static const char *local_gamemodes[] =
@@ -121,22 +120,10 @@ static const char *local_gamemodes[] =
     "Co-operative", "Deathmatch", "Deathmatch 2.0", "Deathmatch 3.0",
 };
 
-static const char *local_player_counts[SETUP_MAX_LOCAL_PLAYERS] =
-{
-    "1", "2", "3", "4", "5", "6", "7", "8",
-    "9", "10", "11", "12", "13", "14", "15", "16",
-};
-
-static void LocalPlayersChanged(TXT_UNCAST_ARG(widget), void *user_data)
-{
-    setup_local_players = local_players_index + 1;
-}
-
-// The "Local players" and "Game mode" items of the Level Warp window.
+// The "Local players" (a field, as Accessibility's Extra Lighting) and
+// "Game mode" items of the Level Warp window.
 static void AddLocalMultiplayer(txt_window_t *window)
 {
-    txt_dropdown_list_t *players;
-
     if (setup_local_players < 1 || setup_local_players > SETUP_MAX_LOCAL_PLAYERS)
     {
         setup_local_players = 1;
@@ -148,20 +135,18 @@ static void AddLocalMultiplayer(txt_window_t *window)
         setup_local_gamemode = 0;
     }
 
-    local_players_index = setup_local_players - 1;
-
     TXT_AddWidgets(window,
                    TXT_NewSeparator("Multiplayer"),
                    TXT_NewLabel("Local players"),
-                   players = TXT_NewDropdownList(&local_players_index,
-                                                 local_player_counts,
-                                                 SETUP_MAX_LOCAL_PLAYERS),
+                   TXT_NewHorizBox(TXT_NewSpinControl(&setup_local_players,
+                                                      1,
+                                                      SETUP_MAX_LOCAL_PLAYERS),
+                                   TXT_NewLabel(""),
+                                   NULL),
                    TXT_NewLabel("Game mode"),
                    TXT_NewDropdownList(&setup_local_gamemode, local_gamemodes,
                                        arrlen(local_gamemodes)),
                    NULL);
-
-    TXT_SignalConnect(players, "changed", LocalPlayersChanged, NULL);
 }
 
 void BindMultiplayerVariables(void)
@@ -223,27 +208,18 @@ static int warp_mode;           // LR_WARP_*: Level Warp, record, replay
 
 static txt_button_t *warpbutton;
 
-// Level Warp's time limit: the minutes each level lasts (as -timer).
-static const char *time_limits[] =
-{
-    "None", "1 minute", "2 minutes", "3 minutes", "5 minutes",
-    "10 minutes", "15 minutes", "20 minutes", "30 minutes", "45 minutes",
-    "60 minutes",
-};
+// Level Warp's time limit: the minutes each level lasts (as -timer), 0
+// for none.
+#define MAX_TIME_LIMIT 999
 
-static const int time_limit_minutes[] =
-{
-    0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60,
-};
-
-static int timelimit_index = 0;
+static int timelimit_minutes = 0;
 
 // "Record a demo": as many players as a vanilla demo has, and the game
 // modes of vanilla DOOM (no Deathmatch 3.0).
 #define RECORD_MAX_PLAYERS 4
 #define RECORD_GAMEMODES 3
 
-static int record_players_index = 0;
+static int record_players = 1;
 static int record_gamemode = 0;
 
 // "Replay a demo": the demo files found, and the one chosen.
@@ -565,15 +541,18 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
 {
     txt_window_t *window = NewGameWindow("Level Warp", "Level warp");
 
-    if (timelimit_index < 0 || timelimit_index >= (int) arrlen(time_limits))
+    if (timelimit_minutes < 0 || timelimit_minutes > MAX_TIME_LIMIT)
     {
-        timelimit_index = 0;
+        timelimit_minutes = 0;
     }
 
+    // a field, as Accessibility's Extra Lighting
     TXT_AddWidgets(window,
                    TXT_NewLabel("Time limit"),
-                   TXT_NewDropdownList(&timelimit_index, time_limits,
-                                       arrlen(time_limits)),
+                   TXT_NewHorizBox(TXT_NewSpinControl(&timelimit_minutes, 0,
+                                                      MAX_TIME_LIMIT),
+                                   TXT_NewLabel(" minutes"),
+                                   NULL),
                    NULL);
 
     AddMonsterOptions(window);
@@ -617,9 +596,9 @@ void RecordDemoMenu(TXT_UNCAST_ARG(widget), void *user_data)
 {
     txt_window_t *window = NewGameWindow("Record a Demo", "Level");
 
-    if (record_players_index < 0 || record_players_index >= RECORD_MAX_PLAYERS)
+    if (record_players < 1 || record_players > RECORD_MAX_PLAYERS)
     {
-        record_players_index = 0;
+        record_players = 1;
     }
 
     if (record_gamemode < 0 || record_gamemode >= RECORD_GAMEMODES)
@@ -632,9 +611,10 @@ void RecordDemoMenu(TXT_UNCAST_ARG(widget), void *user_data)
     TXT_AddWidgets(window,
                    TXT_NewSeparator("Multiplayer"),
                    TXT_NewLabel("Players"),
-                   TXT_NewDropdownList(&record_players_index,
-                                       local_player_counts,
-                                       RECORD_MAX_PLAYERS),
+                   TXT_NewHorizBox(TXT_NewSpinControl(&record_players, 1,
+                                                      RECORD_MAX_PLAYERS),
+                                   TXT_NewLabel(""),
+                                   NULL),
                    TXT_NewLabel("Game mode"),
                    TXT_NewDropdownList(&record_gamemode, local_gamemodes,
                                        RECORD_GAMEMODES),
@@ -887,9 +867,9 @@ void LR_SetupAddLaunchArgs(void (*add_arg)(const char *arg))
         add_arg("-respawn");
     }
 
-    if (time_limit_minutes[timelimit_index] > 0)
+    if (timelimit_minutes > 0)
     {
-        M_snprintf(buf, sizeof(buf), "%d", time_limit_minutes[timelimit_index]);
+        M_snprintf(buf, sizeof(buf), "%d", timelimit_minutes);
         add_arg("-timer");
         add_arg(buf);
     }
@@ -910,8 +890,8 @@ boolean LR_SetupGetWarp(lr_warp_t *warp)
     warp->nomonsters = nomonsters != 0;
     warp->fast = fast != 0;
     warp->respawn = respawn != 0;
-    warp->timelimit = time_limit_minutes[timelimit_index];
-    warp->players = record_players_index + 1;
+    warp->timelimit = timelimit_minutes;
+    warp->players = record_players;
     warp->gamemode = record_gamemode;
     warp->demo = replay_path;
 

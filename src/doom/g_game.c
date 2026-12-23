@@ -293,9 +293,18 @@ static boolean PadPansAutomap (void)
 }
 
 // [AYCDoom] Quick turn: a turn key or D-pad direction pressed twice within
-// QUICKTURN_MS turns the player around that way, over QUICKTURN_TICS tics.
-#define QUICKTURN_MS   150
-#define QUICKTURN_TICS 4
+// QUICKTURN_MS turns the player around that way, over QUICKTURN_TICS tics
+// (8192 angle units a tic, whole steps of the original's demo turning, so
+// demos record it exactly). The turning stick pushed sideways twice counts
+// too, within QUICKTURN_STICK_MS (it travels back and out again).
+#define QUICKTURN_MS       150
+#define QUICKTURN_STICK_MS 200
+#define QUICKTURN_TICS     4
+
+// The turning stick past STICKTAP_ON of its throw is pressed that way, and
+// let go once back under STICKTAP_OFF.
+#define STICKTAP_ON  (FRACUNIT * 6 / 10)
+#define STICKTAP_OFF (FRACUNIT * 3 / 10)
 
 static int quickturn[MAXPLAYERS];      // tics left: > 0 left, < 0 right
 static int lasttap_dir[MAXPLAYERS];    // the last press: 1 left, -1 right
@@ -307,9 +316,9 @@ static void ClearQuickTurns (void)
     memset(lasttap_dir, 0, sizeof(lasttap_dir));
 }
 
-// A turn key or D-pad direction pressed (dir 1 left, -1 right); strafing,
-// it strafes instead.
-void G_TurnTap (int playernum, int dir, boolean strafing)
+// A turn key or D-pad direction pressed (dir 1 left, -1 right), with the
+// second press due within window ms; strafing, it strafes instead.
+static void TurnTap (int playernum, int dir, boolean strafing, int window)
 {
     const int now = I_GetTimeMS();
     boolean pans;
@@ -337,7 +346,7 @@ void G_TurnTap (int playernum, int dir, boolean strafing)
     }
 
     if (lasttap_dir[playernum] == dir
-     && now - lasttap_time[playernum] <= QUICKTURN_MS)
+     && now - lasttap_time[playernum] <= window)
     {
         if (quickturn[playernum] == 0)
         {
@@ -350,6 +359,30 @@ void G_TurnTap (int playernum, int dir, boolean strafing)
     {
         lasttap_dir[playernum] = dir;
         lasttap_time[playernum] = now;
+    }
+}
+
+void G_TurnTap (int playernum, int dir, boolean strafing)
+{
+    TurnTap(playernum, dir, strafing, QUICKTURN_MS);
+}
+
+// The turning stick of a player at turn (-FRACUNIT left to FRACUNIT
+// right); *side: which way it is pressed (1 left, -1 right, 0 not).
+void G_StickTurnTap (int playernum, int *side, fixed_t turn,
+                     boolean strafing)
+{
+    const int dir = turn < -STICKTAP_ON ? 1 : turn > STICKTAP_ON ? -1 : 0;
+
+    if (*side != 0 && (abs(turn) < STICKTAP_OFF || dir == -*side))
+    {
+        *side = 0;
+    }
+
+    if (*side == 0 && dir != 0)
+    {
+        *side = dir;
+        TurnTap(playernum, dir, strafing, QUICKTURN_STICK_MS);
     }
 }
 
@@ -688,13 +721,14 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     turnright = gamekeydown[key_right] || mousebuttons[mousebturnright]
              || (!padpans && joybuttons[joybturnright]);
 
-    // a quick turn under way: no other arrow turning
+    // a quick turn under way: no other arrow or stick turning
     quickstep = QuickTurnStep(consoleplayer);
 
     if (quickstep)
     {
         angle += quickstep;
         turnleft = turnright = false;
+        joyxmove = 0;
     }
 
     // the SR50 modifier: the right stick strafes as a mouse would, and does
@@ -1336,13 +1370,14 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
         }
     }
 
-    // A quick turn under way: no other D-pad turning.
+    // A quick turn under way: no other D-pad or stick turning.
     quickstep = QuickTurnStep(playernum);
 
     if (quickstep)
     {
         angle += quickstep;
         turnleft = turnright = false;
+        pad->turn = 0;
     }
 
     // The SR50 modifier: the right stick strafes as a mouse would, and does
@@ -2005,6 +2040,20 @@ boolean G_Responder (event_t* ev)
 	return true;    // eat events 
  
       case ev_joystick: 
+#ifdef __LIBRETRO__
+        // [AYCDoom] the turning stick pushed sideways twice: a quick turn
+        // (it strafes with Strafe On or the SR50 modifier held)
+        {
+            static int stickside;
+            const unsigned int b = (unsigned int) ev->data1;
+
+            G_StickTurnTap(consoleplayer, &stickside, ev->data2,
+                           gamekeydown[key_strafe]
+                           || mousebuttons[mousebstrafe]
+                           || (joybstrafe >= 0 && (b & (1u << joybstrafe)))
+                           || (joybsr50 >= 0 && (b & (1u << joybsr50))));
+        }
+#endif
         SetJoyButtons(ev->data1);
 	joyxmove = ev->data2; 
 	joyymove = ev->data3; 

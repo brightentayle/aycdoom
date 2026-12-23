@@ -235,7 +235,7 @@ keyboard and mouse off, should they get in the way; only player 1 reads them.
 | RetroPad | Xbox / PlayStation | Action |
 | --- | --- | --- |
 | Left stick | | Move and strafe; with the automap not following the player: pan the map |
-| Right stick | | Turn; up/down: look (with Free Look) |
+| Right stick | | Turn, pushed sideways twice quickly: turn around; up/down: look (with Free Look) |
 | D-Pad | | Up/down: move, left/right: turn as the arrow keys do (strafe with B held), pressed twice quickly: turn around; with the automap not following the player: pan the map; menu navigation |
 | B | A / Cross | Use / Strafe On: opens doors when pressed, strafes while held; in menus: select |
 | Y | X / Square | Jump (with Jumping allowed); in menus: back |
@@ -314,6 +314,12 @@ or of Arrow/D-Pad Turn Sensitivity (Running) when running (Run held, or
 Always Run on). 10 is Doom's own speed; turning starts slower for a moment,
 as in Doom. Pressing one of them twice within 150 ms turns the player around
 (180 degrees, that way) in a few tics; not while strafing (Strafe On held).
+So does pushing the right stick sideways twice within 200 ms (each push past
+60% of the way, with the stick back under 30% in between), for every
+player; not with Strafe On or the SR50 modifier held, which make it strafe.
+The other turning stops while the player turns around. It takes four tics,
+each a whole step of the original's demo turning, so a demo records it
+exactly and plays it back the same (Shorttic Turning on or off).
 
 Input > **Shorttic Turning** turns in the coarse steps that the original
 game uses while it records a demo (`-shorttics` in Chocolate Doom and Crispy
@@ -346,7 +352,8 @@ menus get items of their own for it, a local game is set up and started in
 Setup's Level Warp window (see Setup), with two items of its "Multiplayer"
 section:
 
-* **Local players**: 1 (single player) to 16.
+* **Local players**: 1 (single player) to 16, a number field (Left and
+  Right change it; Enter, then digits and Enter again, types it).
 * **Game mode**: the game types of Crispy Doom's network games:
   Co-operative, Deathmatch (weapons stay), Deathmatch 2.0 (weapons are taken
   and items come back after 30 seconds) and Deathmatch 3.0 (weapons stay,
@@ -406,10 +413,12 @@ players, whatever Setup says.
   instead of the status bar's big digits (STTNUM), which would hide too much
   of the view. A view too short for all of it leaves the face out:
   health with armor above it at the bottom left, the ammo with the keys
-  above it at the bottom right. With more than eight views, health and
-  armor are one number, their sum (up to 400%: 200% health and 200%
-  armor), in the health's color; when the health is below the armor, the
-  health alone.
+  above it at the bottom right. With more than five views there are no
+  faces, and the health and the ammo are in the player's color instead of
+  the colors of Colored HUD (whatever that setting), so that each view
+  shows whose it is. With more than eight views, health and armor are one
+  number, their sum (up to 400%: 200% health and 200% armor), in the
+  health's color; when the health is below the armor, the health alone.
 * With five players or more, messages are short: none for pickups; a
   locked door or switch says the key it needs ("RED KEY?", "BLUE KEY?",
   "YELLOW KEY?"); a secret found (core option Report Revealed Secrets on) is
@@ -493,10 +502,13 @@ Crispy Doom, built into the core, with what still applies in RetroArch:
 * **Warp to level** (F2 in Chocolate Doom and Crispy Doom; a menu item here,
   so that a gamepad reaches it): the Level Warp window. Pick the skill, the
   level (a grid of the levels that the IWAD and PWAD hold, MAP33 included),
-  the monster options, a **Time limit** and, under Multiplayer, **Local
-  players** and **Game mode** (see Local multiplayer), then **Launch DOOM**
-  saves the configuration and runs the game at that level. With a time
-  limit (1 to 60 minutes), every level ends that long after it starts, as
+  the monster options, a **Time limit** in minutes and, under Multiplayer,
+  **Local players** and **Game mode** (see Local multiplayer), then
+  **Launch DOOM** saves the configuration and runs the game at that level.
+  Time limit and Local players are number fields, as Accessibility's Extra
+  Lighting: Left and Right (the D-pad) change them, and Enter, then digits
+  and Enter again, types a number. With a time limit (1 to 999 minutes; 0,
+  the default, is none), every level ends that long after it starts, as
   with Doom's `-timer` but in every game mode, single player and
   co-operative too (`-timer` only does it in deathmatch). New Game in the
   game's main menu starts without one. The skill starts at the core option
@@ -505,7 +517,8 @@ Crispy Doom, built into the core, with what still applies in RetroArch:
   gamepad) closes the window, Enter (B) selects.
 * **Record a demo**: records a demo that the original DOOM plays (see
   Recording and replaying demos). Pick the skill, the level, the monster
-  options and, under Multiplayer, **Players** (1 to 4) and **Game mode**
+  options and, under Multiplayer, **Players** (1 to 4, a number field as
+  Local players) and **Game mode**
   (Co-operative, Deathmatch or Deathmatch 2.0), then **Start recording**.
 * **Replay a demo**: the list of the demos in `<system>/aycdoom/demos/`
   (files ending in `.lmp`); select one to play it.

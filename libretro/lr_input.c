@@ -997,6 +997,9 @@ typedef struct
 
     // R3 pressed, not yet with the right stick tilted (see UpdateR3).
     boolean r3_tap;
+
+    // The turning stick pressed sideways (G_StickTurnTap).
+    int stickside;
 } localport_t;
 
 static localport_t localports[MAXLOCALPLAYERS] = {
@@ -1064,9 +1067,12 @@ static void UpdateLocalPad(int player)
     if (PRESSED(L3))     lp->pressed |= LP_AUTORUN;
     if (PRESSED(SELECT)) lp->pressed |= LP_AUTOMAP;
 
-    // D-pad left and right pressed twice: a quick turn.
+    // D-pad left and right, or the right stick pushed sideways, twice: a
+    // quick turn (not while strafing: B, or R3 for the stick).
     if (PRESSED(LEFT))   G_TurnTap(player, 1, HELD(B));
     if (PRESSED(RIGHT))  G_TurnTap(player, -1, HELD(B));
+    G_StickTurnTap(player, &lport->stickside, AxisToFixed(lpad->rx),
+                   HELD(B) || HELD(R3));
 
     // R3: held, the SR50 modifier; a tap without the right stick, Show
     // Last Message (as player 1's, UpdateR3).

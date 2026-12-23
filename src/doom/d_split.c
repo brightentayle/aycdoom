@@ -31,6 +31,7 @@
 
 #include <ctype.h>
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "am_map.h"
@@ -377,10 +378,13 @@ void D_SplitToggleAutomap(int player)
 // Messages and palettes
 //
 
+static void BuildHUDPlayerColors(void);
+
 void D_SplitStart(void)
 {
     memset(messages, 0, sizeof(messages));
     memset(view_palettes, 0, sizeof(view_palettes));
+    BuildHUDPlayerColors();
 }
 
 boolean D_SplitShortMessages(void)
@@ -582,6 +586,59 @@ static int hud_numviews;
 
 #define HUD_SMALL (hud_numviews >= 5)
 #define HUD_COMBINED (hud_numviews > 8)
+
+// [AYCDoom] More than five views: no faces, and health and ammo in the
+// player's color instead (whatever the Colored HUD setting), which tells
+// the views apart.
+#define HUD_PLAYERCOLORS (hud_numviews > 5)
+
+static byte hud_player_colors[MAXPLAYERS][256];
+
+// The brightness of a color of PLAYPAL: its brightest component.
+static int PaletteValue(const byte *playpal, int c)
+{
+    return MAX(playpal[3 * c], MAX(playpal[3 * c + 1], playpal[3 * c + 2]));
+}
+
+// The HUD's player colors: each color of the palette as the shade of the
+// player's color ramp (player 1's green, light to dark, in the colors the
+// player's sprites have) that is about as bright, the brightest shade of
+// the HUD font's red as the lightest of the ramp.
+static void BuildHUDPlayerColors(void)
+{
+    const byte *const playpal = W_CacheLumpName(DEH_String("PLAYPAL"),
+                                                PU_CACHE);
+    int player, c, i;
+
+    for (player = 0; player < MAXPLAYERS; player++)
+    {
+        const byte *const tr = R_PlayerTranslation(player);
+        byte ramp[16];
+        int rampv[16];
+
+        for (i = 0; i < 16; i++)
+        {
+            ramp[i] = tr != NULL ? tr[0x70 + i] : 0x70 + i;
+            rampv[i] = PaletteValue(playpal, ramp[i]);
+        }
+
+        for (c = 0; c < 256; c++)
+        {
+            const int target = PaletteValue(playpal, c) * rampv[0] / 255;
+            int best = 0;
+
+            for (i = 1; i < 16; i++)
+            {
+                if (abs(rampv[i] - target) < abs(rampv[best] - target))
+                {
+                    best = i;
+                }
+            }
+
+            hud_player_colors[player][c] = ramp[best];
+        }
+    }
+}
 
 static int DrawHUDNum(int x, int y, int num)
 {
@@ -871,9 +928,12 @@ static void DrawHUD(int playernum, const splitview_t *view)
     const int digitw = SHORT(digit0->width);
     const int bottom = vy + vh - 2 - numh;
     // A view too short for the face below the messages' line, or a narrow
-    // one too short for health and armor above the face: no face.
-    const boolean noface = vh < 32 + 14
+    // one too short for health and armor above the face: no face; none
+    // with more than five views either.
+    const boolean noface = HUD_PLAYERCOLORS || vh < 32 + 14
                         || (vw < 2 * vh && vh < 32 + 2 + 2 * (numh + 2) + 12);
+    byte *const playercolor = HUD_PLAYERCOLORS
+                            ? hud_player_colors[playernum] : NULL;
     // More than eight views: health and armor in one number, or the health
     // alone when it is below the armor.
     const boolean combined = HUD_COMBINED && p->health >= p->armorpoints;
@@ -939,10 +999,11 @@ static void DrawHUD(int playernum, const splitview_t *view)
         y = bottom;
     }
 
-    dp_translation = HealthColor(p);
+    dp_translation = playercolor ? playercolor : HealthColor(p);
     DrawHUDNum(x, y, combined ? p->health + p->armorpoints : p->health);
-    dp_translation = NULL;
+    dp_translation = playercolor;
     DrawHUDPercent(x, y);
+    dp_translation = NULL;
 
     if (!HUD_COMBINED)
     {
@@ -957,7 +1018,8 @@ static void DrawHUD(int playernum, const splitview_t *view)
     {
         const ammotype_t ammo = weaponinfo[p->readyweapon].ammo;
 
-        dp_translation = AmmoColor(p->ammo[ammo], p->maxammo[ammo]);
+        dp_translation = playercolor ? playercolor
+                       : AmmoColor(p->ammo[ammo], p->maxammo[ammo]);
         DrawHUDNum(vx + vw - 2, bottom, p->ammo[ammo]);
         dp_translation = NULL;
     }
