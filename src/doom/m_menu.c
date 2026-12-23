@@ -982,6 +982,15 @@ void M_LoadSelect(int choice)
 //
 void M_LoadGame (int choice)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] a loaded game would not be in the demo
+    if (demorecording)
+    {
+	M_StartMessage(LOADDEMO, NULL, false);
+	return;
+    }
+#endif
+
     // [crispy] allow loading game while multiplayer demo playback
 #ifdef __LIBRETRO__
     // [AYCDoom] and in a local multiplayer game
@@ -1216,6 +1225,15 @@ void M_QuickLoadResponse(int key)
 
 void M_QuickLoad(void)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] a loaded game would not be in the demo
+    if (demorecording)
+    {
+	M_StartMessage(LOADDEMO, NULL, false);
+	return;
+    }
+#endif
+
     // [crispy] allow quickloading game while multiplayer demo playback
 #ifdef __LIBRETRO__
     if (netgame && !demoplayback && !LOCALGAME)
@@ -1851,20 +1869,31 @@ void M_EndGameResponse(int key)
     quickSaveSlot = -1;
     currentMenu->lastOn = itemOn;
     M_ClearMenus ();
+#ifdef __LIBRETRO__
+    // [AYCDoom] the demo of Setup's "Record a demo" or "Replay a demo" is
+    // saved or over: the core goes back to setup instead
+    if (G_LibretroDemoEnded())
+	return;
+#endif
     D_StartTitle ();
 }
 
 void M_EndGame(int choice)
 {
     choice = 0;
+#ifdef __LIBRETRO__
+    // [AYCDoom] and the demo of Setup's "Replay a demo" (back to setup)
+    if (!usergame && !singledemo)
+#else
     if (!usergame)
+#endif
     {
 	S_StartSoundOptional(NULL, sfx_mnuerr, sfx_oof); // [NS] Optional menu sounds.
 	return;
     }
 	
 #ifdef __LIBRETRO__
-    if (netgame && !LOCALGAME)
+    if (netgame && !LOCALGAME && !singledemo)
 #else
     if (netgame)
 #endif
@@ -1937,8 +1966,11 @@ int     quitsounds2[8] =
 // menu.
 void M_LibretroStopGame(void)
 {
+    // A demo being recorded is saved (the caller says what comes next).
     if (demorecording || singledemo)
         G_CheckDemoStatus();
+
+    G_LibretroClearDemoEnd();
 
     // [crispy] clear quicksave slot
     quickSaveSlot = -1;

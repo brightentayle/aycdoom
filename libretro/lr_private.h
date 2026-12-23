@@ -78,19 +78,46 @@ void M_CrispyLRArmHook(void);                           // m_crispy.c
 void M_LibretroRestart(void);                           // m_menu.c
 void M_LibretroStopGame(void);                          // m_menu.c
 extern boolean shorttics_turning;                       // g_game.c
+void G_SetGameParms(boolean respawn, boolean fast,
+                    boolean nomonsters);                // g_game.c
 void G_TurnTap(int playernum, int dir, boolean strafing); // g_game.c
 void S_LibretroStopSounds(void);                        // s_sound.c
 
-// The Level Warp choice of setup (lr_setup.c), for the game.
+// What setup starts the game with (lr_setup.c): Level Warp, "Record a
+// demo" or "Replay a demo".
+enum
+{
+    LR_WARP_LEVEL,
+    LR_WARP_RECORD,
+    LR_WARP_REPLAY,
+};
+
 typedef struct
 {
+    int mode;           // LR_WARP_*
     int skill;          // 0 to 4
     int episode;        // 1 for MAPxx levels
     int map;
     boolean nomonsters;
     boolean fast;
     boolean respawn;
+    int timelimit;      // Level Warp: minutes a level lasts, 0: no limit
+    int players;        // Record a demo: 1 to 4 (Level Warp: the
+    int gamemode;       // configuration's local_players, local_gamemode)
+    const char *demo;   // Replay a demo: the file
 } lr_warp_t;
+
+// The demos folder, <system>/aycdoom/demos (or NULL with no system
+// folder), and the name of a new demo in it, without ".lmp":
+// [WAD]-[date_time]-[N]P (libretro.c). The folder is made if needed.
+const char *LR_GetDemosDir(void);
+char *LR_NewDemoName(int numplayers);
+
+// Setup's demos (g_game.c).
+void G_LibretroRecordDemo(int skill, int episode, int map, int numplayers,
+                          int gamemode);
+void G_LibretroPlayDemo(const char *path);
+// (G_LibretroDemoEnded() and the others: d_split.h)
 
 // A reset with "Boot Into Setup" on: setup runs again in front of the
 // game (d_main.c).

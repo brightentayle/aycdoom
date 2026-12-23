@@ -895,8 +895,10 @@ void D_DoAdvanceDemo (void)
 void D_StartTitle (void)
 {
 #ifdef __LIBRETRO__
-    // [AYCDoom] the game in progress, if any, is over
+    // [AYCDoom] the game in progress, if any, is over, and Level Warp's
+    // time limit with it
     G_SetLocalPlayers(1, 0);
+    timelimit = 0;
 #endif
     gameaction = ga_nothing;
     automapactive = false; // [crispy] clear overlaid automap remainings
@@ -2701,7 +2703,7 @@ void D_LibretroReloadConfig(void)
 }
 
 // Back from setup: its Level Warp choice (as -warp and the other options
-// do at startup), or the title screen.
+// do at startup), a demo to record or replay, or the title screen.
 void D_LibretroLeaveSetup(const lr_warp_t *warp)
 {
     D_LibretroReloadConfig();
@@ -2710,20 +2712,41 @@ void D_LibretroLeaveSetup(const lr_warp_t *warp)
     demoplayback = false;
     netdemo = false;
     gameaction = ga_nothing;
+    timelimit = 0;
 
-    if (warp != NULL)
+    // The monster options in place of the command line's, for the games
+    // started from now on (G_ReadGameParms).
+    if (warp == NULL || warp->mode == LR_WARP_REPLAY)
     {
-        nomonsters = warp->nomonsters;
-        fastparm = warp->fast;
-        respawnparm = warp->respawn;
-        G_SetLocalPlayers(local_players, local_gamemode);
-        G_InitNew(warp->skill, warp->episode, warp->map);
+        G_SetGameParms(false, false, false);
     }
     else
     {
-        nomonsters = fastparm = respawnparm = false;
+        G_SetGameParms(warp->respawn, warp->fast, warp->nomonsters);
+    }
+
+    if (warp == NULL)
+    {
         G_SetLocalPlayers(1, 0);
         D_StartTitle();
+        return;
     }
+
+    if (warp->mode == LR_WARP_REPLAY)
+    {
+        G_LibretroPlayDemo(warp->demo);
+        return;
+    }
+
+    if (warp->mode == LR_WARP_RECORD)
+    {
+        G_LibretroRecordDemo(warp->skill, warp->episode, warp->map,
+                             warp->players, warp->gamemode);
+        return;
+    }
+
+    timelimit = warp->timelimit;
+    G_SetLocalPlayers(local_players, local_gamemode);
+    G_InitNew(warp->skill, warp->episode, warp->map);
 }
 #endif

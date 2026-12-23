@@ -86,8 +86,8 @@ static struct retro_core_option_v2_category option_cats_us[] =
         "Vanilla-Breaking",
         "Settings that change how the game plays compared with the "
         "original: vertical aiming, jumping, walking over and under "
-        "monsters, projectile self-damage. Single player and local "
-        "multiplayer only (not in demos)."
+        "monsters, projectile self-damage, the intermission delay. Single "
+        "player and local multiplayer only (not in demos)."
     },
     {
         "skins",
@@ -431,19 +431,6 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "around a view shrunk with the screen size, and beside a status "
         "bar narrower than the screen; the bevelled edge (BRDR_*) goes "
         "too.",
-        NULL,
-        "hud",
-        OPT_OFF_ON,
-        "disabled"
-    },
-    {
-        "aycdoom_fix_intermission",
-        "HUD/Menus > Fix Intermission Delay",
-        "Fix Intermission Delay",
-        "DOOM II shows the \"Entering\" screen of the next level as DOOM "
-        "does, until a button is pressed (4 seconds at most), instead of "
-        "going on to the level at once. Off while a demo plays or "
-        "records, as their timing would change.",
         NULL,
         "hud",
         OPT_OFF_ON,
@@ -1095,6 +1082,21 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         OPT_OFF_ON,
         "disabled"
     },
+    {
+        "aycdoom_fix_intermission",
+        "Vanilla-Breaking > Fix Intermission Delay",
+        "Fix Intermission Delay",
+        "DOOM II shows the \"Entering\" screen of the next level as DOOM "
+        "does, until a button is pressed (4 seconds at most), instead of "
+        "going on to the level at once. It changes the game's timing, so "
+        "it is off while a demo plays or records, and two copies of the "
+        "game playing together (RetroArch netplay) need the same "
+        "setting.",
+        NULL,
+        "vanilla",
+        OPT_OFF_ON,
+        "disabled"
+    },
 
     // -----------------------------------------------------------------
     // Skins
@@ -1392,7 +1394,9 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "aycdoom_vanilla_demo_limit",
         "Compatibility > Vanilla Demo Limit",
         "Vanilla Demo Limit",
-        "Stop recording demos at the size limit of the original engine.",
+        "Stop recording a demo when it reaches the size of the original "
+        "engine's demo buffer (128 KiB: about 15 minutes for one player, 4 "
+        "for four), so that the original game plays all of it.",
         NULL,
         "compat",
         OPT_ENABLED_DISABLED,

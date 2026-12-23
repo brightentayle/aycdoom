@@ -274,6 +274,10 @@ void MainMenu(void)
         TXT_NewStrut(0, 1),
         TXT_NewButton2("Warp to level",
                        (TxtWidgetSignalFunc) WarpMenu, NULL),
+        TXT_NewButton2("Record a demo",
+                       (TxtWidgetSignalFunc) RecordDemoMenu, NULL),
+        TXT_NewButton2("Replay a demo",
+                       (TxtWidgetSignalFunc) ReplayDemoMenu, NULL),
         NULL);
 
     quit_action = TXT_NewWindowAction(KEY_ESCAPE, "Quit");

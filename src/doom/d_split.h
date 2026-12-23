@@ -103,6 +103,14 @@ extern localpad_t localpads[MAXLOCALPLAYERS];
 // Sets up the players of a new game: playeringame[], netgame, deathmatch.
 void G_SetLocalPlayers(int players, int gamemode);
 
+// Setup's demos (g_game.c): the demo of "Record a demo" or "Replay a
+// demo" is over and the core goes back to setup, or not (a reset), and
+// something vanilla DOOM could not play back is in the demo recording
+// (what: a string constant, a toast once per demo).
+boolean G_LibretroDemoEnded(void);
+void G_LibretroClearDemoEnd(void);
+void G_NotVanillaInDemo(const char *what);
+
 // Builds the ticcmd of a local player after player 1 from its gamepad.
 void G_BuildLocalTiccmd(ticcmd_t *cmd, int maketic, int player);
 

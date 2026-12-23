@@ -30,7 +30,9 @@
 #include <string.h>
 
 #include "doomtype.h"
+#include "i_glob.h"
 #include "i_joystick.h"
+#include "i_system.h"
 #include "m_config.h"
 #include "m_controls.h"
 #include "m_misc.h"
@@ -216,9 +218,38 @@ static int fast = 0;
 static int respawn = 0;
 static int warpepisode = 1;
 static int warpmap = 1;
-static boolean warp_requested;  // the game starts from the warp window
+static boolean warp_requested;  // the game starts from setup's choice
+static int warp_mode;           // LR_WARP_*: Level Warp, record, replay
 
 static txt_button_t *warpbutton;
+
+// Level Warp's time limit: the minutes each level lasts (as -timer).
+static const char *time_limits[] =
+{
+    "None", "1 minute", "2 minutes", "3 minutes", "5 minutes",
+    "10 minutes", "15 minutes", "20 minutes", "30 minutes", "45 minutes",
+    "60 minutes",
+};
+
+static const int time_limit_minutes[] =
+{
+    0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60,
+};
+
+static int timelimit_index = 0;
+
+// "Record a demo": as many players as a vanilla demo has, and the game
+// modes of vanilla DOOM (no Deathmatch 3.0).
+#define RECORD_MAX_PLAYERS 4
+#define RECORD_GAMEMODES 3
+
+static int record_players_index = 0;
+static int record_gamemode = 0;
+
+// "Replay a demo": the demo files found, and the one chosen.
+static char **demo_files;
+static int num_demo_files;
+static char *replay_path;
 
 static unsigned int ReadLong(const unsigned char *p)
 {
@@ -464,10 +495,13 @@ static void StartWarpGame(TXT_UNCAST_ARG(widget), TXT_UNCAST_ARG(unused))
     }
 
     warp_requested = true;
+    warp_mode = LR_WARP_LEVEL;
     SETUP_Launch();
 }
 
-void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
+// The window of Level Warp or "Record a demo": the game, its skill and
+// the level (level_label) to start on.
+static txt_window_t *NewGameWindow(const char *title, const char *level_label)
 {
     txt_window_t *window;
     const char *iwad_name = M_BaseName(content_iwad);
@@ -489,13 +523,14 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
         game = M_StringDuplicate(iwad_name);
     }
 
-    window = TXT_NewWindow("Level Warp");
+    window = TXT_NewWindow(title);
 
     TXT_SetTableColumns(window, 2);
     TXT_SetColumnWidths(window, 14, 6);
 
-    // The window's own key bar (ESC=Close, ENTER=Select): Launch DOOM is
-    // an item rather than F10, so that a gamepad reaches it.
+    // The window's own key bar (ESC=Close, ENTER=Select): the button that
+    // starts the game is an item rather than F10, so that a gamepad
+    // reaches it.
 
     TXT_AddWidgets(window,
                    TXT_NewLabel("Game"),
@@ -504,8 +539,18 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
                    TXT_NewDropdownList(&skill,
                                        !strcasecmp(iwad_name, "chex.wad")
                                        ? chex_skills : doom_skills, 5),
-                   TXT_NewLabel("Level warp"),
+                   TXT_NewLabel(level_label),
                    warpbutton = TXT_NewButton2("?", LevelSelectDialog, NULL),
+                   NULL);
+
+    free(game);
+
+    return window;
+}
+
+static void AddMonsterOptions(txt_window_t *window)
+{
+    TXT_AddWidgets(window,
                    TXT_NewSeparator("Monster options"),
                    TXT_NewInvertedCheckBox("Monsters enabled", &nomonsters),
                    TXT_TABLE_OVERFLOW_RIGHT,
@@ -514,7 +559,24 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
                    TXT_NewCheckBox("Respawning monsters", &respawn),
                    TXT_TABLE_OVERFLOW_RIGHT,
                    NULL);
+}
 
+void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
+{
+    txt_window_t *window = NewGameWindow("Level Warp", "Level warp");
+
+    if (timelimit_index < 0 || timelimit_index >= (int) arrlen(time_limits))
+    {
+        timelimit_index = 0;
+    }
+
+    TXT_AddWidgets(window,
+                   TXT_NewLabel("Time limit"),
+                   TXT_NewDropdownList(&timelimit_index, time_limits,
+                                       arrlen(time_limits)),
+                   NULL);
+
+    AddMonsterOptions(window);
     AddLocalMultiplayer(window);
 
     TXT_AddWidgets(window,
@@ -523,8 +585,236 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
                    TXT_TABLE_OVERFLOW_RIGHT,
                    NULL);
 
-    free(game);
     UpdateWarpButton();
+}
+
+//
+// [AYCDoom] "Record a demo": a vanilla demo of a new game, in
+// <system>/aycdoom/demos (libretro.c names it, g_game.c records it).
+//
+
+static void StartRecording(TXT_UNCAST_ARG(widget), TXT_UNCAST_ARG(unused))
+{
+    if (!HaveLevel(warpepisode, warpmap))
+    {
+        TXT_MessageBox(NULL, "No level to record a demo on was found.");
+        return;
+    }
+
+    if (LR_GetDemosDir() == NULL)
+    {
+        TXT_MessageBox(NULL, "RetroArch has no system folder for the "
+                             "demos to go in.");
+        return;
+    }
+
+    warp_requested = true;
+    warp_mode = LR_WARP_RECORD;
+    SETUP_Launch();
+}
+
+void RecordDemoMenu(TXT_UNCAST_ARG(widget), void *user_data)
+{
+    txt_window_t *window = NewGameWindow("Record a Demo", "Level");
+
+    if (record_players_index < 0 || record_players_index >= RECORD_MAX_PLAYERS)
+    {
+        record_players_index = 0;
+    }
+
+    if (record_gamemode < 0 || record_gamemode >= RECORD_GAMEMODES)
+    {
+        record_gamemode = 0;
+    }
+
+    AddMonsterOptions(window);
+
+    TXT_AddWidgets(window,
+                   TXT_NewSeparator("Multiplayer"),
+                   TXT_NewLabel("Players"),
+                   TXT_NewDropdownList(&record_players_index,
+                                       local_player_counts,
+                                       RECORD_MAX_PLAYERS),
+                   TXT_NewLabel("Game mode"),
+                   TXT_NewDropdownList(&record_gamemode, local_gamemodes,
+                                       RECORD_GAMEMODES),
+                   TXT_NewSeparator(NULL),
+                   TXT_NewButton2("Start recording", StartRecording, NULL),
+                   TXT_TABLE_OVERFLOW_RIGHT,
+                   NULL);
+
+    UpdateWarpButton();
+}
+
+//
+// [AYCDoom] "Replay a demo": the demo files of <system>/aycdoom/demos.
+//
+
+// What keeps a demo file from playing, read from its header; NULL if it
+// may play (the game checks its version again).
+static const char *DemoFileProblem(const char *path)
+{
+    static char problem[128];
+    unsigned char header[13];
+    size_t length;
+    int version, episode, map;
+    FILE *f = fopen(path, "rb");
+
+    if (f == NULL)
+    {
+        return "The demo file could not be read.";
+    }
+
+    length = fread(header, 1, sizeof(header), f);
+    fclose(f);
+
+    if (length < sizeof(header))
+    {
+        return "This file is too short to be a demo.";
+    }
+
+    version = header[0];
+
+    // The game plays the demos of DOOM v1.9 (109) and those of the Doom
+    // v1.91 format (111), as Crispy Doom does. Older ones (v1.0 to v1.2:
+    // the skill first, 0 to 4; v1.4 to v1.8: 104 to 108) play differently.
+    if (version == 109 || version == 111)
+    {
+        episode = header[2];
+        map = header[3];
+    }
+    else if (version <= 4 || (version >= 104 && version <= 108))
+    {
+        M_snprintf(problem, sizeof(problem),
+                   "This demo is from an older version of DOOM (%s),\n"
+                   "the game plays those of v1.9.",
+                   version <= 4 ? "v1.0 to v1.2" :
+                   version == 106 ? "v1.666" :
+                   version == 104 ? "v1.4" : version == 105 ? "v1.5" :
+                   version == 107 ? "v1.7" : "v1.8");
+        return problem;
+    }
+    else
+    {
+        M_snprintf(problem, sizeof(problem),
+                   "This is not a demo of DOOM v1.9 (version %d),\n"
+                   "which the game plays.", version);
+        return problem;
+    }
+
+    if (!HaveLevel(episode, map))
+    {
+        if (episode_maps)
+        {
+            M_snprintf(problem, sizeof(problem),
+                       "The level of this demo, E%dM%d, is not in the game.",
+                       episode, map);
+        }
+        else
+        {
+            M_snprintf(problem, sizeof(problem),
+                       "The level of this demo, MAP%02d, is not in the game.",
+                       map);
+        }
+
+        return problem;
+    }
+
+    return NULL;
+}
+
+static void StartReplay(TXT_UNCAST_ARG(widget), void *user_data)
+{
+    const int i = (int) (intptr_t) user_data;
+    const char *problem;
+
+    if (i < 0 || i >= num_demo_files)
+    {
+        return;
+    }
+
+    problem = DemoFileProblem(demo_files[i]);
+
+    if (problem != NULL)
+    {
+        TXT_MessageBox(NULL, "%s", problem);
+        return;
+    }
+
+    free(replay_path);
+    replay_path = M_StringDuplicate(demo_files[i]);
+    warp_requested = true;
+    warp_mode = LR_WARP_REPLAY;
+    SETUP_Launch();
+}
+
+static void FreeDemoFiles(void)
+{
+    int i;
+
+    for (i = 0; i < num_demo_files; ++i)
+    {
+        free(demo_files[i]);
+    }
+
+    free(demo_files);
+    demo_files = NULL;
+    num_demo_files = 0;
+}
+
+// The .lmp files of the demos folder, sorted by name.
+static void FindDemoFiles(void)
+{
+    const char *dir = LR_GetDemosDir();
+    glob_t *glob;
+    const char *path;
+
+    FreeDemoFiles();
+
+    if (dir == NULL || (glob = I_StartGlob(dir, "*.lmp",
+                                           GLOB_FLAG_NOCASE
+                                           | GLOB_FLAG_SORTED)) == NULL)
+    {
+        return;
+    }
+
+    while ((path = I_NextGlob(glob)) != NULL)
+    {
+        demo_files = I_Realloc(demo_files,
+                               (num_demo_files + 1) * sizeof(*demo_files));
+        demo_files[num_demo_files++] = M_StringDuplicate(path);
+    }
+
+    I_EndGlob(glob);
+}
+
+void ReplayDemoMenu(TXT_UNCAST_ARG(widget), void *user_data)
+{
+    txt_window_t *window;
+    txt_table_t *list;
+    int i;
+
+    ScanLevels();
+    FindDemoFiles();
+
+    if (num_demo_files == 0)
+    {
+        TXT_MessageBox(NULL, "No demos were found in the demos folder,\n"
+                             "system/aycdoom/demos.");
+        return;
+    }
+
+    window = TXT_NewWindow("Replay a Demo");
+    list = TXT_NewTable(1);
+
+    for (i = 0; i < num_demo_files; ++i)
+    {
+        TXT_AddWidget(list, TXT_NewButton2(M_BaseName(demo_files[i]),
+                                           StartReplay,
+                                           (void *) (intptr_t) i));
+    }
+
+    TXT_AddWidget(window, TXT_NewScrollPane(0, 12, list));
 }
 
 //
@@ -549,6 +839,7 @@ void LR_SetupSetContent(const char *iwad, const char *pwad)
     content_pwad = pwad != NULL ? M_StringDuplicate(pwad) : NULL;
     levels_scanned = false;
     warp_requested = false;
+    warp_mode = LR_WARP_LEVEL;
 }
 
 void LR_SetupStart(void)
@@ -561,7 +852,7 @@ void LR_SetupAddLaunchArgs(void (*add_arg)(const char *arg))
 {
     char buf[8];
 
-    if (!warp_requested)
+    if (!warp_requested || warp_mode != LR_WARP_LEVEL)
     {
         return;
     }
@@ -595,6 +886,13 @@ void LR_SetupAddLaunchArgs(void (*add_arg)(const char *arg))
     {
         add_arg("-respawn");
     }
+
+    if (time_limit_minutes[timelimit_index] > 0)
+    {
+        M_snprintf(buf, sizeof(buf), "%d", time_limit_minutes[timelimit_index]);
+        add_arg("-timer");
+        add_arg(buf);
+    }
 }
 
 // The Level Warp window's choice, if the game is to start from it.
@@ -605,12 +903,17 @@ boolean LR_SetupGetWarp(lr_warp_t *warp)
         return false;
     }
 
+    warp->mode = warp_mode;
     warp->skill = skill >= 0 ? skill : DefaultSkill();
     warp->episode = episode_maps ? warpepisode : 1;
     warp->map = warpmap;
     warp->nomonsters = nomonsters != 0;
     warp->fast = fast != 0;
     warp->respawn = respawn != 0;
+    warp->timelimit = time_limit_minutes[timelimit_index];
+    warp->players = record_players_index + 1;
+    warp->gamemode = record_gamemode;
+    warp->demo = replay_path;
 
     return true;
 }

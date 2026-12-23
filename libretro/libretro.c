@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "config.h"
 #include "crispy.h"
@@ -750,6 +751,83 @@ static char *GetAutoloadRoot(void)
     free(base);
 
     return root;
+}
+
+// ---------------------------------------------------------------------
+// Demos
+// ---------------------------------------------------------------------
+
+// <system>/aycdoom/demos: the demos of Setup's "Record a demo" and
+// "Replay a demo". NULL without a system directory.
+const char *LR_GetDemosDir(void)
+{
+    static char *demos_dir = NULL;
+    const char *dir = NULL;
+    char *base;
+
+    if (demos_dir != NULL)
+    {
+        return demos_dir;
+    }
+
+    if (!lr_environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &dir)
+     || dir == NULL || dir[0] == '\0')
+    {
+        return NULL;
+    }
+
+    base = StripTrailingSeparators(dir);
+    demos_dir = M_StringJoin(base, DIR_SEPARATOR_S, "aycdoom",
+                             DIR_SEPARATOR_S, "demos", NULL);
+    free(base);
+
+    return demos_dir;
+}
+
+// A new demo: [WAD]-[date_time]-[N]P in the demos folder, without ".lmp"
+// (G_RecordDemo() adds it, and a number if the file exists). The WAD is
+// the PWAD if there is one, else the IWAD, without its extension.
+char *LR_NewDemoName(int numplayers)
+{
+    const char *demos = LR_GetDemosDir();
+    const char *wad = M_BaseName(content.pwad != NULL ? content.pwad
+                                                      : content.iwad);
+    char *wadname, *dot, *result, *aycdoom;
+    char stamp[32];
+    char players[16];
+    time_t now = time(NULL);
+    struct tm *tm = localtime(&now);
+
+    if (demos == NULL)
+    {
+        return NULL;
+    }
+
+    // <system>/aycdoom/demos, made if needed.
+    aycdoom = M_DirName(demos);
+    M_MakeDirectory(aycdoom);
+    M_MakeDirectory(demos);
+    free(aycdoom);
+
+    wadname = M_StringDuplicate(wad);
+    dot = strrchr(wadname, '.');
+
+    if (dot != NULL && dot != wadname)
+    {
+        *dot = '\0';
+    }
+
+    if (tm == NULL || !strftime(stamp, sizeof(stamp), "%Y%m%d_%H%M%S", tm))
+    {
+        M_StringCopy(stamp, "00000000_000000", sizeof(stamp));
+    }
+
+    M_snprintf(players, sizeof(players), "%dP", numplayers);
+    result = M_StringJoin(demos, DIR_SEPARATOR_S, wadname, "-", stamp, "-",
+                          players, NULL);
+    free(wadname);
+
+    return result;
 }
 
 // ---------------------------------------------------------------------
@@ -1542,6 +1620,11 @@ static void LaunchGameAfterSetup(void)
         return;
     }
 
+    // A demo to record or replay starts once the game has started (at the
+    // title screen), as after a reset.
+    setup_warp_chosen = LR_SetupGetWarp(&setup_warp)
+                     && setup_warp.mode != LR_WARP_LEVEL;
+
     LR_SetupShutdown();
     setup_running = false;
 
@@ -1549,12 +1632,15 @@ static void LaunchGameAfterSetup(void)
     LR_TimerInit(options.fps);
     LR_InputTakeHeldState();
 
-    // Level Warp: -warp, -skill and the monster options.
+    // Level Warp: -warp, -skill, -timer and the monster options.
     {
         const int first = myargc;
         int i;
 
-        LR_SetupAddLaunchArgs(AddArg);
+        if (!setup_warp_chosen)
+        {
+            LR_SetupAddLaunchArgs(AddArg);
+        }
 
         for (i = first; i < myargc; ++i)
         {
@@ -1579,6 +1665,12 @@ static void LaunchGameAfterSetup(void)
     }
 
     game_running = true;
+
+    if (setup_warp_chosen && !RunGuarded(LeaveSetup))
+    {
+        GameEnded();
+        return;
+    }
 
     // The picture size of the game is not that of setup.
     GetAVInfo(&info);
@@ -1680,6 +1772,13 @@ void retro_run(void)
 
     OutputVideo();
     OutputAudio(false);
+
+    // A demo of Setup's "Record a demo" or "Replay a demo" is over: back
+    // to setup.
+    if (G_LibretroDemoEnded() && !quit_scheduled)
+    {
+        ReturnToSetup();
+    }
 }
 
 size_t retro_serialize_size(void)

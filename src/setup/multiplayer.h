@@ -17,6 +17,11 @@
 
 void StartMultiGame(void *widget, void *user_data);
 void WarpMenu(void *widget, void *user_data);
+#ifdef __LIBRETRO__
+// [AYCDoom] the demos of setup (libretro/lr_setup.c)
+void RecordDemoMenu(void *widget, void *user_data);
+void ReplayDemoMenu(void *widget, void *user_data);
+#endif
 void JoinMultiGame(void *widget, void *user_data);
 void MultiplayerConfig(void *widget, void *user_data);
 

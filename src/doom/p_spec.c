@@ -1609,7 +1609,14 @@ void P_SpawnSpecials (void)
 
     // See if -TIMER was specified.
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Level Warp's time limit, in any game mode (vanilla's
+    // -timer: deathmatch only). No demo has one: it is 0 while a demo
+    // records or plays (G_LibretroRecordDemo, G_LibretroPlayDemo).
+    if (timelimit > 0)
+#else
     if (timelimit > 0 && deathmatch)
+#endif
     {
         levelTimer = true;
         levelTimeCount = timelimit * 60 * TICRATE;

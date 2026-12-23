@@ -679,7 +679,7 @@ ST_Responder (event_t* ev)
   {
 #ifdef __LIBRETRO__
     // [AYCDoom] cheats work in local multiplayer games, for player 1
-    if ((!netgame || LOCALGAME) && gameskill != sk_nightmare)
+    if ((!netgame || (LOCALGAME && !demorecording)) && gameskill != sk_nightmare)
 #else
     if (!netgame && gameskill != sk_nightmare)
 #endif
@@ -1160,7 +1160,7 @@ ST_Responder (event_t* ev)
     
     // 'clev' change-level cheat
 #ifdef __LIBRETRO__
-    if ((!netgame || LOCALGAME) && cht_CheckCheat(&cheat_clev, ev->data2) && !menuactive)
+    if ((!netgame || (LOCALGAME && !demorecording)) && cht_CheckCheat(&cheat_clev, ev->data2) && !menuactive)
 #else
     if (!netgame && cht_CheckCheat(&cheat_clev, ev->data2) && !menuactive) // [crispy] prevent only half the screen being updated
 #endif
@@ -1302,7 +1302,7 @@ ST_Responder (event_t* ev)
     }
     // [crispy] eat up the first digit typed after a cheat expecting two parameters
 #ifdef __LIBRETRO__
-    else if ((!netgame || LOCALGAME) && cht_CheckCheat(&cheat_clev1, ev->data2) && !menuactive)
+    else if ((!netgame || (LOCALGAME && !demorecording)) && cht_CheckCheat(&cheat_clev1, ev->data2) && !menuactive)
 #else
     else if (!netgame && cht_CheckCheat(&cheat_clev1, ev->data2) && !menuactive)
 #endif

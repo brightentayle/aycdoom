@@ -831,6 +831,13 @@ void P_LoadThings (int lump)
                 {
                     mapthing_t spot;
 
+                    if (demorecording)
+                    {
+                        G_NotVanillaInDemo("a player start is missing "
+                                           "(vanilla DOOM stops with an "
+                                           "error)");
+                    }
+
                     if (P_FindSpotNextToPlayers(i, &spot)
                      || P_FindFreeDeathmatchStart(i, &spot))
                     {

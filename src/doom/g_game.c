@@ -85,6 +85,7 @@
 
 #ifdef __LIBRETRO__
 #include "d_split.h"
+#include "lr_private.h"
 #endif
 
 #define SAVEGAMESIZE	0x2c000
@@ -189,6 +190,24 @@ localpad_t      localpads[MAXLOCALPLAYERS];
 // G_DoNewGame() keeps the players of the game in progress (restarting or
 // skipping a level), unless the menu started a new game.
 static boolean  newgame_keepplayers;
+
+// The demos of Setup's "Record a demo" and "Replay a demo": the file being
+// replayed (Z_Malloc'ed, the demo buffer then), and the end of the demo,
+// after which the core goes back to setup.
+static byte    *demo_file_buffer;
+static int      demo_file_length;
+static boolean  demo_is_file;           // the demo playing is that file
+static boolean  demo_to_setup;
+static boolean  demo_limit_reached;     // "Vanilla Demo Limit" ended it
+static int      demo_max_size;          // the original's demo buffer
+
+// What the original could not play back of the demo being recorded: a
+// toast for each, once per demo (G_NotVanillaInDemo).
+#define MAX_DEMO_WARNINGS 16
+static const char *demo_warnings[MAX_DEMO_WARNINGS];
+static int      num_demo_warnings;
+
+static void G_RecordNewDemo (int numplayers);
 #endif
  
 #define MAXPLMOVE		(forwardmove[1]) 
@@ -2037,8 +2056,33 @@ void G_PrepTiccmd (void)
 }
 
 // [crispy] re-read game parameters from command line
+#ifdef __LIBRETRO__
+// [AYCDoom] the parameters of the command line, or the ones Setup chose
+// since (G_SetGameParms): a level restarted while a demo records keeps
+// those of the demo's header
+static boolean parms_from_setup;
+static boolean setup_respawnparm, setup_fastparm, setup_nomonsters;
+
+void G_SetGameParms (boolean respawn, boolean fast, boolean nomonst)
+{
+    parms_from_setup = true;
+    respawnparm = setup_respawnparm = respawn;
+    fastparm = setup_fastparm = fast;
+    nomonsters = setup_nomonsters = nomonst;
+}
+#endif
+
 static void G_ReadGameParms (void)
 {
+#ifdef __LIBRETRO__
+    if (parms_from_setup)
+    {
+        respawnparm = setup_respawnparm;
+        fastparm = setup_fastparm;
+        nomonsters = setup_nomonsters;
+        return;
+    }
+#endif
     respawnparm = M_CheckParm ("-respawn");
     fastparm = M_CheckParm ("-fast");
     nomonsters = M_CheckParm ("-nomonsters");
@@ -2062,11 +2106,129 @@ static void G_CrispyScreenShot()
 // G_Ticker
 // Make ticcmd_ts for the players.
 //
+#ifdef __LIBRETRO__
+// [AYCDoom] Something the original could not play back is in the demo
+// being recorded (what: a string constant): a toast, once per demo.
+void G_NotVanillaInDemo (const char *what)
+{
+    char msg[200];
+    int i;
+
+    for (i = 0; i < num_demo_warnings; i++)
+    {
+        if (demo_warnings[i] == what)
+        {
+            return;
+        }
+    }
+
+    if (num_demo_warnings < MAX_DEMO_WARNINGS)
+    {
+        demo_warnings[num_demo_warnings++] = what;
+    }
+
+    M_snprintf(msg, sizeof(msg), "Not vanilla: %s", what);
+    fprintf(stderr, "Demo %s: %s\n", demoname, msg);
+    LR_ShowMessage(msg, 360);
+}
+
+// [AYCDoom] A demo records as vanilla DOOM would record it, whatever the
+// core options say (G_LibretroRecordDemo): should anything come back on
+// that vanilla DOOM would not play back the same, it goes off again, or a
+// toast says so.
+static void G_CheckVanillaRecording (void)
+{
+    int i, numplayers = 0;
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        if (playeringame[i])
+        {
+            numplayers++;
+        }
+    }
+
+    if (numplayers > VANILLA_MAXPLAYERS)
+    {
+        G_NotVanillaInDemo("more than four players are in the demo");
+    }
+
+    // Vertical aiming, jumping, walking over and under monsters,
+    // projectile self-damage (crispy->singleplayer: the "critical"
+    // settings act)
+    if (crispy->singleplayer)
+    {
+        CheckCrispySingleplayer(false);
+        G_NotVanillaInDemo("Vanilla-Breaking options came on (off again)");
+    }
+
+    if (levelTimer)
+    {
+        levelTimer = false;
+        G_NotVanillaInDemo("a level time limit came on (off again)");
+    }
+
+    if (longtics)
+    {
+        G_NotVanillaInDemo("the Doom 1.91 demo format (longtics)");
+    }
+    else if (!lowres_turn)
+    {
+        lowres_turn = true;
+        G_NotVanillaInDemo("shorttic turning went off (on again)");
+    }
+}
+
+boolean G_LibretroDemoEnded (void)
+{
+    return demo_to_setup;
+}
+
+void G_LibretroClearDemoEnd (void)
+{
+    demo_to_setup = false;
+}
+
+// [AYCDoom] A new or loaded game ends the playback of a demo (the menu
+// allows both): the demo file's memory goes, and the end of the game no
+// longer brings setup back.
+static void G_LeaveDemoPlayback (void)
+{
+    if (!demoplayback)
+    {
+        return;
+    }
+
+    if (demo_file_buffer != NULL)
+    {
+        Z_Free(demo_file_buffer);
+        demo_file_buffer = NULL;
+    }
+
+    demo_is_file = false;
+    singledemo = false;
+}
+#endif
+
 void G_Ticker (void) 
 { 
     int		i;
     int		buf; 
     ticcmd_t*	cmd;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the demo of Setup's "Record a demo" or "Replay a demo" is
+    // over: nothing more happens until the core is back in setup
+    if (demo_to_setup)
+    {
+        return;
+    }
+
+    if (demorecording)
+    {
+        G_CheckVanillaRecording();
+    }
+#endif
     
     // do player reborns if needed
     for (i=0 ; i<MAXPLAYERS ; i++) 
@@ -2648,10 +2810,17 @@ void G_DeathMatchSpawnPlayer (int playernum)
     // tries takes the first free one in turn from the start of its turn
     // (the players take turns over the starts: with four starts, player 5
     // has start 1), else waits there for room (see G_WaitingPlayerSpawns)
-    if (LOCALGAME && !demorecording)
+    // (while a demo records, only where vanilla DOOM stops with an error)
+    if (LOCALGAME && (!demorecording || selections < 4))
     {
         mapthing_t spots[MAX_DM_STARTS + MAXPLAYERS];
         const int numspots = G_DeathMatchSpots (spots);
+
+        if (demorecording)
+        {
+            G_NotVanillaInDemo("fewer than four deathmatch starts "
+                               "(vanilla DOOM stops with an error)");
+        }
 
         for (j = 0; j < 20; j++)
         {
@@ -3349,6 +3518,12 @@ void G_LoadGame (char* name)
 int savedleveltime = 0; // [crispy] moved here for level time logging
 void G_DoLoadGame (void) 
 { 
+#ifdef __LIBRETRO__
+    if (startloadgame < 0)
+    {
+        G_LeaveDemoPlayback();
+    }
+#endif
 	 
     // [crispy] loaded game must always be single player.
     // Needed for ability to use a further game loading, as well as
@@ -3594,11 +3769,24 @@ G_DeferedInitNew
 	G_CheckDemoStatus();
 	Z_Free(demoname);
 
+#ifdef __LIBRETRO__
+	// [AYCDoom] a new demo file in the demos folder
+	G_RecordNewDemo(localplayers);
+#else
 	G_RecordDemo(orig_demoname);
+#endif
 
 	// [crispy] update required for recording e. g. when gotonextlevel was used
 	gamemap = d_map;
 	gameepisode = d_episode;
+#ifdef __LIBRETRO__
+	// [AYCDoom] episode 1 for MAPxx levels, as G_InitNew() makes it (the
+	// IDCLEV cheat gives 0)
+	if (gameepisode < 1)
+	{
+	    gameepisode = 1;
+	}
+#endif
 
 	G_BeginRecording();
     }
@@ -3615,10 +3803,18 @@ void G_DoNewGame (void)
     int numplayers = 1;
     int gamemode = 0;
 
-    if (newgame_keepplayers && usergame && !demoplayback)
+    G_LeaveDemoPlayback();
+
+    // (a demo being recorded starts a new one, G_DeferedInitNew)
+    if (newgame_keepplayers && (usergame || demorecording) && !demoplayback)
     {
         numplayers = localplayers;
         gamemode = deathmatch;
+    }
+    else
+    {
+        // Level Warp's time limit ends with its game
+        timelimit = 0;
     }
 
     newgame_keepplayers = false;
@@ -3915,7 +4111,14 @@ void G_ReadDemoTiccmd (ticcmd_t* cmd)
 	ST_Drawer(viewheight == SCREENHEIGHT, true);
 
 	// [crispy] find a new name for the continued demo
+#ifdef __LIBRETRO__
+	// [AYCDoom] in the demos folder; the demo file read is the buffer
+	// of the demo recording now
+	G_RecordNewDemo(1);
+	demo_file_buffer = NULL;
+#else
 	G_RecordDemo(actualname);
+#endif
 	free(actualname);
 
 	// [crispy] discard the newly allocated demo buffer
@@ -3984,7 +4187,15 @@ void G_WriteDemoTiccmd (ticcmd_t* cmd)
     byte *demo_start;
 
     if (gamekeydown[key_demo_quit])           // press q to end demo recording 
+#ifdef __LIBRETRO__
+    {
+	// [AYCDoom] the demo is saved, and the game goes on to setup
+	G_CheckDemoStatus ();
+	return;
+    }
+#else
 	G_CheckDemoStatus (); 
+#endif
 
     demo_start = demo_p;
 
@@ -4007,6 +4218,17 @@ void G_WriteDemoTiccmd (ticcmd_t* cmd)
 
     // reset demo pointer back
     demo_p = demo_start;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] "Vanilla Demo Limit" core option: the demo ends when the
+    // original's demo buffer (-maxdemo, 128 KiB) would be full
+    if (vanilla_demo_limit && demo_p - demobuffer > demo_max_size - 16)
+    {
+        demo_limit_reached = true;
+        G_CheckDemoStatus ();
+        return;
+    }
+#endif
 
     if (demo_p > demoend - 16)
     {
@@ -4079,6 +4301,9 @@ void G_RecordDemo (const char *name)
 	maxsize = atoi(myargv[i+1])*1024;
     demobuffer = Z_Malloc (maxsize,PU_STATIC,NULL); 
     demoend = demobuffer + maxsize;
+#ifdef __LIBRETRO__
+    demo_max_size = maxsize;
+#endif
 	
     demorecording = true; 
 } 
@@ -4146,7 +4371,52 @@ void G_BeginRecording (void)
     for (i=0 ; i<MAXPLAYERS ; i++) 
 #endif
 	*demo_p++ = playeringame[i]; 		 
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] a new demo: its own warnings, and a toast with its name
+    num_demo_warnings = 0;
+    demo_limit_reached = false;
+    {
+        char msg[256];
+
+        M_snprintf(msg, sizeof(msg), "Recording demo: %s",
+                   M_BaseName(demoname));
+        LR_ShowMessage(msg, 240);
+    }
+#endif
 } 
+
+#ifdef __LIBRETRO__
+// [AYCDoom] A new demo in the demos folder: [WAD]-[date_time]-[N]P.lmp.
+static void G_RecordNewDemo (int numplayers)
+{
+    static char *basename = NULL;
+    char *name = LR_NewDemoName(numplayers);
+
+    free(basename);
+    basename = name != NULL ? name : M_StringDuplicate("aycdoom-demo");
+    orig_demoname = basename;
+
+    G_RecordDemo(basename);
+}
+
+// [AYCDoom] Setup's "Record a demo": a new game, recorded as vanilla DOOM
+// records it whatever the core options say. Vanilla's turning (low
+// resolution, G_BeginRecording), no time limit (no demo has one), and the
+// Vanilla-Breaking options, Fix Intermission Delay and what local
+// multiplayer adds off while a demo records (CheckCrispySingleplayer() and
+// the demorecording checks); G_CheckVanillaRecording() keeps an eye on it.
+void G_LibretroRecordDemo (int skill, int episode, int map, int numplayers,
+                           int gamemode)
+{
+    timelimit = 0;
+    G_SetLocalPlayers(BETWEEN(1, VANILLA_MAXPLAYERS, numplayers),
+                      BETWEEN(0, 2, gamemode));
+    G_RecordNewDemo(localplayers);
+    G_InitNew(skill, episode, map);
+    G_BeginRecording();
+}
+#endif
  
 
 //
@@ -4224,6 +4494,38 @@ void G_DoPlayDemo (void)
         Z_Free(demobuffer);
     }
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] the demo file of Setup's "Replay a demo" (again, if the
+    // level is restarted while it plays): lumpnum -1
+    if (demo_file_buffer != NULL)
+    {
+        lumpnum = -1;
+        gameaction = ga_nothing;
+        demobuffer = demo_file_buffer;
+        lumplength = demo_file_length;
+        demo_is_file = true;
+    }
+    else
+    {
+    lumpnum = W_GetNumForName(defdemoname);
+    gameaction = ga_nothing;
+    demobuffer = W_CacheLumpNum(lumpnum, PU_STATIC);
+    lumplength = W_LumpLength(lumpnum);
+    }
+    demo_p = demobuffer;
+
+    // [crispy] ignore empty demo lumps
+    if (lumplength < 0xd)
+    {
+	if (lumpnum < 0)
+	{
+	    LR_ShowMessage("This demo has nothing in it.", 300);
+	}
+	demoplayback = true;
+	G_CheckDemoStatus();
+	return;
+    }
+#else
     lumpnum = W_GetNumForName(defdemoname);
     gameaction = ga_nothing;
     demobuffer = W_CacheLumpNum(lumpnum, PU_STATIC);
@@ -4237,6 +4539,7 @@ void G_DoPlayDemo (void)
 	G_CheckDemoStatus();
 	return;
     }
+#endif
 
     demoversion = *demo_p++;
 
@@ -4250,8 +4553,15 @@ void G_DoPlayDemo (void)
 
     // Longtics demos use the modified format that is generated by cph's
     // hacked "v1.91" doom exe. This is a non-vanilla extension.
+#ifdef __LIBRETRO__
+    // [AYCDoom] (a demo file plays in either format)
+    if (lumpnum < 0 ? demoversion == DOOM_191_VERSION :
+        D_NonVanillaPlayback(demoversion == DOOM_191_VERSION, lumpnum,
+                             "Doom 1.91 demo format"))
+#else
     if (D_NonVanillaPlayback(demoversion == DOOM_191_VERSION, lumpnum,
                              "Doom 1.91 demo format"))
+#endif
     {
         longtics = true;
     }
@@ -4267,7 +4577,12 @@ void G_DoPlayDemo (void)
                                         "/info/patches.php\n"
                               "    This appears to be %s.";
 
+#ifdef __LIBRETRO__
+        // [AYCDoom] Setup's demo: a toast, and back to setup
+        if (singledemo && lumpnum >= 0)
+#else
         if (singledemo)
+#endif
         I_Error(message, demoversion, G_VanillaVersionCode(),
                          DemoVersionDescription(demoversion));
         // [crispy] make non-fatal
@@ -4276,6 +4591,17 @@ void G_DoPlayDemo (void)
         fprintf(stderr, message, demoversion, G_VanillaVersionCode(),
                          DemoVersionDescription(demoversion));
 	fprintf(stderr, "\n");
+#ifdef __LIBRETRO__
+	if (lumpnum < 0)
+	{
+	    char toast[128];
+
+	    M_snprintf(toast, sizeof(toast), "This demo is from another "
+	               "version of DOOM (%s), the game plays v1.9 demos.",
+	               DemoVersionDescription(demoversion));
+	    LR_ShowMessage(toast, 400);
+	}
+#endif
 	demoplayback = true;
 	G_CheckDemoStatus();
 	return;
@@ -4370,6 +4696,67 @@ void G_DoPlayDemo (void)
 	}
     }
 } 
+
+#ifdef __LIBRETRO__
+// [AYCDoom] Setup's "Replay a demo": a demo file, after which the core goes
+// back to setup (G_CheckDemoStatus).
+void G_LibretroPlayDemo (const char *path)
+{
+    static char *name = NULL;
+    FILE *f;
+    long length = -1;
+    byte *data = NULL;
+
+    f = M_fopen(path, "rb");
+
+    if (f != NULL && fseek(f, 0, SEEK_END) == 0)
+    {
+        length = ftell(f);
+    }
+
+    if (length > 0 && fseek(f, 0, SEEK_SET) == 0)
+    {
+        data = Z_Malloc(length, PU_STATIC, NULL);
+
+        if (fread(data, 1, length, f) != (size_t) length)
+        {
+            Z_Free(data);
+            data = NULL;
+        }
+    }
+
+    if (f != NULL)
+    {
+        fclose(f);
+    }
+
+    if (data == NULL)
+    {
+        char toast[256];
+
+        M_snprintf(toast, sizeof(toast), "The demo could not be read: %s",
+                   M_BaseName(path));
+        LR_ShowMessage(toast, 300);
+        demo_to_setup = true;
+        return;
+    }
+
+    free(name);
+    name = M_StringDuplicate(path);
+    defdemoname = name;
+
+    if (demo_file_buffer != NULL)
+    {
+        Z_Free(demo_file_buffer);
+    }
+
+    demo_file_buffer = data;
+    demo_file_length = (int) length;
+    timelimit = 0;
+    singledemo = true;
+    G_DoPlayDemo();
+}
+#endif
 
 //
 // G_TimeDemo 
@@ -4572,7 +4959,22 @@ boolean G_CheckDemoStatus (void)
 	 
     if (demoplayback) 
     { 
+#ifdef __LIBRETRO__
+        // [AYCDoom] a demo file of setup: its memory, unless it is the
+        // buffer of the demo recording on from it now (demo join)
+        if (!demo_is_file)
+        {
+            W_ReleaseLumpName(defdemoname);
+        }
+        else if (demo_file_buffer != NULL)
+        {
+            Z_Free(demo_file_buffer);
+            demo_file_buffer = NULL;
+        }
+        demo_is_file = false;
+#else
         W_ReleaseLumpName(defdemoname);
+#endif
 	demoplayback = false; 
 	netdemo = false;
 	netgame = false;
@@ -4614,7 +5016,15 @@ boolean G_CheckDemoStatus (void)
         }
 
         if (singledemo) 
+#ifdef __LIBRETRO__
+        {
+            // [AYCDoom] Setup's "Replay a demo": back to setup
+            singledemo = false;
+            demo_to_setup = true;
+        }
+#else
             I_Quit (); 
+#endif
         else 
             D_AdvanceDemo (); 
 
@@ -4632,6 +5042,27 @@ boolean G_CheckDemoStatus (void)
 	msg = success ? "Demo %s recorded%c" : "Failed to record Demo %s%c";
 	Z_Free (demobuffer); 
 	demorecording = false; 
+#ifdef __LIBRETRO__
+	// [AYCDoom] a toast, and back to setup, unless a new game starts a
+	// new demo; never an error that closes the game
+	{
+	    char toast[256];
+
+	    M_snprintf(toast, sizeof(toast),
+	               !success ? "The demo could not be saved: %s"
+	               : demo_limit_reached ? "Demo saved (vanilla size limit "
+	                                      "reached): %s"
+	               : "Demo saved: %s", M_BaseName(demoname));
+	    LR_ShowMessage(toast, 360);
+	    fprintf(stderr, msg, demoname, '\n');
+	    demo_limit_reached = false;
+
+	    if (gameaction != ga_newgame)
+	    {
+	        demo_to_setup = true;
+	    }
+	}
+#else
 	// [crispy] if a new game is started during demo recording, start a new demo
 	if (gameaction != ga_newgame)
 	{
@@ -4641,6 +5072,7 @@ boolean G_CheckDemoStatus (void)
 	{
 	    fprintf(stderr, msg, demoname, '\n');
 	}
+#endif
     } 
 	 
     return false; 

@@ -213,9 +213,10 @@ into folders named after the core, that folder is used as it is.
 | `AYCDoom/savegames/<iwad>/` | Savegames of an IWAD on its own |
 | `AYCDoom/savegames/<iwad>/<pwad>/` | Savegames of a PWAD, kept apart for each PWAD |
 
-The autoload and skin folders are in RetroArch's "system" folder instead:
-`<system>/aycdoom/autoload/` and `<system>/aycdoom/skins/doom-all/` (see
-above).
+The autoload, skin and demo folders are in RetroArch's "system" folder
+instead: `<system>/aycdoom/autoload/`, `<system>/aycdoom/skins/doom-all/`
+(see above) and `<system>/aycdoom/demos/`, where Setup's "Record a demo"
+saves demos and "Replay a demo" finds them (see Setup).
 
 The core options override the matching settings of the configuration files.
 The game's own screenshot key, if you bind one, saves PCX files in
@@ -471,7 +472,8 @@ players, whatever Setup says.
   with columns too narrow for two digits each, every other column of frags
   is in gold.
 * **Demos** of more than one player (co-operative or deathmatch demos, as
-  recorded by Doom's network games; up to four players) play back split
+  recorded by Doom's network games or by Setup's "Record a demo"; up to
+  four players) play back split
   the same way, with a view, a HUD, messages and screen tints for each
   player. When such a demo ends, the screen wipe to what comes next starts
   from the demo's last split frame. Single-player demos play as before.
@@ -491,12 +493,22 @@ Crispy Doom, built into the core, with what still applies in RetroArch:
 * **Warp to level** (F2 in Chocolate Doom and Crispy Doom; a menu item here,
   so that a gamepad reaches it): the Level Warp window. Pick the skill, the
   level (a grid of the levels that the IWAD and PWAD hold, MAP33 included),
-  the monster options and, under Multiplayer, **Local players** and **Game
-  mode** (see Local multiplayer), then **Launch DOOM** saves the
-  configuration and runs the game at that level. The skill starts at the core option
+  the monster options, a **Time limit** and, under Multiplayer, **Local
+  players** and **Game mode** (see Local multiplayer), then **Launch DOOM**
+  saves the configuration and runs the game at that level. With a time
+  limit (1 to 60 minutes), every level ends that long after it starts, as
+  with Doom's `-timer` but in every game mode, single player and
+  co-operative too (`-timer` only does it in deathmatch). New Game in the
+  game's main menu starts without one. The skill starts at the core option
   HUD/Menus > "Default Difficulty". As in every window of Setup, the bar at
   the bottom shows ESC=Close and ENTER=Select: Esc (Y or Select on a
   gamepad) closes the window, Enter (B) selects.
+* **Record a demo**: records a demo that the original DOOM plays (see
+  Recording and replaying demos). Pick the skill, the level, the monster
+  options and, under Multiplayer, **Players** (1 to 4) and **Game mode**
+  (Co-operative, Deathmatch or Deathmatch 2.0), then **Start recording**.
+* **Replay a demo**: the list of the demos in `<system>/aycdoom/demos/`
+  (files ending in `.lmp`); select one to play it.
 
 Esc > Quit closes the content (asking whether to save). Setup has no help
 pages (F1 in Crispy Doom, which opens a web page). The display and
@@ -516,6 +528,74 @@ also comes back to Setup, wherever the game was: the game stops, its
 configuration is saved, and Setup starts afresh. Warp to level or "Save
 parameters and launch DOOM" starts the game again from there, with what
 was changed in Setup, and Esc > Quit closes the content.
+
+### Recording and replaying demos
+
+"Record a demo" saves the demo in `<system>/aycdoom/demos/` (made if
+missing) as `<WAD>-<date>_<time>-<N>P.lmp`: the PWAD's name (the IWAD's
+without one), the date and time it started, and the number of players, as
+in `freedoom2-20261223_185816-1P.lmp` (a demo started in the same second as
+another one gets `-00000`, `-00001`... after it). A "Recording demo" message
+shows its name. With more than one player, it is a local game of that many
+players (see Local multiplayer), recorded as Doom's network games record
+theirs.
+
+The demo is recorded by the rules of the original game, whatever the core
+options say, so that DOOM v1.9 (and Chocolate Doom, Crispy Doom, PrBoom+ in
+its vanilla mode...) plays it back the same:
+
+* Turning is in the original's coarse demo steps (Input > Shorttic Turning
+  on), and the Doom v1.91 format of fine turning (`-longtics`) is not used.
+* The Vanilla-Breaking options are off: no vertical aiming, jumping,
+  walking over or under monsters, projectile self-damage or longer
+  intermission, and things are infinitely tall.
+* Cheats that change the game are refused ("Cheater!"), as Crispy Doom does
+  while it records. In a single-player demo the few left (IDCLEV, IDMUS,
+  IDBEHOLD A and L...) work as in the original; in a demo of more than one
+  player none do, as in the original's network games.
+* No time limit, and the intermission screens last as long as in the
+  original.
+* With Compatibility > **Vanilla Demo Limit** enabled (the default),
+  recording stops when the demo reaches the size of the original's demo
+  buffer (128 KiB: about 15 minutes for one player, 7 for two, 4 for four),
+  with the message "Demo saved (vanilla size limit reached)". Disabled, the
+  demo goes on as long as the game does, and only ports without that limit
+  play all of it.
+
+If one of these comes back on while the demo records, a "Not vanilla: ..."
+message says what it was, and the core turns it off again where it can. The
+same message appears if a demo somehow gets more than four players, or if
+a level lacks a player start or (with fewer than four of them) deathmatch
+starts, which the original stops on with an error. Loading a savegame is
+refused while a demo records ("you can't load a game while recording a
+demo!"), as the original would make that a different demo.
+
+Recording stops, and the demo is saved, when:
+
+* Q is pressed (the original's key for it; "Finish recording demo" in
+  Setup's Configure Keyboard changes it): back to Setup.
+* End Game in the game's menu: back to Setup.
+* The content is reset (Quick Menu > Restart): back to Setup if Boot Into
+  Setup is on, to the title screen if not.
+* Quit in the game's menu, or the content is closed.
+* The demo reaches the vanilla limit: back to Setup.
+
+A "Demo saved" message shows its name each time. What restarts the game or
+the level while recording (New Game in the menu, the IDCLEV cheat, Crispy
+Doom's "restart level" and "next level" keys) ends the demo there and starts
+a new one, as in Crispy Doom: the new file is named in a new "Recording
+demo" message.
+
+"Replay a demo" plays the demos of DOOM v1.9, as Crispy Doom does: those
+of the original and of ports that record in its format, and those of the
+Doom v1.91 format of fine turning (`-longtics`). It says so instead if the
+file is too short to be a demo, is from an older version of DOOM (v1.0 to
+v1.8) or in another format (Boom, MBF, PrBoom+ complevels...), or is of a
+level the game lacks. Pause pauses the playback.
+When the demo ends, or on End Game in the game's menu, the game goes back
+to Setup. Pressing Q while a demo plays takes over from there, as in Crispy
+Doom: the game goes on with the controls in your hands, recorded as a new
+demo in `<system>/aycdoom/demos/` (single-player demos only).
 
 ## Core options
 
@@ -548,7 +628,6 @@ apply immediately.
 | | Default Difficulty | Hurt Me Plenty, the other four skills |
 | | Main Menu Layout | Default (the game's own: "Read This!" in DOOM and The Ultimate DOOM, none in DOOM II and Final DOOM), DOOM (always "Read This!"), DOOM II (never) |
 | | Black HUD Borders | OFF, ON |
-| | Fix Intermission Delay | OFF, ON |
 | Automap | Extended Automap Colors | ON, OFF |
 | | Smooth Automap Lines | OFF, ON |
 | | Show Player Coords | Never, In Automap |
@@ -591,6 +670,7 @@ apply immediately.
 | | Allow Jumping | OFF, Low, High |
 | | Walk Over/Under Monsters | OFF, ON |
 | | Projectile Self-Damage | OFF, ON |
+| | Fix Intermission Delay | OFF, ON |
 | Skins | Preserve Original PLAYPAL | Disabled, Enabled |
 | | Player 1 Skin | Default, then the skins found (see Skins) |
 | | Player 2 to Player 16 Skin | Default, then the skins found |
@@ -622,13 +702,18 @@ Corpses are always off in Chex Quest.
 Black HUD Borders puts plain black where the game draws its border pattern
 (FLOOR7_2 in DOOM, GRNROCK in DOOM II): around the view once the screen size
 is shrunk, and beside the status bar when the picture is wider than it. The
-bevelled edge drawn from the BRDR_* graphics goes too. Fix Intermission
-Delay gives DOOM II the "Entering" screen that DOOM shows after the tally of
-a level: it stays until a button is pressed, or for 4 seconds at most as in
-DOOM, instead of DOOM II going on to the next level at once. It is not shown
-before the final episode's ending (after MAP30, or the last level of No Rest
-for the Living and the Master Levels), and it is off while a demo records or
-plays, as it changes the demo's timing.
+bevelled edge drawn from the BRDR_* graphics goes too.
+
+Vanilla-Breaking > **Fix Intermission Delay** gives DOOM II the "Entering"
+screen that DOOM shows after the tally of a level: it stays until a button
+is pressed, or for 4 seconds at most as in DOOM, instead of DOOM II going on
+to the next level at once. It is not shown before the final episode's ending
+(after MAP30, or the last level of No Rest for the Living and the Master
+Levels). It changes the game's timing, so it is off while a demo records or
+plays, and in RetroArch netplay every player needs the same setting.
+
+Compatibility > **Vanilla Demo Limit** ends the recording of a demo at the
+size the original game could record (see Recording and replaying demos).
 
 The rest of the game's menus (mouse sensitivity, volumes, screen size...)
 works as in Crispy Doom and is saved in its configuration files.
