@@ -30,6 +30,9 @@
 #include "i_video.h"
 #include "v_video.h"
 #include "am_map.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h"
+#endif
 
 
 typedef enum
@@ -845,6 +848,34 @@ void IN_DrawCoopStats(void)
     x = 160 - MN_TextAWidth(DEH_String("FINISHED")) / 2;
     MN_DrTextA(DEH_String("FINISHED"), x, 25);
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] More players than the four faces: a row for each, a box
+    // of their color and their numbers in the small font
+    if (LR_TallyPlayers() > VANILLA_MAXPLAYERS)
+    {
+        const int columns[3] =
+        {
+            95 + MN_TextBWidth(DEH_String("KILLS")) / 2,
+            155 + MN_TextBWidth(DEH_String("BONUS")) / 2,
+            232 + MN_TextBWidth(DEH_String("SECRET")) / 2,
+        };
+
+        if (intertime < 40)
+        {
+            sounds = 0;
+            return;
+        }
+        if (sounds < 1)
+        {
+            S_StartSound(NULL, sfx_dorcls);
+            sounds++;
+        }
+        LR_DrawCoopTally(54, 196, columns, killPercent, bonusPercent,
+                         secretPercent);
+        return;
+    }
+#endif
+
     ypos = 50;
     for (i = 0; i < MAXPLAYERS; i++)
     {
@@ -900,6 +931,32 @@ void IN_DrawDMStats(void)
     {
         MN_DrTextA(DEH_String(KillersText[i]), 10, 80 + 9 * i);
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] More players than the four faces: the players as boxes of
+    // their colors, the frags in the small font
+    if (LR_TallyPlayers() > VANILLA_MAXPLAYERS)
+    {
+        if (intertime < 20)
+        {
+            sounds = 0;
+            return;
+        }
+        if (sounds < 1)
+        {
+            S_StartSound(NULL, sfx_dorcls);
+            sounds++;
+        }
+        if (intertime >= 100 && slaughterboy && sounds < 2)
+        {
+            S_StartSound(NULL, sfx_wpnup);
+            sounds++;
+        }
+        LR_DrawDeathTally(48, 52, 248, 196,
+                          265 + MN_TextBWidth(DEH_String("TOTAL")) / 2,
+                          totalFrags, slaughterboy, (intertime & 16) == 0);
+        return;
+    }
+#endif
     if (intertime < 20)
     {
         for (i = 0; i < MAXPLAYERS; i++)

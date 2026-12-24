@@ -1254,7 +1254,16 @@ static boolean ReadDescriptionForSlot(int slot, char *description)
     found = fread(description, HXS_DESCRIPTION_LENGTH, 1, fp) == 1
          && fread(versionText, HXS_VERSION_TEXT_LENGTH, 1, fp) == 1;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] and a savegame of more players than the game's (sv_save.c)
+    found = found
+         && (strncmp(versionText, HXS_VERSION_TEXT,
+                     HXS_VERSION_TEXT_LENGTH) == 0
+          || memcmp(versionText, HXS_XP_VERSION_TEXT,
+                    HXS_VERSION_TEXT_LENGTH) == 0);
+#else
     found = found && strcmp(versionText, HXS_VERSION_TEXT) == 0;
+#endif
 
     fclose(fp);
 

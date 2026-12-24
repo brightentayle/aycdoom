@@ -70,7 +70,15 @@
 */
 
 #define NUMARTIFCTS	28
+#ifdef __LIBRETRO__
+// [AYCDoom] Sixteen, for local multiplayer games. Savegames and demos keep
+// vanilla's four entries, and monsters look for vanilla's four players,
+// while players 5 to 16 are not in the game (NUMPLAYERSLOTS below).
+#define MAXPLAYERS	16
+#define VANILLA_MAXPLAYERS	4
+#else
 #define MAXPLAYERS	4
+#endif
 
 #define	BT_ATTACK		1
 #define	BT_USE			2
@@ -252,7 +260,13 @@ typedef struct
 #define	MF_SKULLFLY	0x1000000 // skull in flight
 #define	MF_NOTDMATCH	0x2000000 // don't spawn in death match (key cards)
 
+#ifdef __LIBRETRO__
+// [AYCDoom] four bits, for the colors of players 2 to 16 (the two above
+// vanilla's are unused there)
+#define	MF_TRANSLATION	0x3c000000
+#else
 #define	MF_TRANSLATION	0xc000000 // if 0x4 0x8 or 0xc, use a translation
+#endif
 #define	MF_TRANSSHIFT	26      // table for player colormaps
 #define MF_TRANSLUCENT  0x80000000 // [crispy] translucent sprite
 
@@ -556,6 +570,27 @@ extern int viewangleoffset;     // ANG90 = left side, ANG270 = right
 
 extern player_t players[MAXPLAYERS];
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The player slots of savegames and of the monsters' search for
+// players: vanilla's four, all sixteen with players 5 to 16 in the game.
+static inline int D_NumPlayerSlots(void)
+{
+    int i;
+
+    for (i = VANILLA_MAXPLAYERS; i < MAXPLAYERS; i++)
+    {
+        if (playeringame[i])
+        {
+            return MAXPLAYERS;
+        }
+    }
+
+    return VANILLA_MAXPLAYERS;
+}
+
+#define NUMPLAYERSLOTS D_NumPlayerSlots()
+#endif
+
 extern boolean DebugSound;      // debug flag for displaying sound info
 
 extern int GetWeaponAmmo[NUMWEAPONS];
@@ -715,6 +750,14 @@ void G_SaveGame(int slot, char *description);
 char *SV_Filename(int slot);
 void SV_Open(char *fileName);
 void SV_OpenRead(char *fileName);
+#ifdef __LIBRETRO__
+// [AYCDoom] The player slots of the savegame being written or read:
+// vanilla's four, or sixteen in a game of players 5 to 16, whose savegames
+// have "16p" after the version (SV_XP_VERSION). Vanilla and Crispy Heretic
+// do not load them.
+#define SV_XP_VERSION "version %i %dp"
+extern int sv_playerslots;
+#endif
 void SV_WriteSaveGameEOF(void);
 void SV_Close(void);
 void SV_Write(void *buffer, int size);

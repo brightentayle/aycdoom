@@ -220,6 +220,27 @@ extern	player_t	players[MAXPLAYERS];
 // Alive? Disconnected?
 extern  boolean		playeringame[MAXPLAYERS];
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The player slots of savegames and of the monsters' search for
+// players: vanilla's eight, all sixteen with players 9 to 16 in the game.
+static inline int D_NumPlayerSlots(void)
+{
+    int i;
+
+    for (i = VANILLA_MAXPLAYERS; i < MAXPLAYERS; i++)
+    {
+        if (playeringame[i])
+        {
+            return MAXPLAYERS;
+        }
+    }
+
+    return VANILLA_MAXPLAYERS;
+}
+
+#define NUMPLAYERSLOTS D_NumPlayerSlots()
+#endif
+
 
 // Player spawn spots for deathmatch.
 #define MAX_DM_STARTS   10

@@ -479,6 +479,57 @@ void R_DrawTRTLColumn(void)
 }
 
 
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] The colors of players 9 to 16: their translations of the
+// player's colors (0x80 to 0x8f, light to dark), each to a ramp of the
+// palette: blue, white, peach, orange, black, sky, brown, sage. A first
+// pass for curating: nothing else changes (vanilla's tables also change
+// the colors of the Front's and the Order's uniforms).
+//
+static const byte extra_player_ramps[MAXPLAYERS - VANILLA_MAXPLAYERS][16] =
+{
+    // blue
+    { 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125,
+      126, 127 },
+    // white
+    { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 },
+    // peach
+    { 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173,
+      174, 175 },
+    // orange
+    { 228, 229, 229, 230, 231, 231, 232, 233, 233, 234, 234, 89, 90, 91, 92,
+      93 },
+    // black
+    { 21, 22, 22, 23, 24, 24, 25, 26, 26, 27, 28, 28, 29, 30, 30, 31 },
+    // sky
+    { 247, 247, 248, 248, 249, 249, 250, 250, 251, 251, 121, 122, 123, 124,
+      125, 126 },
+    // brown
+    { 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211,
+      212, 213 },
+    // sage
+    { 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47 },
+};
+
+static void R_InitExtraPlayerTables(void)
+{
+    int p, i;
+
+    for (p = 0; p < MAXPLAYERS - VANILLA_MAXPLAYERS; p++)
+    {
+        byte *const table = translationtables
+                          + (VANILLA_MAXPLAYERS - 1 + p) * 256;
+
+        for (i = 0; i < 256; i++)
+        {
+            table[i] = i >= 0x80 && i <= 0x8f ? extra_player_ramps[p][i & 0x0f]
+                                              : i;
+        }
+    }
+}
+#endif
+
 //
 // R_InitTranslationTables
 // Creates the translation tables to map
@@ -510,7 +561,12 @@ void R_InitTranslationTables (void)
 #endif
 
     // villsa [STRIFE] allocate a larger size for translation tables
+#ifdef __LIBRETRO__
+    // [AYCDoom] and those of players 9 to 16 after vanilla's seven
+    translationtables = Z_Malloc (256*(MAXPLAYERS-1), PU_STATIC, 0);
+#else
     translationtables = Z_Malloc (256*8, PU_STATIC, 0);
+#endif
 
     col1 = 0xFA;
     col2 = 0xE0;
@@ -605,6 +661,10 @@ void R_InitTranslationTables (void)
         ++col1;
         ++col2;
     }
+
+#ifdef __LIBRETRO__
+    R_InitExtraPlayerTables();
+#endif
 }
 
 

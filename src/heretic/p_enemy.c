@@ -532,14 +532,20 @@ boolean P_LookForPlayers(mobj_t * actor, boolean allaround)
     player_t *player;
     angle_t an;
     fixed_t dist;
+#ifdef __LIBRETRO__
+    // [AYCDoom] players 5 to 16 too, when they play
+    const int slotmask = NUMPLAYERSLOTS - 1;
+#else
+    const int slotmask = 3;
+#endif
 
     if (!netgame && players[0].health <= 0)
     {                           // Single player game and player is dead, look for monsters
         return (P_LookForMonsters(actor));
     }
     c = 0;
-    stop = (actor->lastlook - 1) & 3;
-    for (;; actor->lastlook = (actor->lastlook + 1) & 3)
+    stop = (actor->lastlook - 1) & slotmask;
+    for (;; actor->lastlook = (actor->lastlook + 1) & slotmask)
     {
         if (!playeringame[actor->lastlook])
             continue;

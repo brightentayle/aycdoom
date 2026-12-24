@@ -80,6 +80,45 @@ extern int level_timelimit, fraglimit;
 void LR_StartLevelLimits(void);
 boolean LR_LevelLimitReached(void);
 
+// The color of a player on the automap and in the tallies (the game's own
+// for its players, then those of players up to sixteen). A box of a
+// palette color, in the coordinates of the 320x200 screen.
+int LR_PlayerColor(int playernum);
+void LR_DrawColorBox(int x, int y, int w, int h, int color);
+
+// The intermission of more players than the game's has room for (Heretic:
+// 5 to 16; Hexen: 9 to 16): the players in the game; the deathmatch
+// tally, the players as boxes of their colors across the top (victims)
+// and down the left (killers), the frags of each of each other between
+// them and each one's total at totalx (not while blink for the winners,
+// a bit for each player; none with no totals); Heretic's co-operative tally, a row for each
+// player (a box of their color, then their kills, items and secrets in
+// percent, centred on columns[0 to 2]). All in the small font, in
+// top..bottom (left..right: the first and last column).
+#if defined(LR_ENGINE_HERETIC) || defined(LR_ENGINE_HEXEN)
+int LR_TallyPlayers(void);
+void LR_DrawDeathTally(int top, int left, int right, int bottom, int totalx,
+                       const int *totals, unsigned int winners,
+                       boolean blink);
+#if defined(LR_ENGINE_HERETIC)
+void LR_DrawCoopTally(int top, int bottom, const int *columns,
+                      const int *kills, const int *items, const int *secrets);
+#endif
+#endif
+
+// The spots of the players a level has no start for (more players than
+// the map's starts, up to sixteen). Whether a player could stand on a spot
+// (no wall or thing there); the spot k (from 0) near base, in *spot,
+// false past the last one (spot->type: base's if it is one a player at
+// height z on base could walk to and stand on, else 0); a spot next to a
+// living player (the players before playernum first) that this one could
+// walk to and stand on, as DOOM's P_FindSpotNextToPlayers (type, x, y and
+// angle set in *spot).
+boolean LR_SpotFree(const mapthing_t *spot);
+boolean LR_SpotNear(const mapthing_t *base, fixed_t z, unsigned int k,
+                    mapthing_t *spot);
+boolean LR_FindSpotNextToPlayers(int playernum, mapthing_t *spot);
+
 // g_game.c
 
 // Sets up the players of a new game: playeringame[], netgame, deathmatch

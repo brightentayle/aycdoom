@@ -457,6 +457,75 @@ void R_DrawTranslatedAltTLColumn (void)
 //
 //--------------------------------------------------------------------------
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The colors of the players the game has no translations for,
+// each a ramp from dark to light: those of players 5 to 8 (the demo
+// version has the translations of four players only): jade, white, hazel,
+// purple; and of players 9 to 16: orange, pink, black, sky, steel, sage,
+// maroon, peach.
+#define MAXRAMP 18
+
+static const byte player_ramps[MAXPLAYERS - 1][MAXRAMP + 1] =
+{
+    // (players 2 to 4: the game's own; the first byte is the ramp's size)
+    { 0 }, { 0 }, { 0 },
+    // jade
+    { 9, 187, 189, 191, 193, 196, 211, 212, 213, 215 },
+    // white
+    { 12, 14, 16, 18, 20, 22, 24, 25, 26, 28, 29, 31, 32 },
+    // hazel
+    { 12, 99, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 112 },
+    // purple
+    { 9, 231, 232, 233, 234, 235, 236, 237, 238, 239 },
+    // orange
+    { 13, 124, 126, 128, 129, 130, 131, 203, 204, 205, 206, 207, 208, 209 },
+    // pink
+    { 10, 240, 241, 242, 243, 244, 245, 182, 183, 184, 185 },
+    // black
+    { 12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 },
+    // sky
+    { 10, 150, 152, 154, 217, 218, 219, 220, 221, 222, 223 },
+    // steel
+    { 14, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80 },
+    // sage
+    { 14, 33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48 },
+    // maroon
+    { 12, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175 },
+    // peach
+    { 14, 101, 103, 105, 107, 109, 111, 113, 114, 115, 116, 117, 118, 119,
+      120 },
+};
+
+// The player colors of each class, from dark to light: the Fighter's gold,
+// the Cleric's and the Mage's blue.
+static const byte class_ramps[3][2] = { { 246, 254 }, { 146, 163 },
+                                        { 146, 163 } };
+
+static void R_MakeTranslation(byte *table, int pclass, int color)
+{
+    const byte *const ramp = player_ramps[color];
+    const int first = class_ramps[pclass][0];
+    const int last = class_ramps[pclass][1];
+    int i;
+
+    for (i = 0; i < 256; i++)
+    {
+        table[i] = i;
+    }
+
+    if (ramp[0] == 0)
+    {
+        return;
+    }
+
+    for (i = first; i <= last; i++)
+    {
+        table[i] = ramp[1 + ((i - first) * (ramp[0] - 1) * 2 + (last - first))
+                            / ((last - first) * 2)];
+    }
+}
+#endif
+
 void R_InitTranslationTables(void)
 {
     int i;
@@ -469,6 +538,32 @@ void R_InitTranslationTables(void)
     I_InitTinttab((GameMission_t) hexen);
 #endif
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Each class's translations of players 2 to 16: the game's
+    // own (TRANTBL0 on, those of its number of players), then those of the
+    // players it does not have, made from the ramps below (the class's
+    // player colors to those of the player's color)
+    translationtables = Z_Malloc(256 * 3 * NUMTRANSLATIONS, PU_STATIC, 0);
+
+    for (i = 0; i < 3 * NUMTRANSLATIONS; i++)
+    {
+        const int pclass = i / NUMTRANSLATIONS;
+        const int color = i % NUMTRANSLATIONS;
+
+        if (color < vanilla_maxplayers - 1)
+        {
+            lumpnum = W_GetNumForName("trantbl0")
+                    + pclass * (vanilla_maxplayers - 1) + color;
+            transLump = W_CacheLumpNum(lumpnum, PU_STATIC);
+            memcpy(translationtables + i * 256, transLump, 256);
+            W_ReleaseLumpNum(lumpnum);
+        }
+        else
+        {
+            R_MakeTranslation(translationtables + i * 256, pclass, color);
+        }
+    }
+#else
     // Allocate translation tables
     translationtables = Z_Malloc(256 * 3 * (maxplayers - 1), PU_STATIC, 0);
 
@@ -479,6 +574,7 @@ void R_InitTranslationTables(void)
         memcpy(translationtables + i * 256, transLump, 256);
         W_ReleaseLumpNum(lumpnum);
     }
+#endif
 }
 
 /*

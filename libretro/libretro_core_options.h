@@ -1335,7 +1335,7 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "(Setup: Level Warp > Local players) or a multiplayer demo, from the "
         "same skins as player 1, in player 2's colors: player 2's sounds "
         "and sprites, and in DOOM the face of player 2's HUD. Players 2 to "
-        "16 in DOOM, 2 to 4 in Heretic, 2 to 8 in Hexen and Strife.",
+        "16 in every game.",
         NULL,
         "skins",
         {

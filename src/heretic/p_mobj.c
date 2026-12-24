@@ -939,7 +939,12 @@ static mobj_t *P_SpawnMobjSafe(fixed_t x, fixed_t y, fixed_t z, mobjtype_t type,
     {
         mobj->reactiontime = info->reactiontime;
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] vanilla's four players, or all sixteen
+    mobj->lastlook = safe ? Crispy_Random () % NUMPLAYERSLOTS : P_Random () % NUMPLAYERSLOTS;
+#else
     mobj->lastlook = safe ? Crispy_Random () % MAXPLAYERS : P_Random () % MAXPLAYERS;
+#endif
 
     // Set the state, but do not use P_SetMobjState, because action
     // routines can't be called yet.  If the spawnstate has an action

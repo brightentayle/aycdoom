@@ -121,7 +121,11 @@ boolean autostart;
 boolean advancedemo;
 FILE *debugfile;
 int UpdateState;
+#ifdef __LIBRETRO__
+int vanilla_maxplayers = VANILLA_MAXPLAYERS;
+#else
 int maxplayers = MAXPLAYERS;
+#endif
 
 // PRIVATE DATA DEFINITIONS ------------------------------------------------
 
@@ -188,7 +192,10 @@ void D_BindVariables(void)
     {
         static const char *const names[] = {
             "local_class2", "local_class3", "local_class4", "local_class5",
-            "local_class6", "local_class7", "local_class8",
+            "local_class6", "local_class7", "local_class8", "local_class9",
+            "local_class10", "local_class11", "local_class12",
+            "local_class13", "local_class14", "local_class15",
+            "local_class16",
         };
         int i;
 
@@ -371,7 +378,11 @@ void D_IdentifyVersion(void)
         W_CheckNumForName("MAP05") == -1 )
     {
 	gamemode = shareware;
+#ifdef __LIBRETRO__
+	vanilla_maxplayers = 4;
+#else
 	maxplayers = 4;
+#endif
     }
 
     // The v1.0 IWAD file is missing a bunch of lumps that can cause the game

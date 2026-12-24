@@ -1351,11 +1351,41 @@ static boolean ST_drawKeysPopup(void)
         int frags;
 
         // In deathmatch, the keys popup is replaced by a chart of frag counts
-        
+
+#ifdef __LIBRETRO__
+        // [AYCDoom] with players 9 to 16 in the game, sixteen in two
+        // columns of smaller rows, a box of the player's color for the
+        // color patch (the game has eight)
+        if (NUMPLAYERSLOTS > VANILLA_MAXPLAYERS)
+        {
+            for (pnum = 0; pnum < MAXPLAYERS; pnum++)
+            {
+                const int column = pnum / (MAXPLAYERS / 2);
+                const int row = pnum % (MAXPLAYERS / 2);
+
+                x = 28 + column * 130;
+                y = 63 + row * 9;
+                LR_DrawColorBox(x, y + 1, 7, 7, LR_PlayerColor(pnum));
+                frags = ST_calcFrags(pnum);
+                DEH_snprintf(buffer, sizeof(buffer), "%s%d",
+                             player_names[pnum], frags);
+                HUlib_drawYellowText(x + 10, y, buffer);
+                if (!playeringame[pnum])
+                    HUlib_drawYellowText(x, y, "X");
+            }
+        }
+        else
+        {
+#endif
         // first column
         y  = 64;
         yt = 66;
+#ifdef __LIBRETRO__
+        // [AYCDoom] (vanilla's eight)
+        for(pnum = 0; pnum < VANILLA_MAXPLAYERS/2; pnum++)
+#else
         for(pnum = 0; pnum < MAXPLAYERS/2; pnum++)
+#endif
         {
             DEH_snprintf(buffer, sizeof(buffer), "stcolor%d", pnum+1);
             colpatch = W_CacheLumpName(buffer, PU_CACHE);
@@ -1372,7 +1402,11 @@ static boolean ST_drawKeysPopup(void)
         // second column
         y  = 64;
         yt = 66;
+#ifdef __LIBRETRO__
+        for(pnum = VANILLA_MAXPLAYERS/2; pnum < VANILLA_MAXPLAYERS; pnum++)
+#else
         for(pnum = MAXPLAYERS/2; pnum < MAXPLAYERS; pnum++)
+#endif
         {
             DEH_snprintf(buffer, sizeof(buffer), "stcolor%d", pnum+1);
             colpatch = W_CacheLumpName(buffer, PU_CACHE);
@@ -1385,6 +1419,9 @@ static boolean ST_drawKeysPopup(void)
             y  += 17;
             yt += 17;
         }
+#ifdef __LIBRETRO__
+        }
+#endif
     }
     else
     {

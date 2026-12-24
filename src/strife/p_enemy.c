@@ -738,6 +738,7 @@ P_LookForPlayers
     fixed_t     dist;
     mobj_t  *   master = players[actor->miscdata].mo;
     int consecutive_missing = 0; // for breaking infinite loop
+    int slotmask = 3; // [AYCDoom] the slots looked at, less one
 
     // haleyjd 09/05/10: handle Allies
     if(actor->flags & MF_ALLY)
@@ -810,16 +811,21 @@ P_LookForPlayers
     // happens when (actor->lastlook - 1) & 7 equals 0, or when lastlook equals
     // 1, *not* 1 and 5 as above.
 
-    stop = (actor->lastlook-1)&3;
+#ifdef __LIBRETRO__
+    // [AYCDoom] with players 9 to 16 in the game, all sixteen slots
+    slotmask = NUMPLAYERSLOTS > VANILLA_MAXPLAYERS ? MAXPLAYERS - 1 : 3;
+#endif
 
-    for ( ; ; actor->lastlook = (actor->lastlook+1)&3 )
+    stop = (actor->lastlook-1)&slotmask;
+
+    for ( ; ; actor->lastlook = (actor->lastlook+1)&slotmask )
     {
         if (!playeringame[actor->lastlook])
         {
             // Break the vanilla infinite loop here. It can occur if there are
             // > 4 players and players 0 - 3 all quit the game. Error out
             // instead.
-            if (consecutive_missing == 4)
+            if (consecutive_missing == slotmask + 1)
             {
                 I_Error("P_LookForPlayers: No player 1 - 4.\n");
             }
@@ -3221,6 +3227,15 @@ void A_TeleportBeacon(mobj_t* actor)
     mobj->threshold = 100;
 
     // set rebel color and flags
+#ifdef __LIBRETRO__
+    // [AYCDoom] (that of players 9 to 16: by mobj->colorplayer)
+    if (actor->miscdata >= VANILLA_MAXPLAYERS)
+    {
+        mobj->colorplayer = actor->miscdata + 1;
+        mobj->flags |= MF_NODIALOG;
+    }
+    else
+#endif
     mobj->flags |= ((actor->miscdata << MF_TRANSSHIFT) | MF_NODIALOG);
     mobj->target = NULL;
 

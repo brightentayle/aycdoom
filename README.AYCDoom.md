@@ -506,8 +506,7 @@ no.
 
 The skins of `<system>/aycdoom/skins/doom-all/` (see Skins) replace the
 player's sprites and sounds in these games too, with Skins > Player 1 Skin
-(and, for local players, Player 2 to 4 Skin in Heretic, 2 to 8 in Hexen
-and Strife):
+(and, for local players, Player 2 to 16 Skin):
 
 * Their graphics are recolored to the nearest colors of the game's
   palette, but for DOOM's player colors (its green, colors 112 to 127),
@@ -578,7 +577,7 @@ options that the game has (see Visuals: accessibility), the Audio options
 Sound Effects, Music and Sample Rate (and Pitch-Shifted Sounds in Heretic
 and Hexen), the Input options for the keyboard, mouse and gamepad sticks,
 Always Run (and Run Centers View in Strife), the Skins of the players
-(players 1 to 4 in Heretic, 1 to 8 in Hexen and Strife), Multiplayer > 2P
+(players 1 to 16), Multiplayer > 2P
 Screen Layout (and Keep Keys on Death and Keep Weapons on Death in Heretic)
 and Vanilla Savegame Limit. They apply immediately, as in DOOM. DOOM's Vanilla-Breaking
 options, Walk Over/Under Monsters among them, are not shown: Heretic and
@@ -594,19 +593,24 @@ it. It takes effect when content is loaded.
 
 ### Local multiplayer in Heretic and Hexen
 
-Heretic (up to 4 players) and Hexen (up to 8; 4 in the Hexen demo, as in
-its network games) play local games split in views as DOOM does (see
-Local multiplayer), each player in the game's own player colors (Heretic:
-green, yellow, red, blue; Hexen: those of the class and the player's
-number), skins included. Strife plays local deathmatch (see [Local
-deathmatch in Strife](#local-deathmatch-in-strife)).
+Heretic and Hexen play local games of up to 16 players split in views as
+DOOM does (see Local multiplayer), each player in the game's own player
+colors, skins included: in Heretic green, yellow, red and blue, then gray,
+brown, purple, white, orange, pink, lime, black, sky, tan, violet and navy
+for players 5 to 16; in Hexen those of the class and the player's number
+(the automap's blue, red, yellow, green, jade, white, hazel and purple;
+the Hexen demo has those of four players and makes the others), then
+orange, pink, black, sky, steel, sage, maroon and peach for players 9 to
+16. The colors after the game's own are made from the game's palette;
+they show in the views, the automap and the intermission. Strife plays
+local deathmatch (see [Local deathmatch in Strife](#local-deathmatch-in-strife)).
 
 * A local game starts from Setup's Level Warp (see Setup): Local players
   and Game mode, **Co-operative** or **Deathmatch**, the network game types
   of these games. In Hexen, Level Warp's Class is player 1's, and the
-  **Player classes** button opens the classes of players 2 to 8 (by
-  default Cleric, Mage, Fighter, Cleric, Mage, Fighter, Cleric), saved in
-  `crispy-hexen.cfg` as `local_class2` to `local_class8`.
+  **Player classes** button opens the classes of players 2 to 16 (by
+  default Cleric, Mage, Fighter, and so on), saved in `crispy-hexen.cfg` as
+  `local_class2` to `local_class16`.
 * The game goes on with its rules for network games: in Hexen a co-op
   player killed comes back with their keys and weapons, the Wings of Wrath
   last a while instead of the whole map, and moving to another map of the
@@ -619,7 +623,7 @@ deathmatch in Strife](#local-deathmatch-in-strife)).
   single-player game and sets Local players and Game mode back to 1 and
   Co-operative.
 * Player 1 plays with the keyboard, mouse and gamepad of port 1, players 2
-  to 8 with the gamepads of ports 2 to 8, all with the buttons of these
+  to 16 with the gamepads of ports 2 to 16, all with the buttons of these
   games (see Controls above): Shift (L2) moves through their own inventory,
   uses their item and flies or looks, Select opens their own automap
   (zoomed with their previous and next weapon buttons), L3 toggles always
@@ -641,25 +645,36 @@ deathmatch in Strife](#local-deathmatch-in-strife)).
   Sounds are heard from the player nearest to them.
 * Players start on the map's player starts (Hexen: those of the hub's
   entrance they came by; players 5 to 8 on Hexen's starts 9100 to 9103).
-  On a map with fewer starts than players (a PWAD's), those without one
-  start on a free deathmatch start, or next to player 1, and come back
-  there. In deathmatch, players start and come back on the deathmatch
-  starts, as in the games' network games.
-* Savegames keep the players, in the games' own format. As in the original
-  games the game mode is not saved: a local savegame loads co-operative,
-  or deathmatch when loaded during a local deathmatch.
+  Those without one (players 5 to 16 in Heretic, 9 to 16 in Hexen, or a
+  PWAD's map with fewer starts) start next to player 1, or next to
+  another player where there is no room, else on a free deathmatch start,
+  and come back there. In deathmatch, players start and come back on the
+  deathmatch starts, as in the games' network games, or next to another
+  player when none is free (more players than starts).
+* Savegames keep the players, in the games' own format; one with players
+  after the game's own (5 to 16 in Heretic, 9 to 16 in Hexen, 5 to 16 in
+  the Hexen demo) saves in the same format with all 16 and a version of
+  its own, `version 130 16p` (Heretic) or `HXS Ver 2.37 16p` (Hexen),
+  which only AYCDoom loads. As in the original games the game mode is not
+  saved: a local savegame loads co-operative, or deathmatch when loaded
+  during a local deathmatch.
+* With players after the game's own, the intermission's tallies are
+  compact: a box of each player's color for the player, in rows (and, in
+  deathmatch, columns) small enough for 16, with the game's sounds.
 * Demos of more than one player (the games' network game demos) play back
   split the same way.
 
 ### Local deathmatch in Strife
 
-Strife (up to 8 players, as in its network games) plays local games split
-in views as DOOM does, each player in Strife's player colors, skins
-included. Its network games are deathmatch only, and so are its local
-games, with the game types of crispy-strife-setup.
+Strife plays local games of up to 16 players split in views as DOOM does,
+each player in Strife's player colors, skins included (the colors of
+players 9 to 16, after Strife's eight, are blue, white, peach, orange,
+black, sky, brown and sage, made from Strife's palette; they show in the
+views and the automap). Its network games are deathmatch only, and so are
+its local games, with the game types of crispy-strife-setup.
 
 * A local game starts from Setup's Level Warp (see Setup): **Local
-  players** (1 to 8), **Game mode**, **Normal deathmatch** or **Items
+  players** (1 to 16), **Game mode**, **Normal deathmatch** or **Items
   respawn** (the network games' `-altdeath`: items come back a while after
   they are picked up), and **Exit lock**, in minutes, Strife's own
   `-timer` (Time limit before): until the time is up, the level's exits
@@ -669,13 +684,14 @@ games, with the game types of crispy-strife-setup.
   back to the first after the last).
 * Players start and come back on the map's deathmatch starts; on a map
   with fewer than 4 of them (the story's maps, a PWAD's), on a free spot
-  among its deathmatch and player starts.
+  among its deathmatch and player starts; where there is none, next to
+  another player.
 * Another map starts afresh each time (the hub's saves are for single
   player), the players keeping what they carry. What restarts the level
   keeps the players; New Game in the main menu starts a single-player game
   and sets Local players and Game mode back to 1 and Normal deathmatch.
 * Player 1 plays with the keyboard, mouse and gamepad of port 1, players 2
-  to 8 with the gamepads of ports 2 to 8, all with Strife's buttons (see
+  to 16 with the gamepads of ports 2 to 16, all with Strife's buttons (see
   Controls above): Shift (L2) moves through their own inventory and uses
   their item, Y jumps, the right stick looks up and down, R3 shows their
   last message again, Select opens their own automap (zoomed with their
@@ -694,16 +710,16 @@ games, with the game types of crispy-strife-setup.
 * The screen layouts are DOOM's (2P Screen Layout for two players).
   Sounds are heard from the player nearest to them.
 * Savegames keep the players, and the game mode in Crispy Strife's extended
-  savegame data: a local deathmatch loads as it was saved.
+  savegame data: a local deathmatch loads as it was saved. One with players
+  9 to 16 saves in Strife's format with all 16 and a version of its own,
+  `v101 16p`, which only AYCDoom loads.
 * Demos of more than one player play back split the same way.
 
 ### Not supported yet in these games
 
 * Strife: co-operative local games (Strife's network games have none).
-* Heretic and Hexen: local games of more players than the game's network
-  games had (4 in Heretic, 8 in Hexen, 4 in the Hexen demo), Deathmatch
-  2.0 and 3.0; in these games and Strife, DOOM's short messages, waiting
-  players and intermission changes.
+* Heretic and Hexen: Deathmatch 2.0 and 3.0; in these games and Strife,
+  DOOM's short messages, waiting players and intermission changes.
 * Double-Tap for 180 Turn and Double-Tap Sensitivity, Arrow/D-Pad Turn
   Sensitivity, Shorttic Turning and the SR50 modifier.
 * DOOM's Crispness core options (the game's own Crispness menu has them),
@@ -907,11 +923,11 @@ with what still applies in RetroArch:
   Hexen and Strife, Strife starting on MAP02 as its new games do) and the
   monster options; Hexen's also has **Class** (Fighter, Cleric, Mage), the
   class of player 1. Heretic's and Hexen's have the Multiplayer section
-  (see Local multiplayer in Heretic and Hexen): Local players (1 to 4 in
-  Heretic, 1 to 8 in Hexen), Game mode (Co-operative or Deathmatch) and,
-  in Hexen, **Player classes**, a window with the class of each of players
-  2 to 8. Strife's has the Multiplayer section too (see Local deathmatch
-  in Strife): Local players (1 to 8) and Game mode (Normal deathmatch or
+  (see Local multiplayer in Heretic and Hexen): Local players (1 to 16),
+  Game mode (Co-operative or Deathmatch) and, in Hexen, **Player
+  classes**, a window with the class of each of players 2 to 16. Strife's
+  has the Multiplayer section too (see Local deathmatch in Strife): Local
+  players (1 to 16) and Game mode (Normal deathmatch or
   Items respawn). All three have DOOM's Time limit and Frag limit, and
   Strife's also **Exit lock**, Strife's own time limit (for deathmatch
   only), which keeps the exits closed for that long. The skill

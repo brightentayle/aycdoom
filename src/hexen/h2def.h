@@ -95,7 +95,15 @@
 */
 
 //#define NUMARTIFCTS   28
+#ifdef __LIBRETRO__
+// [AYCDoom] Up to sixteen players in local games; the game's own number
+// in its demos, savegames and network games (vanilla_maxplayers: 8, or 4
+// in the demo version)
+#define MAXPLAYERS	16
+#define VANILLA_MAXPLAYERS	8
+#else
 #define MAXPLAYERS	8
+#endif
 
 #define	BT_ATTACK		1
 #define	BT_USE			2
@@ -291,7 +299,12 @@ typedef struct
 #define	MF_NOTDMATCH	0x2000000       // don't spawn in death match (key cards)
 
 //#define       MF_TRANSLATION  0xc000000       // if 0x4 0x8 or 0xc, use a translation
+#ifdef __LIBRETRO__
+// [AYCDoom] the colors of players 9 to 16 too (a bit that was free)
+#define	MF_TRANSLATION	0x3c000000
+#else
 #define	MF_TRANSLATION	0x1c000000      // use a translation table (>>MF_TRANSHIFT)
+#endif
 #define	MF_TRANSSHIFT	26      // table for player colormaps
 #define MF_TRANSLUCENT  0x80000000 // [crispy] translucent sprite
 
@@ -695,7 +708,36 @@ extern int RebornPosition;
 
 #define MAX_PLAYER_STARTS 8
 extern mapthing_t playerstarts[MAX_PLAYER_STARTS][MAXPLAYERS];
+#ifdef __LIBRETRO__
+// [AYCDoom] The game's own number of players (8, or 4 in the demo
+// version), and the players' slots in the game: that number, or all
+// sixteen in a local game with a player past them (their loops, the
+// savegame's records, the monsters' search for players). The number of
+// translations of each class (players 2 to 16).
+extern int vanilla_maxplayers;
+
+static inline int D_NumPlayerSlots(void)
+{
+    int i;
+
+    for (i = vanilla_maxplayers; i < MAXPLAYERS; i++)
+    {
+        if (playeringame[i])
+        {
+            return MAXPLAYERS;
+        }
+    }
+
+    return vanilla_maxplayers;
+}
+
+#define maxplayers D_NumPlayerSlots()
+#define NUMPLAYERSLOTS D_NumPlayerSlots()
+#define NUMTRANSLATIONS (MAXPLAYERS - 1)
+#else
 extern int maxplayers;
+#define NUMTRANSLATIONS (maxplayers - 1)
+#endif
 
 extern int mouseSensitivity;
 extern int mouseSensitivity_x2; // [crispy]
@@ -870,6 +912,11 @@ extern boolean gamekeydown[NUMKEYS];
 
 #define HXS_VERSION_TEXT "HXS Ver 2.37"
 #define HXS_VERSION_TEXT_LENGTH 16
+#ifdef __LIBRETRO__
+// [AYCDoom] that of a savegame of a local game of more players than the
+// game's own number (sixteen players' records), all sixteen characters
+#define HXS_XP_VERSION_TEXT "HXS Ver 2.37 16p"
+#endif
 #define HXS_DESCRIPTION_LENGTH 24
 
 // [crispy] support up to 8 pages of savegames

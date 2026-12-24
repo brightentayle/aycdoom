@@ -71,33 +71,19 @@ mapthing_t playerstarts[MAXPLAYERS];
 #ifdef __LIBRETRO__
 void P_SpawnPlayer(mapthing_t * mthing);
 
-// [AYCDoom] A spot where a player can stand (no wall or thing there).
-static boolean SpotFree(const mapthing_t *spot)
-{
-    const fixed_t x = spot->x << FRACBITS;
-    const fixed_t y = spot->y << FRACBITS;
-    mobj_t *const mo = P_SpawnMobj(x, y, ONFLOORZ, MT_PLAYER);
-    boolean free;
-
-    mo->flags2 &= ~MF2_PASSMOBJ;
-    free = P_CheckPosition(mo, x, y);
-    P_RemoveMobj(mo);
-
-    return free;
-}
+extern boolean netdemo;
+void G_NotVanillaInDemo(const char *what);
 
 //
 // [AYCDoom] A local co-operative game on a level with fewer player starts
-// than players (a PWAD's): those without one start on a free deathmatch
-// start, or next to player 1, and respawn there (their start from then
-// on).
+// than players (a PWAD's, or sixteen players on Heretic's four starts):
+// those without one start next to player 1, or to another player where
+// there is no room (LR_FindSpotNextToPlayers), else on a free deathmatch
+// start, and respawn there (their start from then on). The players before
+// them first. As in the recording, in a demo of a local game.
 //
 static void P_SpawnMissingPlayers(void)
 {
-    static const int offsets[][2] = {
-        { 48, 0 }, { -48, 0 }, { 0, 48 }, { 0, -48 },
-        { 48, 48 }, { -48, 48 }, { 48, -48 }, { -48, -48 },
-    };
     int i;
 
     for (i = 0; i < MAXPLAYERS; i++)
@@ -105,45 +91,31 @@ static void P_SpawnMissingPlayers(void)
         mapthing_t spot;
         mapthing_t *s;
         boolean found = false;
-        unsigned int k;
 
         if (!playeringame[i] || players[i].mo != NULL)
         {
             continue;
         }
 
+        found = LR_FindSpotNextToPlayers(i, &spot);
+
         for (s = deathmatchstarts; s < deathmatch_p && !found; s++)
         {
-            if (SpotFree(s))
+            if (LR_SpotFree(s))
             {
                 spot = *s;
                 found = true;
             }
         }
 
-        if (!found && players[0].mo != NULL)
+        if (!found)
         {
-            for (k = 0; k < arrlen(offsets) && !found; k++)
-            {
-                spot = playerstarts[0];
-                spot.x += offsets[k][0];
-                spot.y += offsets[k][1];
-                found = SpotFree(&spot);
-            }
-
-            if (!found)
-            {
-                spot = playerstarts[0];
-                found = true;
-            }
+            spot = playerstarts[0];
         }
 
-        if (found)
-        {
-            spot.type = i + 1;
-            playerstarts[i] = spot;
-            P_SpawnPlayer(&spot);
-        }
+        spot.type = i + 1;
+        playerstarts[i] = spot;
+        P_SpawnPlayer(&spot);
     }
 }
 #endif
@@ -481,6 +453,17 @@ void P_LoadThings(int lump)
     {
         for (i = 0; i < MAXPLAYERS; i++)
         {
+#ifdef __LIBRETRO__
+            // [AYCDoom] a local game's players without a start spawn
+            // elsewhere (P_SpawnMissingPlayers), as in a demo of one
+            if (playeringame[i] && !playerstartsingame[i]
+             && (LOCALGAME || netdemo))
+            {
+                G_NotVanillaInDemo("a player start is missing (vanilla "
+                                   "Heretic stops with an error)");
+            }
+            else
+#endif
             if (playeringame[i] && !playerstartsingame[i])
             {
                 I_Error("P_LoadThings: Player %d start missing (vanilla crashes here)", i + 1);
@@ -993,7 +976,7 @@ void P_SetupLevel(int episode, int map, int playermask, skill_t skill)
     // [AYCDoom] no player's body yet (those of the last level are gone):
     // the players without a start on this level are those left without
     // one (P_SpawnMissingPlayers)
-    if (LOCALGAME)
+    if (LOCALGAME || netdemo)
     {
         for (i = 0; i < MAXPLAYERS; i++)
         {
@@ -1006,7 +989,7 @@ void P_SetupLevel(int episode, int map, int playermask, skill_t skill)
 
 #ifdef __LIBRETRO__
     // [AYCDoom] a level with fewer player starts than local players
-    if (!deathmatch && LOCALGAME)
+    if (!deathmatch && (LOCALGAME || netdemo))
     {
         P_SpawnMissingPlayers();
     }

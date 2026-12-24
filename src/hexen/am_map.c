@@ -1850,6 +1850,7 @@ void AM_drawPlayers(void)
 {
     int i;
     player_t *p;
+#ifndef __LIBRETRO__
     static int their_colors[] = {
         AM_PLR1_COLOR,
         AM_PLR2_COLOR,
@@ -1860,6 +1861,7 @@ void AM_drawPlayers(void)
         AM_PLR7_COLOR,
         AM_PLR8_COLOR
     };
+#endif
     int their_color = -1;
     int color;
     mpoint_t pt; // [crispy]
@@ -1899,7 +1901,12 @@ void AM_drawPlayers(void)
         }
         if (!playeringame[i])
             continue;
+#ifdef __LIBRETRO__
+        // [AYCDoom] (and those of players 9 to 16)
+        color = LR_PlayerColor(their_color);
+#else
         color = their_colors[their_color];
+#endif
 
         pt.x = p->mo->x >> FRACTOMAPBITS;
         pt.y = p->mo->y >> FRACTOMAPBITS;
@@ -2126,7 +2133,18 @@ const char *PlayerColorText[MAXPLAYERS] = {
     "JADE:",
     "WHITE:",
     "HAZEL:",
-    "PURPLE:"
+    "PURPLE:",
+#ifdef __LIBRETRO__
+    // [AYCDoom] players 9 to 16 (their ramps in r_draw.c)
+    "ORANGE:",
+    "PINK:",
+    "BLACK:",
+    "SKY:",
+    "STEEL:",
+    "SAGE:",
+    "MAROON:",
+    "PEACH:",
+#endif
 };
 
 void AM_DrawDeathmatchStats(void)

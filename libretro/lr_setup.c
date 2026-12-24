@@ -108,26 +108,27 @@ void SetPlayerNameDefault(void)
 // and the game mode of a game started there, setup's copies of the game's
 // local_players and local_gamemode (see src/doom/d_split.h and
 // libretro/lr_split.h). A new game started from the game's main menu
-// sets them back to 1 and Co-operative. DOOM has up to 16 players and four
-// game modes; Heretic 4 and Hexen 8 players, co-operative or deathmatch;
-// Strife 8 players, deathmatch only (as its network games), with or
-// without items respawning.
+// sets them back to 1 and Co-operative. Up to 16 players in each game;
+// DOOM has four game modes; Heretic and Hexen co-operative or deathmatch;
+// Strife deathmatch only (as its network games), with or without items
+// respawning.
 //
 
-#define SETUP_MAX_LOCAL_PLAYERS \
-    (gamemission == heretic ? 4 \
-     : gamemission == hexen || gamemission == strife ? 8 : 16)
+#define SETUP_MAX_LOCAL_PLAYERS 16
 #define SETUP_LOCAL_GAMEMODES \
     (gamemission == doom ? (int) arrlen(local_gamemodes) : 2)
 
 static int setup_local_players = 1;
 static int setup_local_gamemode = 0;
 
-// Hexen: the classes of players 2 to 8 (setup's copies of the game's
-// local_class2 to local_class8; player 1's is the Class item), by default
+// Hexen: the classes of players 2 to 16 (setup's copies of the game's
+// local_class2 to local_class16; player 1's is the Class item), by default
 // Cleric, Mage, Fighter, Cleric... after player 1's Fighter.
-#define SETUP_HEXEN_PLAYERS 8
-static int setup_local_classes[SETUP_HEXEN_PLAYERS - 1] = { 1, 2, 0, 1, 2, 0, 1 };
+#define SETUP_HEXEN_PLAYERS 16
+static int setup_local_classes[SETUP_HEXEN_PLAYERS - 1] =
+{
+    1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0,
+};
 
 static const char *character_classes[] = { "Fighter", "Cleric", "Mage" };
 
@@ -143,38 +144,72 @@ static const char *strife_gamemodes[] =
     "Normal deathmatch", "Items respawn",
 };
 
-// Hexen's "Player classes" window: a class for each of players 2 to 8.
+// Hexen's "Player classes" window: a class for each of players 2 to 16,
+// in two columns (players 2 to 9, then 10 to 16); for a demo recording
+// (user_data: its number of players), its players, in one column.
+#define CLASSES_ROWS (SETUP_HEXEN_PLAYERS / 2)
+
 static void PlayerClassesWindow(TXT_UNCAST_ARG(widget), void *user_data)
 {
+    const int players = user_data != NULL ? *(const int *) user_data
+                                          : SETUP_HEXEN_PLAYERS;
+    const int columns = players - 1 > CLASSES_ROWS ? 2 : 1;
+    const int rows = (players - 1 + columns - 1) / columns;
     txt_window_t *window;
     char label[16];
-    int i;
+    int row, column, i;
 
     window = TXT_NewWindow("Player Classes");
-    TXT_SetTableColumns(window, 2);
-    TXT_SetColumnWidths(window, 10, 8);
 
-    for (i = 0; i < SETUP_HEXEN_PLAYERS - 1; i++)
+    if (columns == 2)
     {
-        if (setup_local_classes[i] < 0
-         || setup_local_classes[i] >= (int) arrlen(character_classes))
-        {
-            setup_local_classes[i] = 0;
-        }
+        TXT_SetTableColumns(window, 5);
+        TXT_SetColumnWidths(window, 10, 8, 2, 10, 8);
+    }
+    else
+    {
+        TXT_SetTableColumns(window, 2);
+        TXT_SetColumnWidths(window, 10, 8);
+    }
 
-        M_snprintf(label, sizeof(label), "Player %d", i + 2);
-        TXT_AddWidgets(window,
-                       TXT_NewLabel(label),
-                       TXT_NewDropdownList(&setup_local_classes[i],
-                                           character_classes,
-                                           arrlen(character_classes)),
-                       NULL);
+    for (row = 0; row < rows; row++)
+    {
+        for (column = 0; column < columns; column++)
+        {
+            i = column * rows + row;
+
+            if (column > 0)
+            {
+                TXT_AddWidget(window, TXT_NewStrut(2, 1));
+            }
+
+            if (i >= players - 1)
+            {
+                TXT_AddWidget(window, TXT_TABLE_EMPTY);
+                TXT_AddWidget(window, TXT_TABLE_EMPTY);
+                continue;
+            }
+
+            if (setup_local_classes[i] < 0
+             || setup_local_classes[i] >= (int) arrlen(character_classes))
+            {
+                setup_local_classes[i] = 0;
+            }
+
+            M_snprintf(label, sizeof(label), "Player %d", i + 2);
+            TXT_AddWidgets(window,
+                           TXT_NewLabel(label),
+                           TXT_NewDropdownList(&setup_local_classes[i],
+                                               character_classes,
+                                               arrlen(character_classes)),
+                           NULL);
+        }
     }
 }
 
 // The "Local players" (a number field, a spin control) and
 // "Game mode" items of the Level Warp window (Hexen: and the classes of
-// players 2 to 8).
+// players 2 to 16).
 static void AddLocalMultiplayer(txt_window_t *window)
 {
     if (setup_local_players < 1 || setup_local_players > SETUP_MAX_LOCAL_PLAYERS)
@@ -873,12 +908,16 @@ void RecordDemoMenu(TXT_UNCAST_ARG(widget), void *user_data)
                                        RECORD_GAMEMODES),
                    NULL);
 
-    // Hexen: the classes of players 2 to 8, as Level Warp's.
+    // Hexen: the classes of players 2 to 8 (those a demo can have), as
+    // Level Warp's.
     if (gamemission == hexen)
     {
+        static int record_class_players;
+
+        record_class_players = RECORD_MAX_PLAYERS;
         TXT_AddWidgets(window,
                        TXT_NewButton2("Player classes", PlayerClassesWindow,
-                                      NULL),
+                                      &record_class_players),
                        TXT_TABLE_OVERFLOW_RIGHT,
                        NULL);
     }

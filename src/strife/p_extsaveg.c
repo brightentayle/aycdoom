@@ -147,6 +147,46 @@ static void P_ReadDeathmatch (const char *key)
         deathmatch = BETWEEN(1, 2, value);
     }
 }
+
+// [AYCDoom] the things in the colors of players 9 to 16 (mobj->colorplayer)
+// that are not those players: their corpses, the rebels of their beacons
+
+static void P_WriteColorPlayer (const char *key)
+{
+    thinker_t *th;
+
+    for (th = thinkercap.next; th != &thinkercap; th = th->next)
+    {
+        const mobj_t *mo = (const mobj_t *) th;
+
+        if (th->function.acp1 == (actionf_p1) P_MobjThinker
+            && mo->player == NULL && mo->colorplayer > 0)
+        {
+            M_snprintf(line, MAX_LINE_LEN, "%s %d %d\n",
+                       key,
+                       (int) P_ThinkerToIndex(th),
+                       mo->colorplayer);
+            fputs(line, save_stream);
+        }
+    }
+}
+
+static void P_ReadColorPlayer (const char *key)
+{
+    int index, colorplayer;
+    mobj_t *mo;
+
+    if (sscanf(line, "%s %d %d\n",
+               string,
+               &index,
+               &colorplayer) == 3 &&
+        !strncmp(string, key, MAX_STRING_LEN) &&
+        (mo = (mobj_t *) P_IndexToThinker(index)) != NULL &&
+        colorplayer > VANILLA_MAXPLAYERS && colorplayer <= MAXPLAYERS)
+    {
+        mo->colorplayer = colorplayer;
+    }
+}
 #endif
 
 typedef struct
@@ -165,6 +205,7 @@ static const extsavegdata_t extsavegdata[] =
     {"flags2", P_WriteFlags2, P_ReadFlags2, 1},
 #ifdef __LIBRETRO__
     {"deathmatch", P_WriteDeathmatch, P_ReadDeathmatch, 1},
+    {"colorplayer", P_WriteColorPlayer, P_ReadColorPlayer, 1},
 #endif
 };
 

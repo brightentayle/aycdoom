@@ -1373,15 +1373,22 @@ static const struct
     { "aycdoom_mouse_accel_y",          IN_ALL },
     { "aycdoom_mouse_threshold_y",      IN_ALL },
     { "aycdoom_skin",                   IN_ALL },
-    // (the local players of each game: 16 in DOOM, 4 in Heretic, 8 in
-    // Hexen and Strife)
+    // (the local players: 16 in each game)
     { "aycdoom_skin_p2",                IN_ALL },
     { "aycdoom_skin_p3",                IN_ALL },
     { "aycdoom_skin_p4",                IN_ALL },
-    { "aycdoom_skin_p5",                IN_DOOM | IN_HEXEN | IN_STRIFE },
-    { "aycdoom_skin_p6",                IN_DOOM | IN_HEXEN | IN_STRIFE },
-    { "aycdoom_skin_p7",                IN_DOOM | IN_HEXEN | IN_STRIFE },
-    { "aycdoom_skin_p8",                IN_DOOM | IN_HEXEN | IN_STRIFE },
+    { "aycdoom_skin_p5",                IN_ALL },
+    { "aycdoom_skin_p6",                IN_ALL },
+    { "aycdoom_skin_p7",                IN_ALL },
+    { "aycdoom_skin_p8",                IN_ALL },
+    { "aycdoom_skin_p9",                IN_ALL },
+    { "aycdoom_skin_p10",               IN_ALL },
+    { "aycdoom_skin_p11",               IN_ALL },
+    { "aycdoom_skin_p12",               IN_ALL },
+    { "aycdoom_skin_p13",               IN_ALL },
+    { "aycdoom_skin_p14",               IN_ALL },
+    { "aycdoom_skin_p15",               IN_ALL },
+    { "aycdoom_skin_p16",               IN_ALL },
     { "aycdoom_split2p",                IN_ALL },
     // (Hexen's co-op players keep their keys and weapons as it is; Strife
     // has no co-op)

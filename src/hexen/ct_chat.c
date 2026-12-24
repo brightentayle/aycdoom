@@ -84,7 +84,18 @@ const char *CT_FromPlrText[MAXPLAYERS] = {
     "JADE:  ",
     "WHITE:  ",
     "HAZEL:  ",
-    "PURPLE:  "
+    "PURPLE:  ",
+#ifdef __LIBRETRO__
+    // [AYCDoom] players 9 to 16
+    "ORANGE:  ",
+    "PINK:  ",
+    "BLACK:  ",
+    "SKY:  ",
+    "STEEL:  ",
+    "SAGE:  ",
+    "MAROON:  ",
+    "PEACH:  ",
+#endif
 };
 
 char *chat_macros[10];

@@ -2068,7 +2068,9 @@ void AM_drawPlayers(void)
 
     int i;
     player_t *p;
+#ifndef __LIBRETRO__
     static int their_colors[] = { GREENKEY, YELLOWKEY, BLOODRED, BLUEKEY };
+#endif
     int their_color = -1;
     int color;
     mpoint_t pt; // [crispy]
@@ -2116,7 +2118,12 @@ void AM_drawPlayers(void)
         if (p->powers[pw_invisibility])
             color = 102;        // *close* to the automap color
         else
+#ifdef __LIBRETRO__
+            // [AYCDoom] (and those of players 5 to 16)
+            color = LR_PlayerColor(their_color);
+#else
             color = their_colors[their_color];
+#endif
 
         pt.x = p->mo->x >> FRACTOMAPBITS;
         pt.y = p->mo->y >> FRACTOMAPBITS;

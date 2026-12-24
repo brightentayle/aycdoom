@@ -40,7 +40,14 @@
 
 
 // Maximum players for Strife:
+#ifdef __LIBRETRO__
+// [AYCDoom] up to sixteen in local games; vanilla's eight in demos,
+// savegames (but those of more players) and network games
+#define MAXPLAYERS 16
+#define VANILLA_MAXPLAYERS 8
+#else
 #define MAXPLAYERS 8
+#endif
 
 // If rangecheck is undefined,
 // most parameter validation debugging code will not be compiled

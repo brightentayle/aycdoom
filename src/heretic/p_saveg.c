@@ -31,6 +31,10 @@ FILE *SaveGameFP;
 
 int vanilla_savegame_limit = 1;
 
+#ifdef __LIBRETRO__
+int sv_playerslots = VANILLA_MAXPLAYERS;
+#endif
+
 int savepage; // [crispy]
 
 //==========================================================================
@@ -443,10 +447,18 @@ static void saveg_read_player_t(player_t *str)
     str->backpack = SV_ReadLong();
 
     // signed int frags[MAXPLAYERS];
+#ifdef __LIBRETRO__
+    // [AYCDoom] the savegame's player slots (sv_playerslots)
+    for (i=0; i<MAXPLAYERS; ++i)
+    {
+        str->frags[i] = i < sv_playerslots ? SV_ReadLong() : 0;
+    }
+#else
     for (i=0; i<MAXPLAYERS; ++i)
     {
         str->frags[i] = SV_ReadLong();
     }
+#endif
 
     // weapontype_t readyweapon;
     str->readyweapon = SV_ReadLong();
@@ -612,7 +624,12 @@ static void saveg_write_player_t(player_t *str)
     SV_WriteLong(str->backpack);
 
     // signed int frags[MAXPLAYERS];
+#ifdef __LIBRETRO__
+    // [AYCDoom] the savegame's player slots (sv_playerslots)
+    for (i=0; i<sv_playerslots; ++i)
+#else
     for (i=0; i<MAXPLAYERS; ++i)
+#endif
     {
         SV_WriteLong(str->frags[i]);
     }

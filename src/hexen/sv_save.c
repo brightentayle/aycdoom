@@ -109,6 +109,11 @@ static void UnarchiveThinkers(void);
 static void ArchiveScripts(void);
 static void UnarchiveScripts(void);
 static void ArchivePlayers(void);
+#ifdef __LIBRETRO__
+// [AYCDoom] The players' records in the savegame being loaded.
+static int sv_playerslots;
+#endif
+
 static void UnarchivePlayers(void);
 static void ArchiveSounds(void);
 static void UnarchiveSounds(void);
@@ -2000,6 +2005,14 @@ void SV_SaveGame(int slot, const char *description)
     // Write version info
     memset(versionText, 0, HXS_VERSION_TEXT_LENGTH);
     M_StringCopy(versionText, HXS_VERSION_TEXT, HXS_VERSION_TEXT_LENGTH);
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local game of more players than the game's own number
+    // has all sixteen players' records (maxplayers), and says so
+    if (NUMPLAYERSLOTS > vanilla_maxplayers)
+    {
+        memcpy(versionText, HXS_XP_VERSION_TEXT, HXS_VERSION_TEXT_LENGTH);
+    }
+#endif
     SV_Write(versionText, HXS_VERSION_TEXT_LENGTH);
 
     // Place a header marker
@@ -2124,6 +2137,17 @@ void SV_LoadGame(int slot)
     {
         version_text[i] = SV_ReadByte();
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] (and the savegame of a local game of more players)
+    sv_playerslots = vanilla_maxplayers;
+
+    if (memcmp(version_text, HXS_XP_VERSION_TEXT, HXS_VERSION_TEXT_LENGTH)
+        == 0)
+    {
+        sv_playerslots = MAXPLAYERS;
+    }
+    else
+#endif
     if (strncmp(version_text, HXS_VERSION_TEXT, HXS_VERSION_TEXT_LENGTH) != 0)
     {                           // Bad version
         return;
@@ -2540,10 +2564,20 @@ static void UnarchivePlayers(void)
     int i;
 
     AssertSegment(ASEG_PLAYERS);
+#ifdef __LIBRETRO__
+    // [AYCDoom] the players of the savegame: its records (the game's own
+    // number, or sixteen), none past them; then the other records are of
+    // as many players (maxplayers)
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        playeringame[i] = i < sv_playerslots ? SV_ReadByte() : false;
+    }
+#else
     for (i = 0; i < maxplayers; i++)
     {
         playeringame[i] = SV_ReadByte();
     }
+#endif
     for (i = 0; i < maxplayers; i++)
     {
         if (!playeringame[i])

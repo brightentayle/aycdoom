@@ -713,7 +713,7 @@ byte *R_SkinClassColors(int pclass)
         return fighter_colors;
     }
 
-    return translationtables + pclass * (maxplayers - 1) * 256;
+    return translationtables + pclass * NUMTRANSLATIONS * 256;
 }
 #endif
 

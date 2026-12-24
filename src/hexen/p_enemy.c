@@ -529,6 +529,14 @@ boolean P_LookForPlayers(mobj_t * actor, boolean allaround)
     angle_t an;
     fixed_t dist;
     int consecutive_missing = 0; // for breaking infinite loop
+#ifdef __LIBRETRO__
+    // [AYCDoom] in a local game of more players than the game's own
+    // number, all sixteen players' slots (the game's own: players 1 to 4)
+    const int slotmask = NUMPLAYERSLOTS > vanilla_maxplayers ? MAXPLAYERS - 1
+                                                              : 3;
+#else
+    const int slotmask = 3;
+#endif
 
     if (!netgame && players[0].health <= 0)
     {                           // Single player game and player is dead, look for monsters
@@ -551,15 +559,15 @@ boolean P_LookForPlayers(mobj_t * actor, boolean allaround)
     // happens when (actor->lastlook - 1) & 7 equals 0, or when lastlook equals
     // 1, *not* 1 and 5 as above.
 
-    stop = (actor->lastlook - 1) & 3;
-    for (;; actor->lastlook = (actor->lastlook + 1) & 3)
+    stop = (actor->lastlook - 1) & slotmask;
+    for (;; actor->lastlook = (actor->lastlook + 1) & slotmask)
     {
         if (!playeringame[actor->lastlook])
         {
             // Break the vanilla infinite loop here. It can occur if there are
             // > 4 players and players 0 - 3 all quit the game. Error out
             // instead.
-            if (consecutive_missing == 4)
+            if (consecutive_missing == slotmask + 1)
             {
                 I_Error("P_LookForPlayers: No player 1 - 4.\n");
             }

@@ -670,7 +670,12 @@ P_SpawnMobj
     //if (gameskill != sk_nightmare)
     mobj->reactiontime = info->reactiontime;
     
+#ifdef __LIBRETRO__
+    // [AYCDoom] (vanilla's eight, all sixteen with players 9 to 16)
+    mobj->lastlook = P_Random () % NUMPLAYERSLOTS;
+#else
     mobj->lastlook = P_Random () % MAXPLAYERS;
+#endif
     // do not set the state with P_SetMobjState,
     // because action routines can not be called yet
     st = &states[info->spawnstate];
@@ -891,6 +896,12 @@ void P_SpawnPlayer(mapthing_t* mthing)
     mobj    = P_SpawnMobj (x,y,z, MT_PLAYER);
 
     // set color translations for player sprites
+#ifdef __LIBRETRO__
+    // [AYCDoom] (players 9 to 16: by mobj->colorplayer)
+    if (mthing->type > VANILLA_MAXPLAYERS)
+        mobj->colorplayer = mthing->type;
+    else
+#endif
     if(mthing->type > 1)
         mobj->flags |= (mthing->type-1)<<MF_TRANSSHIFT;
 

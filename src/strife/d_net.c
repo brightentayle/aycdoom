@@ -151,6 +151,10 @@ static void LoadGameSettings(net_gamesettings_t *settings)
 // Save the game settings from global variables to the specified
 // game settings structure.
 
+#if MAXPLAYERS > LOOP_MAXPLAYERS
+#error "The tic data (d_loop.c) must hold every player"
+#endif
+
 static void SaveGameSettings(net_gamesettings_t *settings)
 {
     // Fill in game settings structure with appropriate parameters
@@ -175,7 +179,12 @@ static void SaveGameSettings(net_gamesettings_t *settings)
 static void InitConnectData(net_connect_data_t *connect_data)
 {
     connect_data->drone = false;
+#ifdef __LIBRETRO__
+    // [AYCDoom] (a network game's players, as many as vanilla's)
+    connect_data->max_players = MIN(MAXPLAYERS, NET_MAXPLAYERS);
+#else
     connect_data->max_players = MAXPLAYERS;
+#endif
 
     //!
     // @category net

@@ -77,7 +77,12 @@
 char *chat_macros[10];
 
 // villsa [STRIFE]
+#ifdef __LIBRETRO__
+// [AYCDoom] (and players 9 to 16)
+char player_names[MAXPLAYERS][16] =
+#else
 char player_names[8][16] =
+#endif
 {
     "1: ",
     "2: ",
@@ -86,7 +91,17 @@ char player_names[8][16] =
     "5: ",
     "6: ",
     "7: ",
-    "8: "
+    "8: ",
+#ifdef __LIBRETRO__
+    "9: ",
+    "10: ",
+    "11: ",
+    "12: ",
+    "13: ",
+    "14: ",
+    "15: ",
+    "16: ",
+#endif
 };
 
 char                    chat_char; // remove later.
@@ -832,12 +847,18 @@ boolean HU_Responder(event_t *ev)
             {
                 // [STRIFE]: check for player-specific message;
                 // slightly different than vanilla, to allow keys to be customized
-                for(i = 0; i < MAXPLAYERS; i++)
+#ifdef __LIBRETRO__
+                // [AYCDoom] (the keys of players 1 to 8)
+#define MSGPLAYERS MIN(MAXPLAYERS, (int) arrlen(key_multi_msgplayer))
+#else
+#define MSGPLAYERS MAXPLAYERS
+#endif
+                for(i = 0; i < MSGPLAYERS; i++)
                 {
                     if (ev->data1 == key_multi_msgplayer[i])
                         break;
                 }
-                if(i < MAXPLAYERS)
+                if(i < MSGPLAYERS)
                 {
                     // talking to self?
                     if(i == consoleplayer)

@@ -1813,7 +1813,9 @@ void AM_drawPlayers(void)
     int		i;
     player_t*	p;
     // villsa [STRIFE] updated array
+#ifndef __LIBRETRO__
     static int 	their_colors[] = { 0x80, 0x40, 0xB0, 0x10, 0x30, 0x50, 0xA0, 0x60, 0x90 };
+#endif
     int		their_color = -1;
     int		color;
     mpoint_t	pt;
@@ -1867,7 +1869,12 @@ void AM_drawPlayers(void)
 	if(p->powers[pw_invisibility])
 	    color = 27; // *close* to black
 	else
+#ifdef __LIBRETRO__
+	    // [AYCDoom] (and those of players 9 to 16)
+	    color = LR_PlayerColor(their_color);
+#else
 	    color = their_colors[their_color];
+#endif
 	
 	// [crispy] interpolate other player arrows
 	if (crispy->uncapped && leveltime > oldleveltime)

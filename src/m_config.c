@@ -2745,6 +2745,78 @@ static default_t extra_defaults_list[] =
     //
 
     CONFIG_VARIABLE_INT(local_class8),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 9 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class9),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 10 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class10),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 11 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class11),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 12 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class12),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 13 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class13),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 14 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class14),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 15 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class15),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 16 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class16),
 #endif
 };
 

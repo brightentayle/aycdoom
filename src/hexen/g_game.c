@@ -1278,11 +1278,13 @@ int local_players = 1;
 int local_gamemode = 0;
 int localplayers = 1;
 
-// Setup's classes of players 2 to 8 (local_class2 to local_class8 in the
+// Setup's classes of players 2 to 16 (local_class2 to local_class16 in the
 // configuration file): the Cleric, the Mage, the Fighter, and round again.
 int local_classes[MAXPLAYERS] = {
     PCLASS_FIGHTER, PCLASS_CLERIC, PCLASS_MAGE, PCLASS_FIGHTER,
     PCLASS_CLERIC, PCLASS_MAGE, PCLASS_FIGHTER, PCLASS_CLERIC,
+    PCLASS_MAGE, PCLASS_FIGHTER, PCLASS_CLERIC, PCLASS_MAGE,
+    PCLASS_FIGHTER, PCLASS_CLERIC, PCLASS_MAGE, PCLASS_FIGHTER,
 };
 
 // The inventory bar of each local player after player 1: open, and the
@@ -1750,7 +1752,7 @@ void G_SetLocalPlayers(int numplayers, int gamemode)
 {
     int i;
 
-    localplayers = BETWEEN(1, maxplayers, numplayers);
+    localplayers = BETWEEN(1, MAXPLAYERS, numplayers);
     netgame = LOCALGAME;
     deathmatch = netgame ? BETWEEN(0, 1, gamemode) : 0;
 
@@ -1775,7 +1777,7 @@ void G_SetLocalPlayersFromSave(void)
 {
     int numplayers = 1;
 
-    while (numplayers < maxplayers && playeringame[numplayers])
+    while (numplayers < MAXPLAYERS && playeringame[numplayers])
     {
         numplayers++;
     }
@@ -2525,10 +2527,43 @@ boolean G_CheckSpot(int playernum, mapthing_t * mthing)
 ====================
 */
 
+#ifdef __LIBRETRO__
+// [AYCDoom] A local game with no room at the spots the game tries (not
+// while recording a demo, for the demo's sake): a free deathmatch start,
+// then a spot next to a player (lr_split.c).
+static boolean G_LocalSpot(int playernum, mapthing_t *spot)
+{
+    const int selections = deathmatch_p - deathmatchstarts;
+    int i;
+
+    if (!LOCALGAME || demorecording)
+    {
+        return false;
+    }
+
+    for (i = 0; i < selections; i++)
+    {
+        *spot = deathmatchstarts[(playernum + i) % selections];
+
+        if (G_CheckSpot(playernum, spot))
+        {
+            spot->type = playernum + 1;
+            return true;
+        }
+    }
+
+    return LR_FindSpotNextToPlayers(playernum, spot)
+        && G_CheckSpot(playernum, spot);
+}
+#endif
+
 void G_DeathMatchSpawnPlayer(int playernum)
 {
     int i, j;
     int selections;
+#ifdef __LIBRETRO__
+    mapthing_t spot;
+#endif
 
     selections = deathmatch_p - deathmatchstarts;
 
@@ -2536,7 +2571,12 @@ void G_DeathMatchSpawnPlayer(int playernum)
     //if (selections < 8)
     //      I_Error ("Only %i deathmatch spots, 8 required", selections);
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] (a local game's level with none, P_LoadThings)
+    for (j = 0; j < 20 && selections > 0; j++)
+#else
     for (j = 0; j < 20; j++)
+#endif
     {
         i = P_Random() % selections;
         if (G_CheckSpot(playernum, &deathmatchstarts[i]))
@@ -2546,6 +2586,25 @@ void G_DeathMatchSpawnPlayer(int playernum)
             return;
         }
     }
+
+#ifdef __LIBRETRO__
+    if (G_LocalSpot(playernum, &spot))
+    {
+        P_SpawnPlayer(&spot);
+        return;
+    }
+
+    // (a player with no start of their own: a deathmatch start, or player
+    // 1's start)
+    if (playerstarts[0][playernum].type == 0)
+    {
+        spot = selections > 0 ? deathmatchstarts[playernum % selections]
+                              : playerstarts[0][0];
+        spot.type = playernum + 1;
+        P_SpawnPlayer(&spot);
+        return;
+    }
+#endif
 
 // no good spot, so the player will probably get stuck
     P_SpawnPlayer(&playerstarts[0][playernum]);
@@ -2611,6 +2670,14 @@ void G_DoReborn(int playernum)
             // Try to spawn at one of the other player start spots
             for (i = 0; i < maxplayers; i++)
             {
+#ifdef __LIBRETRO__
+                // [AYCDoom] (the starts there are: none of players 9 to
+                // 16 who are not in the game)
+                if (playerstarts[RebornPosition][i].type == 0)
+                {
+                    continue;
+                }
+#endif
                 if (G_CheckSpot(playernum, &playerstarts[RebornPosition][i]))
                 {               // Found an open start spot
 
@@ -2627,6 +2694,19 @@ void G_DoReborn(int playernum)
             }
         }
 
+#ifdef __LIBRETRO__
+        // [AYCDoom] a local game: a free spot, if there is one
+        if (foundSpot == false)
+        {
+            mapthing_t spot;
+
+            if (G_LocalSpot(playernum, &spot))
+            {
+                P_SpawnPlayer(&spot);
+                foundSpot = true;
+            }
+        }
+#endif
         if (foundSpot == false)
         {                       // Player's going to be inside something
             P_SpawnPlayer(&playerstarts[RebornPosition][playernum]);
@@ -3368,7 +3448,12 @@ void G_RecordDemo(skill_t skill, int numplayers, int episode, int map,
     demo_p++;
     *demo_p++ = PlayerClass[0];
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] (the game's own number of players)
+    for (i = 1; i < vanilla_maxplayers; i++)
+#else
     for (i = 1; i < maxplayers; i++)
+#endif
     {
         *demo_p++ = playeringame[i];
         *demo_p++ = PlayerClass[i];
@@ -3444,7 +3529,7 @@ void G_LibretroRecordDemo(int skill, int episode, int map, int numplayers,
     fraglimit = 0;
     crispy->fast = false;
     CheckCrispySingleplayer(false);
-    G_SetLocalPlayers(BETWEEN(1, maxplayers, numplayers), gamemode);
+    G_SetLocalPlayers(BETWEEN(1, vanilla_maxplayers, numplayers), gamemode);
     SB_SetClassData();
     SB_state = -1;
     G_StartNewInit();
@@ -3486,7 +3571,7 @@ void G_DoPlayDemo(void)
         demo_play_end = demobuffer + demo_file_length;
         demo_is_file = true;
 
-        if (demo_file_length < 3 + 2 * maxplayers)
+        if (demo_file_length < 3 + 2 * vanilla_maxplayers)
         {
             LR_ShowMessage("This demo is too short for this version of "
                            "Hexen.", 300);
@@ -3506,7 +3591,7 @@ void G_DoPlayDemo(void)
     // ("critical"), and the tic size its own header says (not that of a
     // longtics demo before it).
     lumpnum = W_CheckNumForName(defdemoname);
-    if (lumpnum < 0 || W_LumpLength(lumpnum) < 3 + 2 * maxplayers)
+    if (lumpnum < 0 || W_LumpLength(lumpnum) < 3 + 2 * vanilla_maxplayers)
     {
         H2_AdvanceDemo();
         return;
@@ -3562,7 +3647,17 @@ void G_DoPlayDemo(void)
 #undef D_NonVanillaPlayback
 #endif
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] the game's own number of players (none past them)
+    for (i = vanilla_maxplayers; i < MAXPLAYERS; i++)
+    {
+        playeringame[i] = false;
+    }
+
+    for (i = 0; i < vanilla_maxplayers; i++)
+#else
     for (i = 0; i < maxplayers; i++)
+#endif
     {
         playeringame[i] = (*demo_p++) != 0;
         PlayerClass[i] = *demo_p++;
@@ -3843,7 +3938,17 @@ void G_TimeDemo(char *name)
     respawnparm |= (*demo_p & DEMOHEADER_RESPAWN) != 0;
     nomonsters  |= (*demo_p & DEMOHEADER_NOMONSTERS) != 0;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] the game's own number of players (none past them)
+    for (i = vanilla_maxplayers; i < MAXPLAYERS; i++)
+    {
+        playeringame[i] = false;
+    }
+
+    for (i = 0; i < vanilla_maxplayers; i++)
+#else
     for (i = 0; i < maxplayers; i++)
+#endif
     {
         playeringame[i] = (*demo_p++) != 0;
         PlayerClass[i] = *demo_p++;

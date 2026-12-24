@@ -99,22 +99,8 @@ mapthing_t playerstarts[MAX_PLAYER_STARTS][MAXPLAYERS];
 #ifdef __LIBRETRO__
 void P_SpawnPlayer(mapthing_t *mthing);
 
-// [AYCDoom] A spot where a player can stand (no wall or thing there).
-static boolean SpotFree(const mapthing_t *spot)
-{
-    const fixed_t x = spot->x << FRACBITS;
-    const fixed_t y = spot->y << FRACBITS;
-    mobj_t *const mo = P_SpawnMobj(x, y, ONFLOORZ, MT_PLAYER_FIGHTER);
-    boolean free;
-
-    mo->flags2 &= ~MF2_PASSMOBJ;
-    free = P_CheckPosition(mo, x, y);
-    P_RemoveMobj(mo);
-
-    return free;
-}
-
-// [AYCDoom] Another player's start of the group is there already.
+// [AYCDoom] Another player's start of the group is there already (or so
+// near that the two would stand in each other).
 static boolean SpotTaken(int group, const mapthing_t *spot)
 {
     int i;
@@ -123,7 +109,8 @@ static boolean SpotTaken(int group, const mapthing_t *spot)
     {
         const mapthing_t *const start = &playerstarts[group][i];
 
-        if (start->type != 0 && start->x == spot->x && start->y == spot->y)
+        if (start->type != 0 && abs(start->x - spot->x) < 33
+                             && abs(start->y - spot->y) < 33)
         {
             return true;
         }
@@ -134,23 +121,20 @@ static boolean SpotTaken(int group, const mapthing_t *spot)
 
 //
 // [AYCDoom] A local co-operative game on a level with fewer player starts
-// than players (a PWAD's): in each group of starts (the level's start,
-// those its hub's other levels enter it by), the players without one
-// start on a free deathmatch start (the level's start only) or next to
-// player 1, and respawn there (their start from then on). Those of the
-// level's start are spawned.
+// than players (a PWAD's, or one of more players than the game's): in
+// each group of starts (the level's start, those its hub's other levels
+// enter it by), the players without one start next to the start of player
+// 1, or of another player before them where there is no room (a spot they
+// can walk to), else on a free deathmatch start (the level's start only),
+// and respawn there (their start from then on). Those of the level's
+// start are spawned.
 //
 extern boolean netdemo;
 void G_NotVanillaInDemo(const char *what);
 
 static void P_SpawnMissingPlayers(void)
 {
-    static const int offsets[][2] = {
-        { 48, 0 }, { -48, 0 }, { 0, 48 }, { 0, -48 },
-        { 48, 48 }, { -48, 48 }, { 48, -48 }, { -48, -48 },
-        { 96, 0 }, { -96, 0 }, { 0, 96 }, { 0, -96 },
-    };
-    int group, i;
+    int group, i, j;
 
     for (group = 0; group < MAX_PLAYER_STARTS; group++)
     {
@@ -159,7 +143,7 @@ static void P_SpawnMissingPlayers(void)
             continue;
         }
 
-        for (i = 1; i < maxplayers; i++)
+        for (i = 1; i < MAXPLAYERS; i++)
         {
             mapthing_t spot;
             mapthing_t *s;
@@ -171,23 +155,34 @@ static void P_SpawnMissingPlayers(void)
                 continue;
             }
 
+            for (j = 0; j < i && !found; j++)
+            {
+                const mapthing_t *const base = &playerstarts[group][j];
+                fixed_t z;
+
+                if (base->type == 0)
+                {
+                    continue;
+                }
+
+                z = R_PointInSubsector(base->x << FRACBITS,
+                                       base->y << FRACBITS)->sector->floorheight;
+
+                for (k = 0; !found && LR_SpotNear(base, z, k, &spot); k++)
+                {
+                    found = spot.type != 0 && !SpotTaken(group, &spot);
+                }
+            }
+
             for (s = deathmatchstarts; group == 0 && s < deathmatch_p && !found;
                  s++)
             {
-                if (!SpotTaken(group, s) && SpotFree(s))
+                if (!SpotTaken(group, s) && LR_SpotFree(s))
                 {
                     spot = *s;
                     spot.arg1 = group;
                     found = true;
                 }
-            }
-
-            for (k = 0; k < arrlen(offsets) && !found; k++)
-            {
-                spot = playerstarts[group][0];
-                spot.x += offsets[k][0];
-                spot.y += offsets[k][1];
-                found = !SpotTaken(group, &spot) && SpotFree(&spot);
             }
 
             if (!found)
@@ -605,6 +600,16 @@ void P_LoadThings(int lump)
         playerCount += playeringame[i];
     }
     deathSpotsCount = deathmatch_p - deathmatchstarts;
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local game (or a demo of one) on a level with fewer: the
+    // players without one start next to the others (G_DeathMatchSpawnPlayer)
+    if (deathSpotsCount < playerCount && (LOCALGAME || netdemo))
+    {
+        G_NotVanillaInDemo("fewer deathmatch starts than players (vanilla "
+                           "Hexen stops with an error)");
+    }
+    else
+#endif
     if (deathSpotsCount < playerCount)
     {
         I_Error("P_LoadThings: Player count (%d) exceeds deathmatch "

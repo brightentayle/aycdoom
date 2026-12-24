@@ -25,6 +25,9 @@
 #include "v_video.h"
 #include "i_swap.h"
 #include "am_map.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h"
+#endif
 
 
 // MACROS ------------------------------------------------------------------
@@ -455,6 +458,42 @@ static void DrDeathTally(void)
     boolean bold;
     static boolean showTotals;
     int temp;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] More players' slots than the tally's eight (a local game
+    // of more players than the game's own number): the players as boxes
+    // of their colors, the frags in the small font, the labels in text
+    if (NUMPLAYERSLOTS > VANILLA_MAXPLAYERS)
+    {
+        static const char killers[] = "KILLERS";
+        const int totalx = 294;
+
+        MN_DrTextB("VICTIMS", 160 - MN_TextBWidth("VICTIMS") / 2, 3);
+        MN_DrTextA("TOTAL", totalx - MN_TextAWidth("TOTAL") / 2, 26);
+
+        for (i = 0; killers[i] != '\0'; i++)
+        {
+            char letter[2] = { killers[i], '\0' };
+
+            MN_DrTextA(letter, 10, 80 + 9 * i);
+        }
+
+        if (intertime < TALLY_EFFECT_TICKS)
+        {
+            showTotals = false;
+        }
+        else if (!showTotals)
+        {
+            showTotals = true;
+            S_StartSound(NULL, SFX_PLATFORM_STOP);
+        }
+
+        LR_DrawDeathTally(26, 46, 268, 196, totalx,
+                          showTotals ? totalFrags : NULL, slaughterboy,
+                          (intertime & 16) == 0);
+        return;
+    }
+#endif
 
     V_DrawPatch(TALLY_TOP_X, TALLY_TOP_Y,
                 W_CacheLumpName("tallytop", PU_CACHE));

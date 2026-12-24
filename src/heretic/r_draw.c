@@ -336,6 +336,48 @@ void R_DrawTranslatedTLColumn(void)
 //
 //--------------------------------------------------------------------------
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The colors of players 5 to 16, which vanilla Heretic does not
+// have: player 1's green ramp (225 to 240, dark to light) mapped to these
+// colors of the palette, dark to light as well. Their automap arrows are
+// in am_map.c (their_colors).
+static const byte extra_player_ramps[MAXPLAYERS - VANILLA_MAXPLAYERS][16] =
+{
+    // 5: gray (the middle grays)
+    { 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 },
+    // 6: brown (the darker browns)
+    { 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81 },
+    // 7: purple (the purples, up to magenta)
+    { 169, 169, 170, 170, 171, 171, 172, 172,
+      173, 173, 174, 174, 175, 175, 175, 176 },
+    // 8: white (the light grays)
+    { 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35 },
+    // 9: orange (the dark oranges, then the fire's)
+    { 111, 112, 113, 115, 117, 118, 137, 138,
+      139, 246, 245, 140, 244, 244, 243, 243 },
+    // 10: pink (bright reds, then the light reds)
+    { 152, 154, 156, 158, 160, 161, 161, 162,
+      162, 163, 163, 164, 164, 165, 166, 167 },
+    // 11: lime (the greens)
+    { 209, 210, 211, 212, 213, 214, 215, 216,
+      217, 218, 219, 220, 221, 222, 223, 224 },
+    // 12: black (the darkest grays)
+    { 0, 0, 0, 1, 2, 2, 3, 3, 4, 4, 5, 6, 7, 8, 9, 10 },
+    // 13: sky (the lighter blues)
+    { 196, 197, 198, 199, 199, 200, 200, 201,
+      201, 202, 202, 203, 203, 204, 205, 206 },
+    // 14: tan (the yellowish browns)
+    { 95, 96, 97, 98, 99, 100, 101, 102,
+      103, 104, 105, 106, 107, 108, 109, 110 },
+    // 15: violet (the blue purples)
+    { 177, 177, 178, 178, 179, 179, 180, 180,
+      181, 181, 182, 182, 183, 183, 184, 184 },
+    // 16: navy (the darker blues)
+    { 185, 186, 187, 188, 189, 190, 190, 191,
+      191, 192, 192, 193, 193, 194, 195, 196 },
+};
+#endif
+
 void R_InitTranslationTables(void)
 {
     int i;
@@ -347,7 +389,12 @@ void R_InitTranslationTables(void)
 #endif
 
     // Allocate translation tables
+#ifdef __LIBRETRO__
+    // [AYCDoom] the colors of players 2 to 16
+    translationtables = Z_Malloc(256 * (MAXPLAYERS - 1), PU_STATIC, 0);
+#else
     translationtables = Z_Malloc(256 * 3, PU_STATIC, 0);
+#endif
 
     // Fill out the translation tables
     for (i = 0; i < 256; i++)
@@ -363,6 +410,18 @@ void R_InitTranslationTables(void)
             translationtables[i] = translationtables[i + 256]
                 = translationtables[i + 512] = i;
         }
+#ifdef __LIBRETRO__
+        {
+            int j;
+
+            for (j = 0; j < MAXPLAYERS - VANILLA_MAXPLAYERS; j++)
+            {
+                translationtables[i + 256 * (VANILLA_MAXPLAYERS - 1 + j)]
+                    = i >= 225 && i <= 240 ? extra_player_ramps[j][i - 225]
+                                           : i;
+            }
+        }
+#endif
     }
 }
 

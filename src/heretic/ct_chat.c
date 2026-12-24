@@ -76,6 +76,12 @@ const char *CT_FromPlrText[MAXPLAYERS] = {
     "YELLOW:  ",
     "RED:  ",
     "BLUE:  "
+#ifdef __LIBRETRO__
+    // [AYCDoom] players 5 to 16 (r_draw.c)
+    , "GRAY:  ", "BROWN:  ", "PURPLE:  ", "WHITE:  ", "ORANGE:  ",
+    "PINK:  ", "LIME:  ", "BLACK:  ", "SKY:  ", "TAN:  ", "VIOLET:  ",
+    "NAVY:  "
+#endif
 };
 
 char *chat_macros[10];

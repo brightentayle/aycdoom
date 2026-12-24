@@ -342,6 +342,13 @@ typedef struct mobj_s
     fixed_t		oldz;
     angle_t		oldangle;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] The player (1 to 16) whose color players 9 to 16 and their
+    // bodies are drawn in (the flags have room for those of players 2 to
+    // 8 only: MF_TRANSLATION), 0 for none.
+    int                 colorplayer;
+#endif
+
 } mobj_t;
 
 // haleyjd [STRIFE] Exported

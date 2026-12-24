@@ -64,6 +64,10 @@ static void PlayerQuitGame(player_t *player)
     }
 }
 
+#if MAXPLAYERS > LOOP_MAXPLAYERS
+#error "The tic data (d_loop.c) must hold every player"
+#endif
+
 static void RunTic(ticcmd_t *cmds, boolean *ingame)
 {
     unsigned int i;
@@ -126,7 +130,18 @@ static void LoadGameSettings(net_gamesettings_t *settings)
                "because there is a client recording a Vanilla demo.\n");
     }
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] (the game's own number of players: no more in a network
+    // game)
+    for (i = vanilla_maxplayers; i < MAXPLAYERS; ++i)
+    {
+        playeringame[i] = false;
+    }
+
+    for (i=0; i<vanilla_maxplayers; ++i)
+#else
     for (i=0; i<maxplayers; ++i)
+#endif
     {
         playeringame[i] = i < settings->num_players;
         PlayerClass[i] = settings->player_classes[i];
@@ -184,7 +199,11 @@ static void InitConnectData(net_connect_data_t *connect_data)
                              && !M_ParmExists("-longtics");
 
     connect_data->drone = false;
+#ifdef __LIBRETRO__
+    connect_data->max_players = MIN(vanilla_maxplayers, NET_MAXPLAYERS);
+#else
     connect_data->max_players = maxplayers;
+#endif
 
     //!
     // @category net

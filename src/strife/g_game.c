@@ -1412,11 +1412,14 @@ void P_SpawnPlayer(mapthing_t *mthing);
 // A local deathmatch on a map with fewer than the four deathmatch starts
 // a network game needs (as most of Strife's maps): the players spawn at
 // the deathmatch starts and the player starts there are, a free one at
-// random if there is one.
+// random if there is one, else the first one free in turn, else (not
+// while recording a demo, for the demo's sake) a spot next to another
+// player (lr_split.c).
 static void G_LocalDeathMatchSpawnPlayer(int playernum)
 {
     mapthing_t *spots[MAX_DM_STARTS + MAXPLAYERS];
     mapthing_t *spot = NULL;
+    mapthing_t near;
     int numspots = 0;
     int i, j;
 
@@ -1459,6 +1462,14 @@ static void G_LocalDeathMatchSpawnPlayer(int playernum)
             {
                 break;
             }
+        }
+
+        if (i == numspots && LOCALGAME && !demorecording
+         && LR_FindSpotNextToPlayers(playernum, &near)
+         && G_CheckSpot(playernum, &near))
+        {
+            P_SpawnPlayer(&near);
+            return;
         }
     }
 
@@ -3465,7 +3476,12 @@ void G_BeginRecording (void)
     *demo_p++ = nomonsters;
     *demo_p++ = consoleplayer;
  
+#ifdef __LIBRETRO__
+    // [AYCDoom] (vanilla's eight players)
+    for (i=0 ; i<VANILLA_MAXPLAYERS ; i++) 
+#else
     for (i=0 ; i<MAXPLAYERS ; i++) 
+#endif
         *demo_p++ = playeringame[i]; 
 } 
 
@@ -3504,7 +3520,7 @@ void G_LibretroRecordDemo (int skill, int episode, int map, int numplayers,
     level_timelimit = 0;
     fraglimit = 0;
     CheckCrispySingleplayer(false);
-    G_SetLocalPlayers(BETWEEN(1, MAXPLAYERS, numplayers), gamemode);
+    G_SetLocalPlayers(BETWEEN(1, VANILLA_MAXPLAYERS, numplayers), gamemode);
     ClearTmp();
     G_RecordNewDemo(skill, map);
 }
@@ -3575,7 +3591,7 @@ void G_DoPlayDemo (void)
         demo_play_end = demobuffer + demo_file_length;
         demo_is_file = true;
 
-        if (demo_file_length < 8 + MAXPLAYERS)
+        if (demo_file_length < 8 + VANILLA_MAXPLAYERS)
         {
             LR_ShowMessage("This demo is too short for Strife.", 300);
             demoplayback = true;
@@ -3590,7 +3606,7 @@ void G_DoPlayDemo (void)
     {
         const int lumpnum = W_CheckNumForName(defdemoname);
 
-        if (lumpnum < 0 || W_LumpLength(lumpnum) < 8 + MAXPLAYERS)
+        if (lumpnum < 0 || W_LumpLength(lumpnum) < 8 + VANILLA_MAXPLAYERS)
         {
             D_AdvanceDemo();
             return;
@@ -3666,8 +3682,14 @@ void G_DoPlayDemo (void)
     nomonsters = *demo_p++;
     consoleplayer = *demo_p++;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] vanilla's eight players (none past them)
+    for (i=0 ; i<MAXPLAYERS ; i++) 
+        playeringame[i] = i < VANILLA_MAXPLAYERS && *demo_p++; 
+#else
     for (i=0 ; i<MAXPLAYERS ; i++) 
         playeringame[i] = *demo_p++; 
+#endif
 
     //!
     // @category demo

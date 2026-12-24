@@ -418,7 +418,11 @@ R_DrawVisSprite
     fixed_t             frac;
     patch_t*            patch;
     int                 clip;   // villsa [STRIFE]
+#ifdef __LIBRETRO__
+    unsigned int        translation;    // [AYCDoom] (up to 15 << 28)
+#else
     int                 translation;    // villsa [STRIFE]
+#endif
 
     patch = W_CacheLumpNum (vis->patch+firstspritelump, PU_CACHE);
 
@@ -427,6 +431,15 @@ R_DrawVisSprite
     // villsa [STRIFE]
     // haleyjd 09/06/10: updated MF_TRANSLATION for Strife
     translation = vis->mobjflags & MF_TRANSLATION;
+#ifdef __LIBRETRO__
+    // [AYCDoom] players 9 to 16: their tables after vanilla's seven
+    // (r_draw.c), as a translation past those of the flags
+    if (!translation && vis->colorplayer > VANILLA_MAXPLAYERS
+     && vis->colorplayer <= MAXPLAYERS)
+    {
+        translation = (unsigned int) (vis->colorplayer - 1) << MF_TRANSSHIFT;
+    }
+#endif
     
     // villsa [STRIFE] unused
     /*if (!dc_colormap)
@@ -648,6 +661,9 @@ void R_ProjectSprite (mobj_t* thing)
     vis = R_NewVisSprite ();
     vis->mobjflags = thing->flags;
     vis->mobjflags2 = thing->flags2;
+#ifdef __LIBRETRO__
+    vis->colorplayer = thing->colorplayer;
+#endif
     vis->scale = xscale<<detailshift;
     vis->gx = interpx;
     vis->gy = interpy;
@@ -823,6 +839,9 @@ void R_DrawPSprite (pspdef_t* psp, psprnum_t psprnum) // [crispy] read psprnum
     vis = &avis;
     vis->mobjflags = 0;
     vis->mobjflags2 = 0;
+#ifdef __LIBRETRO__
+    vis->colorplayer = 0;
+#endif
     vis->x1 = x1 < 0 ? 0 : x1;
     vis->x2 = x2 >= viewwidth ? viewwidth-1 : x2;	
     vis->scale = pspritescale<<detailshift;

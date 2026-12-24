@@ -410,6 +410,9 @@ typedef struct vissprite_s
    
     int			mobjflags;
     int			mobjflags2; // [crispy]
+#ifdef __LIBRETRO__
+    int			colorplayer; // [AYCDoom] mobj_t's
+#endif
 
 #ifdef CRISPY_TRUECOLOR
     const pixel_t	(*blendfunc)(const pixel_t fg, const pixel_t bg);

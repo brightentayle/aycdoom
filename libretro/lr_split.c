@@ -123,6 +123,307 @@ boolean LR_LevelLimitReached(void)
     return false;
 }
 
+//
+// The players' colors, and the tallies of more players than the game's
+// intermission has room for
+//
+
+// On the automap and in the tallies: the game's own (am_map.c), then
+// those of the players it does not have (their ramps in r_draw.c).
+static const byte player_colors[MAXPLAYERS] =
+{
+#if defined(LR_ENGINE_HERETIC)
+    // green, yellow, red, blue; gray, brown, purple, white, orange, pink,
+    // lime, black, sky, tan, violet, navy
+    220, 144, 150, 197,
+    18, 79, 173, 35, 244, 165, 224, 0, 203, 108, 181, 192
+#elif defined(LR_ENGINE_HEXEN)
+    // blue, red, yellow, green, jade, white, hazel, purple; orange, pink,
+    // black, sky, steel, sage, maroon, peach
+    157, 177, 137, 198, 215, 32, 106, 234,
+    207, 184, 0, 221, 77, 46, 170, 117
+#else
+    // Strife's (the seventh as its automap has it), then blue, white,
+    // peach, orange, black (a dark gray on the black automap), sky,
+    // brown, sage
+    0x80, 0x40, 0xb0, 0x10, 0x30, 0x50, 0xa0, 0x60,
+    114, 1, 164, 230, 22, 249, 200, 36
+#endif
+};
+
+int LR_PlayerColor(int playernum)
+{
+    return playernum >= 0 && playernum < MAXPLAYERS ? player_colors[playernum]
+                                                    : player_colors[0];
+}
+
+void LR_DrawColorBox(int x, int y, int w, int h, int color)
+{
+    const int x1 = MAX(0, (x + WIDESCREENDELTA) << crispy->hires);
+    const int y1 = MAX(0, y << crispy->hires);
+    const int x2 = MIN(SCREENWIDTH, (x + w + WIDESCREENDELTA) << crispy->hires);
+    const int y2 = MIN(SCREENHEIGHT, (y + h) << crispy->hires);
+
+    if (x2 > x1 && y2 > y1)
+    {
+#ifdef CRISPY_TRUECOLOR
+        V_DrawFilledBox(x1, y1, x2 - x1, y2 - y1, pal_color[color]);
+#else
+        V_DrawFilledBox(x1, y1, x2 - x1, y2 - y1, color);
+#endif
+    }
+}
+
+#if defined(LR_ENGINE_HERETIC) || defined(LR_ENGINE_HEXEN)
+// The players in the game, in *list; their number.
+static int TallyPlayers(int *list)
+{
+    int i, n = 0;
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        if (playeringame[i])
+        {
+            list[n++] = i;
+        }
+    }
+
+    return n;
+}
+
+int LR_TallyPlayers(void)
+{
+    int list[MAXPLAYERS];
+
+    return TallyPlayers(list);
+}
+
+// A number centred on x, in the small font.
+static void TallyNumber(int val, int x, int y)
+{
+    char buf[12];
+
+    M_snprintf(buf, sizeof(buf), "%d", val);
+    MN_DrTextA(buf, x - MN_TextAWidth(buf) / 2, y);
+}
+
+#define TALLY_BOX 6
+
+void LR_DrawDeathTally(int top, int left, int right, int bottom, int totalx,
+                       const int *totals, unsigned int winners,
+                       boolean blink)
+{
+    int list[MAXPLAYERS];
+    const int n = TallyPlayers(list);
+    const int rows_top = top + TALLY_BOX + 3;
+    int dx, dy, x0, i, j;
+
+    if (n == 0)
+    {
+        return;
+    }
+
+    dx = n > 1 ? MIN(40, (right - left) / (n - 1)) : 0;
+    dy = MIN(24, (bottom - rows_top) / n);
+    x0 = (left + right) / 2 - dx * (n - 1) / 2;
+
+    // the victims across the top, the killers down the left
+    for (j = 0; j < n; j++)
+    {
+        LR_DrawColorBox(x0 + j * dx - TALLY_BOX / 2, top, TALLY_BOX,
+                        TALLY_BOX, LR_PlayerColor(list[j]));
+    }
+
+    for (i = 0; i < n; i++)
+    {
+        const int y = rows_top + i * dy;
+        const player_t *const p = &players[list[i]];
+
+        LR_DrawColorBox(x0 - MAX(dx, 14) - TALLY_BOX / 2,
+                        y + (dy > 8 ? 1 : 0), TALLY_BOX, TALLY_BOX,
+                        LR_PlayerColor(list[i]));
+
+        for (j = 0; j < n; j++)
+        {
+            TallyNumber(p->frags[list[j]], x0 + j * dx, y);
+        }
+
+        if (totals != NULL && !(blink && (winners & (1 << list[i]))))
+        {
+            TallyNumber(totals[list[i]], totalx, y);
+        }
+    }
+}
+
+#if defined(LR_ENGINE_HERETIC)
+void LR_DrawCoopTally(int top, int bottom, const int *columns,
+                      const int *kills, const int *items, const int *secrets)
+{
+    int list[MAXPLAYERS];
+    const int n = TallyPlayers(list);
+    const int *const values[3] = { kills, items, secrets };
+    int dy, i, k;
+
+    if (n == 0)
+    {
+        return;
+    }
+
+    dy = MIN(24, (bottom - top) / n);
+
+    for (i = 0; i < n; i++)
+    {
+        const int y = top + i * dy;
+
+        LR_DrawColorBox(30, y + (dy > 8 ? 1 : 0), TALLY_BOX, TALLY_BOX,
+                        LR_PlayerColor(list[i]));
+
+        for (k = 0; k < 3; k++)
+        {
+            char buf[12];
+
+            M_snprintf(buf, sizeof(buf), "%d%%", values[k][list[i]]);
+            MN_DrTextA(buf, columns[k] - MN_TextAWidth(buf) / 2, y);
+        }
+    }
+}
+#endif
+#endif // LR_ENGINE_HERETIC || LR_ENGINE_HEXEN
+
+//
+// Spots for the players that a level has no start for
+//
+
+#if defined(LR_ENGINE_HEXEN)
+#define SPOT_PLAYER_TYPE MT_PLAYER_FIGHTER
+#else
+#define SPOT_PLAYER_TYPE MT_PLAYER
+#endif
+
+static fixed_t spotpath_z, spotpath_height;
+
+// Each line crossed on the way to a spot: one a player can walk through.
+static boolean PIT_CheckSpotPath(intercept_t *in)
+{
+    line_t *const li = in->d.line;
+
+    if (li->backsector == NULL || (li->flags & ML_BLOCKING))
+    {
+        return false;
+    }
+
+    P_LineOpening(li);
+
+    return openrange >= spotpath_height
+        && opentop - spotpath_z >= spotpath_height
+        && openbottom - spotpath_z <= 24 * FRACUNIT;
+}
+
+boolean LR_SpotFree(const mapthing_t *spot)
+{
+    const fixed_t x = spot->x << FRACBITS;
+    const fixed_t y = spot->y << FRACBITS;
+    mobj_t *const mo = P_SpawnMobj(x, y, ONFLOORZ, SPOT_PLAYER_TYPE);
+    boolean free;
+
+#if !defined(LR_ENGINE_STRIFE)
+    // (picking up nothing: it has no player; Strife's things are picked
+    // up by players only)
+    mo->flags &= ~MF_PICKUP;
+    // (not over or under another thing either)
+    mo->flags2 &= ~MF2_PASSMOBJ;
+#endif
+    free = P_CheckPosition(mo, x, y) && tmceilingz - tmfloorz >= mo->height;
+    P_RemoveMobj(mo);
+
+    return free;
+}
+
+boolean LR_SpotNear(const mapthing_t *base, fixed_t z, unsigned int k,
+                    mapthing_t *spot)
+{
+    static const int angles[] = { 180, 90, 270, 135, 225, 45, 315, 0 };
+    static const int distances[] = { 48, 64, 96, 128 };
+    const fixed_t x0 = base->x << FRACBITS;
+    const fixed_t y0 = base->y << FRACBITS;
+    unsigned int deg;
+    angle_t angle;
+    fixed_t x, y;
+
+    if (k >= arrlen(angles) * arrlen(distances))
+    {
+        return false;
+    }
+
+    deg = ((base->angle % 360 + 360) % 360 + angles[k % arrlen(angles)]) % 360;
+    angle = (ANG45 / 45) * deg;
+    x = x0 + distances[k / arrlen(angles)]
+           * finecosine[angle >> ANGLETOFINESHIFT];
+    y = y0 + distances[k / arrlen(angles)]
+           * finesine[angle >> ANGLETOFINESHIFT];
+
+    *spot = *base;
+    spot->x = x >> FRACBITS;
+    spot->y = y >> FRACBITS;
+    spot->type = 0;
+    x = spot->x << FRACBITS;
+    y = spot->y << FRACBITS;
+
+    // a floor not much higher, a way there to walk...
+    if (R_PointInSubsector(x, y)->sector->floorheight - z > 24 * FRACUNIT)
+    {
+        return true;
+    }
+
+    spotpath_z = z;
+    spotpath_height = mobjinfo[SPOT_PLAYER_TYPE].height;
+
+    if (!P_PathTraverse(x0, y0, x, y, PT_ADDLINES, PIT_CheckSpotPath))
+    {
+        return true;
+    }
+
+    // ...and room to stand
+    spot->type = LR_SpotFree(spot) ? base->type : 0;
+
+    return true;
+}
+
+boolean LR_FindSpotNextToPlayers(int playernum, mapthing_t *spot)
+{
+    int i;
+    unsigned int k;
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        mobj_t *const mo = players[i].mo;
+        mapthing_t base;
+
+        // a living player, in the map
+        if (i == playernum || !playeringame[i] || mo == NULL
+         || mo->player == NULL || mo->health <= 0)
+        {
+            continue;
+        }
+
+        memset(&base, 0, sizeof(base));
+        base.x = mo->x >> FRACBITS;
+        base.y = mo->y >> FRACBITS;
+        base.angle = (int) (((unsigned long long) mo->angle * 360) >> 32);
+        base.type = playernum + 1;
+
+        for (k = 0; LR_SpotNear(&base, mo->z, k, spot); k++)
+        {
+            if (spot->type != 0)
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 void AM_Start(void);
 void AM_Stop(void);
 void AM_initVariables(void);

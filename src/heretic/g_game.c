@@ -157,6 +157,12 @@ static int demo_max_size;
 
 static void G_RecordNewDemo(skill_t skill, int episode, int map);
 static void G_LeaveDemoPlayback(void);
+
+// [AYCDoom] A demo being recorded loads its first level (G_RecordDemo), a
+// demo played loads its first level (G_DoPlayDemo: netdemo set already,
+// for the spawns of a demo of a local game, see p_setup.c).
+static boolean demo_record_starting, demo_play_starting;
+void G_NotVanillaInDemo(const char *what);
 #endif
 boolean singledemo;             // quit after playing a demo from cmdline
 
@@ -2629,16 +2635,60 @@ boolean G_CheckSpot(int playernum, mapthing_t * mthing)
 ====================
 */
 
+#ifdef __LIBRETRO__
+// [AYCDoom] A local game's spot for a player the original's search leaves
+// without one (sixteen players, ten deathmatch starts at most): a free
+// deathmatch start, else one next to another player, with a teleport fog
+// as G_CheckSpot() has. Not while a demo records (the original's spots).
+static boolean G_LocalSpot(int playernum, mapthing_t *spot)
+{
+    const int selections = deathmatch_p - deathmatchstarts;
+    int i;
+
+    if (!LOCALGAME || demorecording)
+    {
+        return false;
+    }
+
+    for (i = 0; i < selections; i++)
+    {
+        *spot = deathmatchstarts[(playernum + i) % selections];
+
+        if (G_CheckSpot(playernum, spot))
+        {
+            spot->type = playernum + 1;
+            return true;
+        }
+    }
+
+    return LR_FindSpotNextToPlayers(playernum, spot)
+        && G_CheckSpot(playernum, spot);
+}
+#endif
+
 void G_DeathMatchSpawnPlayer(int playernum)
 {
     int i, j;
     int selections;
+#ifdef __LIBRETRO__
+    mapthing_t spot;
+#endif
 
     selections = deathmatch_p - deathmatchstarts;
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local game (or a demo of one) on a level with fewer:
+    // the random spots there are, then a free one (G_LocalSpot)
+    if (selections < 4 && (LOCALGAME || netdemo))
+    {
+        G_NotVanillaInDemo("fewer than four deathmatch starts (vanilla "
+                           "Heretic stops with an error)");
+    }
+    else
+#endif
     if (selections < 4)
         I_Error("Only %i deathmatch spots, 4 required", selections);
 
-    for (j = 0; j < 20; j++)
+    for (j = 0; j < 20 && selections > 0; j++)
     {
         i = P_Random() % selections;
         if (G_CheckSpot(playernum, &deathmatchstarts[i]))
@@ -2648,6 +2698,23 @@ void G_DeathMatchSpawnPlayer(int playernum)
             return;
         }
     }
+
+#ifdef __LIBRETRO__
+    if (G_LocalSpot(playernum, &spot))
+    {
+        P_SpawnPlayer(&spot);
+        return;
+    }
+
+    // (players 5 to 16 have no start of their own: a deathmatch start)
+    if (playernum >= VANILLA_MAXPLAYERS && selections > 0)
+    {
+        spot = deathmatchstarts[playernum % selections];
+        spot.type = playernum + 1;
+        P_SpawnPlayer(&spot);
+        return;
+    }
+#endif
 
 // no good spot, so the player will probably get stuck
     P_SpawnPlayer(&playerstarts[playernum]);
@@ -2693,7 +2760,13 @@ void G_DoReborn(int playernum)
             return;
         }
         // try to spawn at one of the other players spots
+#ifdef __LIBRETRO__
+        // [AYCDoom] (those of this level's players: vanilla's four, or the
+        // local game's)
+        for (i = 0; i < (LOCALGAME ? localplayers : VANILLA_MAXPLAYERS); i++)
+#else
         for (i = 0; i < MAXPLAYERS; i++)
+#endif
             if (G_CheckSpot(playernum, &playerstarts[i]))
             {
                 playerstarts[i].type = playernum + 1;   // fake as other player
@@ -2701,6 +2774,17 @@ void G_DoReborn(int playernum)
                 playerstarts[i].type = i + 1;   // restore
                 return;
             }
+#ifdef __LIBRETRO__
+        {
+            mapthing_t spot;
+
+            if (G_LocalSpot(playernum, &spot))
+            {
+                P_SpawnPlayer(&spot);
+                return;
+            }
+        }
+#endif
         // he's going to be inside something.  Too bad.
         P_SpawnPlayer(&playerstarts[playernum]);
     }
@@ -2943,16 +3027,40 @@ void G_DoLoadGame(void)
     DEH_snprintf(vcheck, VERSIONSIZE, "version %i", HERETIC_VERSION);
     SV_Read(readversion, VERSIONSIZE);
 
+#ifdef __LIBRETRO__
+    sv_playerslots = VANILLA_MAXPLAYERS;
+
+    if (strncmp(readversion, vcheck, VERSIONSIZE) != 0)
+    {
+        // [AYCDoom] a savegame of players 5 to 16
+        memset(vcheck, 0, sizeof(vcheck));
+        M_snprintf(vcheck, VERSIONSIZE, SV_XP_VERSION, HERETIC_VERSION,
+                   MAXPLAYERS);
+
+        if (strncmp(readversion, vcheck, VERSIONSIZE) != 0)
+        {                       // Bad version
+            SV_Close();
+            return;
+        }
+
+        sv_playerslots = MAXPLAYERS;
+    }
+#else
     if (strncmp(readversion, vcheck, VERSIONSIZE) != 0)
     {                           // Bad version
         return;
     }
+#endif
     gameskill = SV_ReadByte();
     gameepisode = SV_ReadByte();
     gamemap = SV_ReadByte();
     for (i = 0; i < MAXPLAYERS; i++)
     {
+#ifdef __LIBRETRO__
+        playeringame[i] = i < sv_playerslots ? SV_ReadByte() : false;
+#else
         playeringame[i] = SV_ReadByte();
+#endif
     }
 #ifdef __LIBRETRO__
     // [AYCDoom] a local multiplayer game goes on with its players
@@ -3124,6 +3232,9 @@ void G_InitNew(skill_t skill, int episode, int map)
     paused = false;
     demorecording = false;
     demoplayback = false;
+#ifdef __LIBRETRO__
+    if (!demo_play_starting)
+#endif
     netdemo = false;
     viewactive = true;
     gameepisode = episode;
@@ -3421,7 +3532,12 @@ void G_RecordDemo(skill_t skill, int numplayers, int episode, int map,
     }
     demo_p++;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] vanilla's four players (Setup's Record a demo has no more)
+    for (i = 1; i < VANILLA_MAXPLAYERS; i++)
+#else
     for (i = 1; i < MAXPLAYERS; i++)
+#endif
         *demo_p++ = playeringame[i];
 
 #ifdef __LIBRETRO__
@@ -3447,7 +3563,9 @@ static void G_RecordNewDemo(skill_t skill, int episode, int map)
 
     // (its warnings from the start: G_RecordDemo loads its first level)
     LR_DemoWarningsReset();
+    demo_record_starting = true;
     G_RecordDemo(skill, localplayers, episode, map, basename);
+    demo_record_starting = false;
 
     // (in the header as vvHeretic has them: the original plays the demo
     // without them)
@@ -3466,6 +3584,17 @@ static void G_RecordNewDemo(skill_t skill, int episode, int map)
     LR_DemoRecordingToast(demoname);
 }
 
+// [AYCDoom] What the original would not play back the same, in the demo
+// being recorded (or about to be, as it loads its first level): a
+// "Not vanilla" toast.
+void G_NotVanillaInDemo(const char *what)
+{
+    if (demorecording || demo_record_starting)
+    {
+        LR_DemoNotVanilla(demorecording ? demoname : NULL, what);
+    }
+}
+
 // [AYCDoom] Setup's "Record a demo": a new game, recorded as vanilla
 // Heretic records it whatever the core options say: low resolution
 // turning (G_RecordDemo), no time or frag limit, no fast monsters (the
@@ -3480,7 +3609,7 @@ void G_LibretroRecordDemo(int skill, int episode, int map, int numplayers,
     fraglimit = 0;
     crispy->fast = false;
     CheckCrispySingleplayer(false);
-    G_SetLocalPlayers(BETWEEN(1, MAXPLAYERS, numplayers), gamemode);
+    G_SetLocalPlayers(BETWEEN(1, VANILLA_MAXPLAYERS, numplayers), gamemode);
     G_RecordNewDemo(skill, episode, map);
 }
 #endif
@@ -3526,7 +3655,7 @@ void G_DoPlayDemo(void)
         demo_play_end = demobuffer + demo_file_length;
         demo_is_file = true;
 
-        if (demo_file_length < 3 + MAXPLAYERS)
+        if (demo_file_length < 3 + VANILLA_MAXPLAYERS)
         {
             LR_ShowMessage("This demo has nothing in it.", 300);
             demoplayback = true;
@@ -3545,7 +3674,7 @@ void G_DoPlayDemo(void)
     // ("critical"), and the tic size its own header says (not that of a
     // longtics demo before it).
     lumpnum = W_CheckNumForName(defdemoname);
-    if (lumpnum < 0 || W_LumpLength(lumpnum) < 3 + MAXPLAYERS)
+    if (lumpnum < 0 || W_LumpLength(lumpnum) < 3 + VANILLA_MAXPLAYERS)
     {
         D_AdvanceDemo();
         return;
@@ -3598,8 +3727,14 @@ void G_DoPlayDemo(void)
 #undef D_NonVanillaPlayback
 #endif
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] vanilla's four players, no more
+    for (i = 0; i < MAXPLAYERS; i++)
+        playeringame[i] = i < VANILLA_MAXPLAYERS && (*demo_p++) != 0;
+#else
     for (i = 0; i < MAXPLAYERS; i++)
         playeringame[i] = (*demo_p++) != 0;
+#endif
 
     if (playeringame[1] || M_CheckParm("-solo-net") > 0
                         || M_CheckParm("-netdemo") > 0)
@@ -3634,7 +3769,15 @@ void G_DoPlayDemo(void)
 #endif
 
     precache = false;           // don't spend a lot of time in loadlevel
+#ifdef __LIBRETRO__
+    // [AYCDoom] (as the level loads: the spawns of a demo of a local game)
+    netdemo = netgame;
+    demo_play_starting = true;
+#endif
     G_InitNew(skill, episode, map);
+#ifdef __LIBRETRO__
+    demo_play_starting = false;
+#endif
     precache = true;
     usergame = false;
     demoplayback = true;
@@ -3725,7 +3868,11 @@ void G_TimeDemo(char *name)
 
     for (i = 0; i < MAXPLAYERS; i++)
     {
+#ifdef __LIBRETRO__
+        playeringame[i] = i < VANILLA_MAXPLAYERS && (*demo_p++) != 0;
+#else
         playeringame[i] = (*demo_p++) != 0;
+#endif
     }
 
     if (playeringame[1] || M_CheckParm("-solo-net") > 0
@@ -4055,12 +4202,26 @@ void G_DoSaveGame(void)
     SV_Open(filename);
     SV_Write(description, SAVESTRINGSIZE);
     memset(verString, 0, sizeof(verString));
+#ifdef __LIBRETRO__
+    // [AYCDoom] a game of players 5 to 16 is no vanilla savegame
+    sv_playerslots = NUMPLAYERSLOTS;
+    if (sv_playerslots > VANILLA_MAXPLAYERS)
+    {
+        M_snprintf(verString, VERSIONSIZE, SV_XP_VERSION, HERETIC_VERSION,
+                   sv_playerslots);
+    }
+    else
+#endif
     DEH_snprintf(verString, VERSIONSIZE, "version %i", HERETIC_VERSION);
     SV_Write(verString, VERSIONSIZE);
     SV_WriteByte(gameskill);
     SV_WriteByte(gameepisode);
     SV_WriteByte(gamemap);
+#ifdef __LIBRETRO__
+    for (i = 0; i < sv_playerslots; i++)
+#else
     for (i = 0; i < MAXPLAYERS; i++)
+#endif
     {
         SV_WriteByte(playeringame[i]);
     }

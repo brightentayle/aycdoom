@@ -56,7 +56,11 @@ char HU_dequeueChatChar(void);
 void HU_Erase(void);
 
 extern char *chat_macros[10];
+#ifdef __LIBRETRO__
+extern char player_names[MAXPLAYERS][16];   // [AYCDoom] (sixteen)
+#else
 extern char player_names[8][16];   // villsa [STRIFE]
+#endif
 
 // haleyjd [STRIFE] externalized:
 extern const char *mapnames[];
