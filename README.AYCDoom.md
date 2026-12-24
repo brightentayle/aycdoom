@@ -431,6 +431,12 @@ printed when it quit (the `ENDOOM` lump of the IWAD, or of a PWAD that has
 one). A key or a button closes it, and the content. A game without an
 `ENDOOM` lump closes after the sound.
 
+Heretic and Strife end the same way, as their originals did: Heretic shows
+its **ENDTEXT** screen right away (it has no quit sound), and Strife first
+plays one of its quit voices (with `voices.wad`) over its exit picture
+(`PANEL7`, with music, for three seconds), then shows **ENDSTRF**. Hexen
+has no such screen and closes at once.
+
 ## Heretic, Hexen and Strife
 
 The core runs Heretic, Hexen and Strife with Crispy Heretic, Crispy Hexen
@@ -698,7 +704,6 @@ games, with the game types of crispy-strife-setup.
   players and intermission changes.
 * Recording demos (the games play their own demos on the title screen), and
   Setup's Record a demo and Replay a demo.
-* The ENDOOM-like screens of Heretic (ENDTEXT) and Strife (ENDSTRF).
 * Double-Tap for 180 Turn and Double-Tap Sensitivity, Arrow/D-Pad Turn
   Sensitivity, Shorttic Turning and the SR50 modifier.
 * DOOM's Crispness core options (the game's own Crispness menu has them),

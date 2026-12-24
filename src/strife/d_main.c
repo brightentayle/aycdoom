@@ -1433,7 +1433,13 @@ static void D_Endoom(void)
     // game has actually started.
 
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] as vanilla Strife, whatever show_endoom says (libretro.c
+    // shows it), if there is one
+    if (!main_loop_started || W_CheckNumForName(DEH_String("ENDSTRF")) < 0)
+#else
     if (!show_endoom || !main_loop_started || screensaver_mode || testcontrols)
+#endif
     {
         return;
     }
@@ -2080,8 +2086,14 @@ void D_DoomMain (void)
     graphical_startup = false;
 #endif
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] as vanilla Strife: quitting plays a voice and shows the
+    // exit screen (PANEL7), then ENDSTRF (D_Endoom)
+    show_exitscreen = 1;
+#else
     // [crispy] show exit screen only if showing ENDOOM
     show_exitscreen = show_endoom;
+#endif
 
     // Save configuration at exit.
     I_AtExit(M_SaveDefaults, false);

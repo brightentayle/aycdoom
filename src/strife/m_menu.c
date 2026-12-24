@@ -2072,7 +2072,13 @@ void M_QuitResponse(int key)
         return;
 
     // [crispy] quit immediately if not showing exit screen
+#ifdef __LIBRETRO__
+    // [AYCDoom] or if there is none (W_GetNumForName would stop on it)
+    if(!show_exitscreen || netgame
+    || W_CheckNumForName(DEH_String("PANEL7")) < 0)
+#else
     if(!show_exitscreen || netgame)
+#endif
         I_Quit();
     else
     {

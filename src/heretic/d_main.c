@@ -1099,7 +1099,13 @@ static void D_Endoom(void)
 
     // Disable ENDOOM?
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] as vanilla Heretic, whatever show_endoom says (libretro.c
+    // shows it), if there is one
+    if (!main_loop_started || W_CheckNumForName(DEH_String("ENDTEXT")) < 0)
+#else
     if (!show_endoom || testcontrols || !main_loop_started)
+#endif
     {
         return;
     }

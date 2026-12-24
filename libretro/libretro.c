@@ -246,10 +246,11 @@ static void GameEnded(void)
     lr_environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
 }
 
-// DOOM's ENDOOM screen (I_Endoom, from its exit functions as it quits;
+// The text screen that DOOM (ENDOOM), Heretic (ENDTEXT) and Strife
+// (ENDSTRF) show as they quit (I_Endoom, from their exit functions;
 // i_endoom.c is not part of the libretro build): once the game has quit,
 // it shows in setup's text screen until a key or a button is pressed,
-// then the content closes. The other games do not show theirs.
+// then the content closes. Hexen has none.
 static boolean endoom_pending;
 static boolean endoom_running;
 static unsigned endoom_frame_count;
@@ -257,11 +258,8 @@ static byte endoom_data[80 * 25 * 2];
 
 void I_Endoom(byte *data)
 {
-    if (lr_game == &lr_game_doom)
-    {
-        memcpy(endoom_data, data, sizeof(endoom_data));
-        endoom_pending = true;
-    }
+    memcpy(endoom_data, data, sizeof(endoom_data));
+    endoom_pending = true;
 }
 
 static void GetSetupGeometry(struct retro_game_geometry *geometry);
