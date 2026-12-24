@@ -555,10 +555,9 @@ void D_DoomMain(void)
     M_LoadDefaults();
 
 #ifdef __LIBRETRO__
-    // [AYCDoom] the core options take precedence over the config file;
-    // no graphical startup screen
+    // [AYCDoom] the core options take precedence over the config file
+    // (General > Graphical Startup: graphical_startup, lr_hexen.c)
     LR_ApplyCoreOptions();
-    graphical_startup = false;
 #endif
 
     D_SetDefaultSavePath();
@@ -1680,8 +1679,11 @@ void H2_DoAdvanceDemo(void)
 void H2_StartTitle(void)
 {
 #ifdef __LIBRETRO__
-    // [AYCDoom] the game in progress, if any, is over
+    // [AYCDoom] the game in progress, if any, is over, and Level Warp's
+    // time and frag limits with it
     G_SetLocalPlayers(1, 0);
+    level_timelimit = 0;
+    fraglimit = 0;
 #endif
     gameaction = ga_nothing;
     demosequence = -1;

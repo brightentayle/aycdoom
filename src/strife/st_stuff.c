@@ -2073,12 +2073,14 @@ static void SplitInventoryBar(const player_t *player, int vx, int vy,
 // without WIDESCREENDELTA), as the Crispy HUD in the view's corners:
 // health and armor bottom left, the item at the inventory cursor and the
 // ammo of the weapon in hand bottom right, the frags top right in
-// deathmatch; the inventory bar along the bottom while it shows. small
-// (five views or more): the numbers alone. Returns the left edge of what
-// is drawn on the top line (the messages end before it).
+// deathmatch; the inventory bar along the bottom while it shows. The
+// style (SPLITHUD_*, lr_split.h): the numbers alone (five views or more),
+// or the crosshair and the inventory bar alone. Returns the left edge of
+// what is drawn on the top line (the messages end before it).
 int SB_DrawSplitHUD(int playernum, int vx, int vy, int vw, int vh,
-                    boolean small)
+                    int style)
 {
+    const boolean small = style != SPLITHUD_FULL;
     const player_t *const player = &players[playernum];
     const int numw = SHORT(invfonty[0]->width);
     const int numh = SHORT(invfonty[0]->height);
@@ -2090,6 +2092,16 @@ int SB_DrawSplitHUD(int playernum, int vx, int vy, int vw, int vh,
     int topright = vx + vw - 2;
 
     SplitCrosshair(player, vx + vw / 2, vy + vh / 2);
+
+    if (style == SPLITHUD_NONE)
+    {
+        if (G_InventoryOpen(playernum) && draw_inv)
+        {
+            SplitInventoryBar(player, vx, vy, vw, vh);
+        }
+
+        return topright;
+    }
 
     // Frags (the player's, less those of their own death), top right.
     if (deathmatch)

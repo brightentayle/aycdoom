@@ -946,9 +946,10 @@ void D_StartTitle (void)
 {
 #ifdef __LIBRETRO__
     // [AYCDoom] the game in progress, if any, is over, and Level Warp's
-    // time limit with it
+    // time and frag limits with it
     G_SetLocalPlayers(1, 0);
     timelimit = 0;
+    fraglimit = 0;
 #endif
     gameaction = ga_nothing;
     automapactive = false; // [crispy] clear overlaid automap remainings
@@ -1495,8 +1496,14 @@ static void D_Endoom(void)
     // in screensaver or control test mode. Only show it once the
     // game has actually started.
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] as vanilla DOOM, whatever show_endoom says (libretro.c
+    // shows it), if there is one
+    if (!main_loop_started || W_CheckNumForName(DEH_String("ENDOOM")) < 0)
+#else
     if (!show_endoom || !main_loop_started
      || screensaver_mode || M_CheckParm("-testcontrols") > 0)
+#endif
     {
         return;
     }
@@ -2496,6 +2503,18 @@ void D_DoomMain (void)
 	timelimit = atoi(myargv[p+1]);
     }
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Setup's Level Warp: end a deathmatch level when a player
+    // has n frags.
+    fraglimit = 0;
+    p = M_CheckParmWithArgs("-fraglimit", 1);
+
+    if (p)
+    {
+	fraglimit = atoi(myargv[p+1]);
+    }
+#endif
+
     //!
     // @category net
     // @vanilla
@@ -2763,6 +2782,7 @@ void D_LibretroLeaveSetup(const lr_warp_t *warp)
     netdemo = false;
     gameaction = ga_nothing;
     timelimit = 0;
+    fraglimit = 0;
 
     // The monster options in place of the command line's, for the games
     // started from now on (G_ReadGameParms).
@@ -2796,6 +2816,7 @@ void D_LibretroLeaveSetup(const lr_warp_t *warp)
     }
 
     timelimit = warp->timelimit;
+    fraglimit = warp->fraglimit;
     G_SetLocalPlayers(local_players, local_gamemode);
     G_InitNew(warp->skill, warp->episode, warp->map);
 }

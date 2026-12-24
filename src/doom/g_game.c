@@ -121,6 +121,45 @@ int             gamemap;
 
 int             timelimit;
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Level Warp's frag limit: a deathmatch level ends when a player
+// has as many frags (p_spec.c), 0 for none. No demo has one.
+int             fraglimit;
+
+boolean G_FragLimitReached (void)
+{
+    int i, j;
+
+    if (fraglimit <= 0 || !deathmatch || demoplayback || demorecording)
+    {
+	return false;
+    }
+
+    // (the frags of the status bar: their own deaths taken off)
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+	int frags = 0;
+
+	if (!playeringame[i])
+	{
+	    continue;
+	}
+
+	for (j = 0; j < MAXPLAYERS; j++)
+	{
+	    frags += j != i ? players[i].frags[j] : -players[i].frags[j];
+	}
+
+	if (frags >= fraglimit)
+	{
+	    return true;
+	}
+    }
+
+    return false;
+}
+#endif
+
 boolean         paused; 
 boolean         sendpause;             	// send a pause event next tic 
 boolean         sendsave;             	// send a save event next tic 
@@ -2222,6 +2261,12 @@ static void G_CheckVanillaRecording (void)
         G_NotVanillaInDemo("a level time limit came on (off again)");
     }
 
+    if (fraglimit)
+    {
+        fraglimit = 0;
+        G_NotVanillaInDemo("a frag limit came on (off again)");
+    }
+
     if (longtics)
     {
         G_NotVanillaInDemo("the Doom 1.91 demo format (longtics)");
@@ -2580,6 +2625,21 @@ void G_PlayerFinishLevel (int player)
 // Called after a player dies 
 // almost everything is cleared and initialized 
 //
+#ifdef __LIBRETRO__
+// [AYCDoom] Core options Multiplayer > Spawn With Shotgun, Keep Keys on
+// Death, Keep Weapons on Death: local games alone, never in a demo (one
+// that plays has a single local player).
+boolean spawn_with_shotgun, keep_keys_on_death, keep_weapons_on_death;
+
+#define MP_OPTIONS (LOCALGAME && !demorecording && !demoplayback)
+
+// The co-op player respawning (G_DoReborn), who keeps what those say.
+static int reborn_keeper = -1;
+
+boolean P_GiveAmmo (player_t *player, ammotype_t ammo, int num,
+                    boolean dropped);
+#endif
+
 void G_PlayerReborn (int player) 
 { 
     player_t*	p; 
@@ -2588,6 +2648,16 @@ void G_PlayerReborn (int player)
     int		killcount;
     int		itemcount;
     int		secretcount; 
+#ifdef __LIBRETRO__
+    const boolean keeper = player == reborn_keeper && MP_OPTIONS
+                        && !deathmatch;
+    boolean cards[NUMCARDS];
+    boolean weapons[NUMWEAPONS];
+
+    reborn_keeper = -1;
+    memcpy(cards, players[player].cards, sizeof(cards));
+    memcpy(weapons, players[player].weaponowned, sizeof(weapons));
+#endif
 	 
     memcpy (frags,players[player].frags,sizeof(frags)); 
     killcount = players[player].killcount; 
@@ -2614,7 +2684,30 @@ void G_PlayerReborn (int player)
 	 
     for (i=0 ; i<NUMAMMO ; i++) 
 	p->maxammo[i] = maxammo[i]; 
-		 
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Keep Keys/Weapons on Death: a co-op player keeps their keys
+    // and weapons (not their ammo), the pistol in hand
+    if (keeper && keep_keys_on_death)
+    {
+	memcpy(p->cards, cards, sizeof(cards));
+    }
+
+    if (keeper && keep_weapons_on_death)
+    {
+	memcpy(p->weaponowned, weapons, sizeof(weapons));
+    }
+
+    // [AYCDoom] Spawn With Shotgun: in deathmatch, the shotgun in hand,
+    // with the shells of one picked up (more in altdeath, double at the
+    // skills that double ammo)
+    if (spawn_with_shotgun && deathmatch && MP_OPTIONS)
+    {
+	p->weaponowned[wp_shotgun] = true;
+	p->readyweapon = p->pendingweapon = wp_shotgun;
+	P_GiveAmmo(p, am_shell, deathmatch == 2 ? 2 : 5, false);
+    }
+#endif
 }
 
 //
@@ -3012,6 +3105,10 @@ void G_DoReborn (int playernum)
 	} 
 		 
 #ifdef __LIBRETRO__
+	// [AYCDoom] Keep Keys/Weapons on Death (G_PlayerReborn, which each
+	// spawn below calls)
+	reborn_keeper = playernum;
+
 	// [AYCDoom] the starts, then (local games) next to another player or
 	// a deathmatch start, else waiting at its start for room (see
 	// G_WaitingPlayerSpawns)
@@ -3877,8 +3974,9 @@ void G_DoNewGame (void)
     }
     else
     {
-        // Level Warp's time limit ends with its game
+        // Level Warp's time and frag limits end with its game
         timelimit = 0;
+        fraglimit = 0;
     }
 
     newgame_keepplayers = false;
@@ -4478,6 +4576,7 @@ void G_LibretroRecordDemo (int skill, int episode, int map, int numplayers,
                            int gamemode)
 {
     timelimit = 0;
+    fraglimit = 0;
     G_SetLocalPlayers(BETWEEN(1, VANILLA_MAXPLAYERS, numplayers),
                       BETWEEN(0, 2, gamemode));
     G_RecordNewDemo(localplayers);
@@ -4583,9 +4682,10 @@ void G_DoPlayDemo (void)
     demo_p = demobuffer;
     demo_play_end = demobuffer + lumplength;
 
-    // no demo has Level Warp's time limit (p_spec.c), whatever game came
-    // before it
+    // no demo has Level Warp's time and frag limits (p_spec.c), whatever
+    // game came before it
     timelimit = 0;
+    fraglimit = 0;
 
     // [crispy] ignore empty demo lumps
     if (lumplength < 0xd)
@@ -4833,6 +4933,7 @@ void G_LibretroPlayDemo (const char *path)
     demo_file_buffer = data;
     demo_file_length = (int) length;
     timelimit = 0;
+    fraglimit = 0;
     singledemo = true;
     G_DoPlayDemo();
 }

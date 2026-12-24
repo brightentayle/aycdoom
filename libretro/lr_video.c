@@ -838,6 +838,41 @@ void LR_VideoGetGeometry(struct retro_game_geometry *geom)
     }
 }
 
+void LR_VideoShowPicture(const byte *pixels, int width, int height,
+                         const uint32_t *colors)
+{
+    const int fw = SCREENWIDTH;
+    const int fh = SCREENHEIGHT;
+    // (the frame's pixels are 1.2 times taller than wide with the aspect
+    // ratio correction)
+    const int pw = MIN(fw, aspect_ratio_correct == 1 ? fh * 8 / 5
+                                                     : fh * 4 / 3);
+    const int x0 = (fw - pw) / 2;
+    int x, y;
+
+    if (out_buffer == NULL || pw <= 0)
+    {
+        return;
+    }
+
+    for (y = 0; y < fh; ++y)
+    {
+        const byte *const src = pixels + (y * height / fh) * width;
+        uint32_t *const dest = out_buffer + y * fw;
+
+        for (x = 0; x < fw; ++x)
+        {
+            dest[x] = x < x0 || x >= x0 + pw
+                    ? 0 : colors[src[(x - x0) * width / pw]];
+        }
+    }
+
+    out_width = fw;
+    out_height = fh;
+    frame_ready = true;
+    frame_valid = true;
+}
+
 boolean LR_VideoGeometryChanged(void)
 {
     boolean result = geometry_changed;

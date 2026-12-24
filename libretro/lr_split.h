@@ -62,6 +62,24 @@ extern int localplayers;
 // Core option Multiplayer > 2P Screen Layout.
 extern lr_split_layout_t split_layout_2p;
 
+#if defined(LR_ENGINE_HERETIC)
+// g_game.c: core options Multiplayer > Keep Keys on Death, Keep Weapons on
+// Death (Hexen's co-op players keep them as it is).
+extern boolean keep_keys_on_death, keep_weapons_on_death;
+#endif
+
+// Setup's Level Warp: the minutes each level lasts, in any game mode; the
+// frags a player reaches to end a deathmatch level; 0 for none. Neither
+// acts in a demo. (Strife's own timelimit, the Exit lock, keeps the exits
+// of its deathmatch levels shut for that long.)
+extern int level_timelimit, fraglimit;
+
+// At the start of each level (P_SpawnSpecials), then once a tic
+// (P_UpdateSpecials; Hexen: P_Ticker): true when the level's time is up or
+// a player has the frag limit, for the game to end the level.
+void LR_StartLevelLimits(void);
+boolean LR_LevelLimitReached(void);
+
 // g_game.c
 
 // Sets up the players of a new game: playeringame[], netgame, deathmatch
@@ -148,12 +166,20 @@ void AM_DrawSplitView(int playernum, boolean own, int x, int y);
 void AM_SplitZoom(int playernum, int direction);
 
 // sb_bar.c (Strife: st_stuff.c): the palette of a player's view; the HUD
-// of a player's view
-// (320x200 coordinates; small: with five views or more), returning the
-// left edge of what it draws on the top line.
+// of a player's view (320x200 coordinates) in a style, returning the left
+// edge of what it draws on the top line. The styles: the full HUD; its
+// small numbers (five views or more); none (more than five players): the
+// crosshair alone, and the inventory bar while it is open.
+enum
+{
+    SPLITHUD_FULL,
+    SPLITHUD_SMALL,
+    SPLITHUD_NONE
+};
+
 int SB_PlayerPalette(const player_t *player);
 int SB_DrawSplitHUD(int playernum, int vx, int vy, int vw, int vh,
-                    boolean small);
+                    int style);
 
 #if defined(LR_ENGINE_HEXEN)
 // sb_bar.c: the palette the Bloodscourge or the Wraithverge gives the view

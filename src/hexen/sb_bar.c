@@ -2757,12 +2757,14 @@ static int SplitMana(const player_t *player, int kind, int right, int y,
 // The HUD of a player's view at vx, vy, vw x vh (320x200 coordinates, vx
 // without WIDESCREENDELTA): health and armor class bottom left, the item
 // ready to use bottom right with the mana above it, frags top right; the
-// inventory bar along the bottom while it is open. small: the status
-// bar's small numbers. Returns the left edge of what is drawn on the top
+// inventory bar along the bottom while it is open. The style (SPLITHUD_*,
+// lr_split.h): the status bar's small numbers, or the crosshair and the
+// inventory bar alone. Returns the left edge of what is drawn on the top
 // line (the messages end before it).
 int SB_DrawSplitHUD(int playernum, int vx, int vy, int vw, int vh,
-                    boolean small)
+                    int style)
 {
+    const boolean small = style != SPLITHUD_FULL;
     const player_t *const player = &players[playernum];
     patch_t *rednumbers[10];
     patch_t **digits = small ? PatchSmNumbers : PatchINumbers;
@@ -2778,6 +2780,17 @@ int SB_DrawSplitHUD(int playernum, int vx, int vy, int vw, int vh,
     INV_PLAYER_BEGIN(player);
 
     SplitCrosshair(player, vx + vw / 2, vy + vh / 2);
+
+    if (style == SPLITHUD_NONE)
+    {
+        if (G_InventoryOpen(playernum))
+        {
+            SplitInventoryBar(player, vx, vy, vw, vh, inv_ptr, curpos);
+        }
+
+        INV_PLAYER_END();
+        return topright;
+    }
 
     // Frags, top right.
     if (deathmatch)

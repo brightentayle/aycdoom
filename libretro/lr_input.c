@@ -709,6 +709,16 @@ static uint32_t pad_prev_buttons;
 // Buttons held when the game started after setup: ignored until released.
 static uint32_t pad_ignored_buttons;
 
+// The buttons that accept and go back in the menu (B and Y). Held as the
+// menu goes, they would use and jump in the game at once (B picking an
+// answer in a Strife dialogue would start it again), so they are ignored
+// until released, on every gamepad.
+#define MENU_BUTTONS (PAD_BIT(RETRO_DEVICE_ID_JOYPAD_B) \
+                    | PAD_BIT(RETRO_DEVICE_ID_JOYPAD_Y))
+
+// menuactive at the last poll.
+static boolean poll_menuactive;
+
 // Presses of "one-shot" buttons are latched until the game has seen
 // them, since the joystick is only polled when joywait has expired.
 static unsigned int latched_vbuttons;
@@ -790,12 +800,24 @@ static void ReadPad(unsigned port, padstate_t *state)
                                RETRO_DEVICE_ID_ANALOG_Y);
 }
 
+// The menu has gone since the last poll: the menu buttons held now are
+// ignored until released.
+static void IgnoreMenuButtons(void)
+{
+    if (poll_menuactive && !menuactive)
+    {
+        pad_ignored_buttons |= pad.buttons & MENU_BUTTONS;
+        pad.buttons &= ~pad_ignored_buttons;
+    }
+}
+
 static void PollGamepad(void)
 {
     ReadPad(0, &pad);
 
     pad_ignored_buttons &= pad.buttons;
     pad.buttons &= ~pad_ignored_buttons;
+    IgnoreMenuButtons();
 }
 
 static boolean PadPressed(unsigned id)
@@ -1028,6 +1050,9 @@ static void PostGamepadEvent(void)
 
     latched_vbuttons = 0;
 
+    // (the menu can go between two polls, with the tics of a frame)
+    IgnoreMenuButtons();
+
     // The D-pad pressed without Shift: menu navigation, moving, turning.
     // Shift is off in the menu.
     if (PadPlain(RETRO_DEVICE_ID_JOYPAD_UP))    { dpad |= JOY_DIR_UP;    dpad_y -= FRACUNIT; }
@@ -1109,6 +1134,10 @@ typedef struct
     // The buttons pressed with Shift (L2) held, in the games with an
     // inventory (as player 1's pad_shifted).
     uint32_t shifted;
+
+    // The menu buttons held as the menu went (MENU_BUTTONS): ignored
+    // until released.
+    uint32_t ignored;
 } localport_t;
 
 static localport_t localports[MAXLOCALPLAYERS] = {
@@ -1129,6 +1158,7 @@ static void ResetLocalPort(int player)
     lport->prev_buttons = 0;
     lport->latched_vbuttons = 0;
     lport->shifted = 0;
+    lport->ignored = 0;
     ClearLocalPad(player);
 }
 
@@ -1375,6 +1405,15 @@ static void PollLocalPads(void)
         }
 
         ReadPad(player, &lport->pad);
+
+        lport->ignored &= lport->pad.buttons;
+
+        if (poll_menuactive && !menuactive)
+        {
+            lport->ignored |= lport->pad.buttons & MENU_BUTTONS;
+        }
+
+        lport->pad.buttons &= ~lport->ignored;
         UpdateLocalPad(player);
         lport->prev_buttons = lport->pad.buttons;
     }
@@ -1741,6 +1780,7 @@ void LR_InputPoll(void)
     }
 
     PollLocalPads();
+    poll_menuactive = menuactive;
 
     if (kbm_enabled)
     {

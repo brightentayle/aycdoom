@@ -63,6 +63,10 @@ typedef lr_split_layout_t split_layout_t;
 
 extern split_layout_t split_layout_2p;
 
+// g_game.c: core options Multiplayer > Spawn With Shotgun, Keep Keys on
+// Death, Keep Weapons on Death.
+extern boolean spawn_with_shotgun, keep_keys_on_death, keep_weapons_on_death;
+
 // The gamepads of the players after player 1 (localpad_t, LP_*,
 // localpads[]): lr_game.h.
 

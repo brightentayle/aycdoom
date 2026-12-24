@@ -48,4 +48,13 @@ void TXT_LR_SetTime(unsigned int ms);
 // pixels per line.
 const uint32_t *TXT_LR_GetFramebuffer(void);
 
+// A screen of text out of setup (DOOM's ENDOOM, libretro.c): its 80x25
+// characters and attributes, as the text screen holds them. Start it
+// (false if it cannot be), draw it each frame (the mouse cursor hidden),
+// ask whether a key or a button was pressed since, and end it.
+int TXT_LR_StartScreen(const unsigned char *data);
+void TXT_LR_DrawScreen(void);
+int TXT_LR_ScreenKeyPressed(void);
+void TXT_LR_EndScreen(void);
+
 #endif

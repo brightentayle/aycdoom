@@ -2166,11 +2166,14 @@ static void SplitInventoryBar(const player_t *player, int vx, int vy, int vw,
 // without WIDESCREENDELTA): health and armor bottom left, the item ready
 // to use bottom right with the ammo of the weapon in hand and the keys
 // above it, frags top right; the inventory bar along the bottom while it
-// is open. small: the status bar's small numbers. Returns the left edge
-// of what is drawn on the top line (the messages end before it).
+// is open; no keys in deathmatch (all the players have them all). The
+// style (SPLITHUD_*, lr_split.h): the status bar's small numbers, or the
+// crosshair and the inventory bar alone. Returns the left edge of what is
+// drawn on the top line (the messages end before it).
 int SB_DrawSplitHUD(int playernum, int vx, int vy, int vw, int vh,
-                    boolean small)
+                    int style)
 {
+    const boolean small = style != SPLITHUD_FULL;
     const player_t *const player = &players[playernum];
     patch_t **const digits = small ? PatchSmNumbers : PatchINumbers;
     const int step = small ? 4 : 9;
@@ -2184,6 +2187,17 @@ int SB_DrawSplitHUD(int playernum, int vx, int vy, int vw, int vh,
     INV_PLAYER_BEGIN(player);
 
     SplitCrosshair(player, vx + vw / 2, vy + vh / 2);
+
+    if (style == SPLITHUD_NONE)
+    {
+        if (G_InventoryOpen(playernum))
+        {
+            SplitInventoryBar(player, vx, vy, vw, vh, inv_ptr, curpos);
+        }
+
+        INV_PLAYER_END();
+        return topright;
+    }
 
     // Frags, top right.
     if (deathmatch)
@@ -2241,7 +2255,8 @@ int SB_DrawSplitHUD(int playernum, int vx, int vy, int vw, int vh,
         y -= numh + 2;
     }
 
-    // The keys, in a row above.
+    // The keys, in a row above (none in deathmatch).
+    if (!deathmatch)
     {
         static const struct { int key; const char *name; } keyicons[] = {
             { key_blue, "bkeyicon" },

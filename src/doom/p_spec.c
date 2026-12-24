@@ -1263,6 +1263,15 @@ void P_UpdateSpecials (void)
 	if (!levelTimeCount)
 	    G_ExitLevel();
     }
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Level Warp's frag limit: to the intermission when a player
+    // reaches it
+    if (G_FragLimitReached())
+    {
+	G_ExitLevel();
+    }
+#endif
     
     //	ANIMATE FLATS AND TEXTURES GLOBALLY
     for (anim = anims ; anim < lastanim ; anim++)

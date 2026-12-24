@@ -221,7 +221,10 @@ static boolean RunGuarded(void (*func)(void))
     return completed;
 }
 
-// The game ended (quit or error): tell the frontend.
+static boolean StartEndoom(void);
+
+// The game ended (quit or error): tell the frontend (after ENDOOM, if the
+// game quit and showed one).
 static void GameEnded(void)
 {
     if (!game_running)
@@ -235,15 +238,93 @@ static void GameEnded(void)
     {
         LR_ShowMessage(error_message, 600);
     }
+    else if (quit_requested && StartEndoom())
+    {
+        return;
+    }
 
     lr_environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
 }
 
-// i_endoom.c is not part of the libretro build: the ENDOOM screen is not
-// shown.
-void I_Endoom(byte *endoom_data)
+// DOOM's ENDOOM screen (I_Endoom, from its exit functions as it quits;
+// i_endoom.c is not part of the libretro build): once the game has quit,
+// it shows in setup's text screen until a key or a button is pressed,
+// then the content closes. The other games do not show theirs.
+static boolean endoom_pending;
+static boolean endoom_running;
+static unsigned endoom_frame_count;
+static byte endoom_data[80 * 25 * 2];
+
+void I_Endoom(byte *data)
 {
-    (void) endoom_data;
+    if (lr_game == &lr_game_doom)
+    {
+        memcpy(endoom_data, data, sizeof(endoom_data));
+        endoom_pending = true;
+    }
+}
+
+static void GetSetupGeometry(struct retro_game_geometry *geometry);
+
+// The game has quit: ENDOOM, if it gave one. True if it shows.
+static boolean StartEndoom(void)
+{
+    struct retro_game_geometry geometry;
+
+    if (!endoom_pending)
+    {
+        return false;
+    }
+
+    endoom_pending = false;
+
+    if (!TXT_LR_StartScreen(endoom_data))
+    {
+        return false;
+    }
+
+    // (what is held now, the button that quit, is no new press)
+    LR_InputEnterSetup();
+    endoom_running = true;
+    endoom_frame_count = 0;
+
+    GetSetupGeometry(&geometry);
+    lr_environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry);
+
+    return true;
+}
+
+static void EndEndoom(void)
+{
+    if (endoom_running)
+    {
+        TXT_LR_EndScreen();
+        endoom_running = false;
+    }
+}
+
+static void OutputAudio(boolean silent);
+
+static void RunEndoomFrame(void)
+{
+    const unsigned ms = (unsigned) ((uint64_t) endoom_frame_count * 1000
+                                    / LR_TimerGetFPS());
+
+    ++endoom_frame_count;
+
+    LR_InputPollSetup(ms);
+    TXT_LR_SetTime(ms);     // (the blinking characters)
+    TXT_LR_DrawScreen();
+
+    video_cb(TXT_LR_GetFramebuffer(), TXT_LR_SCREEN_WIDTH,
+             TXT_LR_SCREEN_HEIGHT, TXT_LR_SCREEN_WIDTH * sizeof(uint32_t));
+    OutputAudio(true);
+
+    if (TXT_LR_ScreenKeyPressed())
+    {
+        EndEndoom();
+        lr_environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
+    }
 }
 
 // net_gui.c (textscreen) is not part of the libretro build; it is only
@@ -315,6 +396,12 @@ typedef struct
 
     // Multiplayer
     lr_split_layout_t split2p;
+    int spawn_shotgun;
+    int keep_keys;
+    int keep_weapons;
+
+    // General
+    int graphical_startup;
 } core_options_t;
 
 static core_options_t options;
@@ -537,6 +624,10 @@ static void ReadCoreOptions(core_options_t *o)
     // Multiplayer
     o->split2p = !strcmp(OptionValue("aycdoom_split2p"), "vertical")
                ? LR_SPLIT_VERTICAL : LR_SPLIT_HORIZONTAL;
+    o->spawn_shotgun = OptionEnabled("aycdoom_spawn_shotgun");
+    o->keep_keys = OptionEnabled("aycdoom_keep_keys");
+    o->keep_weapons = OptionEnabled("aycdoom_keep_weapons");
+    o->graphical_startup = OptionEnabled("aycdoom_graphical_startup");
 
     // HUD/Menus
     value = OptionValue("aycdoom_menulayout");
@@ -598,6 +689,10 @@ static void ApplyGameOptions(const core_options_t *o)
     }
     g.skin_doompal = o->skin_doompal;
     g.split2p = o->split2p;
+    g.spawn_shotgun = o->spawn_shotgun;
+    g.keep_keys = o->keep_keys;
+    g.keep_weapons = o->keep_weapons;
+    g.graphical_startup = o->graphical_startup;
 
     if (lr_game->ApplyOptions != NULL)
     {
@@ -681,7 +776,7 @@ static void GetAVInfo(struct retro_system_av_info *info)
 {
     memset(info, 0, sizeof(*info));
 
-    if (setup_running)
+    if (setup_running || endoom_running)
     {
         GetSetupGeometry(&info->geometry);
     }
@@ -1037,6 +1132,7 @@ static const struct
 } game_options[] =
 {
     { "aycdoom_boot_setup",             IN_ALL },
+    { "aycdoom_graphical_startup",      IN_HEXEN },
     { "aycdoom_menulayout",             IN_ALL },
     { "aycdoom_hires",                  IN_ALL },
     { "aycdoom_widescreen",             IN_ALL },
@@ -1079,6 +1175,11 @@ static const struct
     { "aycdoom_skin_p7",                IN_DOOM | IN_HEXEN | IN_STRIFE },
     { "aycdoom_skin_p8",                IN_DOOM | IN_HEXEN | IN_STRIFE },
     { "aycdoom_split2p",                IN_ALL },
+    // (Hexen's co-op players keep their keys and weapons as it is; Strife
+    // has no co-op)
+    { "aycdoom_spawn_shotgun",          IN_DOOM },
+    { "aycdoom_keep_keys",              IN_DOOM | IN_HERETIC },
+    { "aycdoom_keep_weapons",           IN_DOOM | IN_HERETIC },
     { "aycdoom_vanilla_savegame_limit", IN_ALL },
 };
 
@@ -1566,6 +1667,8 @@ static void RunExitFunctions(void)
 
 void retro_unload_game(void)
 {
+    EndEndoom();
+
     if (setup_running)
     {
         LR_SetupShutdown();
@@ -1578,6 +1681,8 @@ void retro_unload_game(void)
         RunGuarded(RunExitFunctions);
         game_running = false;
     }
+
+    endoom_pending = false;
 }
 
 unsigned retro_get_region(void)
@@ -1994,6 +2099,12 @@ void retro_run(void)
     if (setup_running)
     {
         RunSetupFrame();
+        return;
+    }
+
+    if (endoom_running)
+    {
+        RunEndoomFrame();
         return;
     }
 

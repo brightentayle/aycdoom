@@ -180,8 +180,10 @@ static void LeaveSetup(const lr_warp_t *warp)
     respawnparm = warp->respawn;
     fastparm = warp->fast;
     // (the players of Level Warp's Local players and Game mode, a
-    // deathmatch's time limit)
-    timelimit = warp->timelimit;
+    // deathmatch's exit lock, the time and frag limits)
+    timelimit = warp->exitlock;
+    level_timelimit = warp->timelimit;
+    fraglimit = warp->fraglimit;
     G_SetLocalPlayers(local_players, local_gamemode);
 
     ClearTmp();

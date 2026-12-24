@@ -44,6 +44,7 @@
 
 #include "deh_str.h"
 #include "i_swap.h"
+#include "i_timer.h"
 #include "i_video.h"
 #include "m_misc.h"
 #include "p_local.h"
@@ -58,6 +59,69 @@
 #include "lr_splitview.h"
 
 lr_split_layout_t split_layout_2p = LR_SPLIT_HORIZONTAL;
+
+//
+// Level Warp's time and frag limits
+//
+
+int level_timelimit, fraglimit;
+
+static int level_tics_left;
+
+void LR_StartLevelLimits(void)
+{
+    level_tics_left = level_timelimit > 0 ? level_timelimit * 60 * TICRATE
+                                          : 0;
+}
+
+// The frags of a player, as the HUD counts them: Heretic and Hexen take a
+// player's own deaths off their own count (frags[self]), Strife adds them
+// there, to be taken off (as DOOM).
+static int PlayerFrags(int playernum)
+{
+    const player_t *const p = &players[playernum];
+    int frags = 0;
+    int i;
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+#if defined(LR_ENGINE_STRIFE)
+        frags += i != playernum ? p->frags[i] : -p->frags[i];
+#else
+        frags += p->frags[i];
+#endif
+    }
+
+    return frags;
+}
+
+boolean LR_LevelLimitReached(void)
+{
+    int i;
+
+    if (demoplayback || demorecording)
+    {
+        return false;
+    }
+
+    if (level_tics_left > 0 && --level_tics_left == 0)
+    {
+        return true;
+    }
+
+    if (fraglimit > 0 && deathmatch)
+    {
+        for (i = 0; i < MAXPLAYERS; i++)
+        {
+            if (playeringame[i] && PlayerFrags(i) >= fraglimit)
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
 
 void AM_Start(void);
 void AM_Stop(void);
@@ -680,7 +744,10 @@ void D_SplitDrawer(void)
             }
         }
 
-        msgmaxx = SB_DrawSplitHUD(playernum, vx, vy, vw, vh, numviews >= 5);
+        msgmaxx = SB_DrawSplitHUD(playernum, vx, vy, vw, vh,
+                                  numplayers > 5 ? SPLITHUD_NONE
+                                  : numviews >= 5 ? SPLITHUD_SMALL
+                                  : SPLITHUD_FULL);
         DrawMessages(p, vx, vy, vw, vh, msgmaxx);
 
         palettes[i].palette = view_palettes[playernum];

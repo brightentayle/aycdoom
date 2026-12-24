@@ -98,7 +98,8 @@ static struct retro_core_option_v2_category option_cats_us[] =
     {
         "multiplayer",
         "Multiplayer",
-        "How the screen is split between players."
+        "How the screen is split between players; what the players spawn "
+        "with and keep when they die (local games only, not in demos)."
     },
     {
         "compat",
@@ -196,6 +197,19 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "controls or warp to a level; its \"Save parameters and launch\" "
         "button then starts the game. OFF starts the game directly. Takes "
         "effect when content is loaded or reset.",
+        NULL,
+        "general",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_graphical_startup",
+        "General > Graphical Startup",
+        "Graphical Startup",
+        "Hexen starts with its original loading screen: the startup picture "
+        "with the \"orb\" music, filling with notches as it loads, before "
+        "the title screen. A key or button skips it. Takes effect when "
+        "content is loaded.",
         NULL,
         "general",
         OPT_OFF_ON,
@@ -1547,6 +1561,44 @@ static struct retro_core_option_v2_definition option_defs_us[] =
             { NULL, NULL },
         },
         "horizontal"
+    },
+    // These change how the game plays: never in a demo (recording or
+    // playing) or a network game.
+    {
+        "aycdoom_spawn_shotgun",
+        "Multiplayer > Spawn With Shotgun",
+        "Spawn With Shotgun",
+        "In a local deathmatch game, the players spawn and respawn with the "
+        "shotgun in hand and the shells of one picked up. It changes how "
+        "the game plays, so it is off while a demo records or plays.",
+        NULL,
+        "multiplayer",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_keep_keys",
+        "Multiplayer > Keep Keys on Death",
+        "Keep Keys on Death",
+        "In a local co-op game, a player who dies respawns with the keys "
+        "they had. It changes how the game plays, so it is off while a "
+        "demo records or plays.",
+        NULL,
+        "multiplayer",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_keep_weapons",
+        "Multiplayer > Keep Weapons on Death",
+        "Keep Weapons on Death",
+        "In a local co-op game, a player who dies respawns with the weapons "
+        "they had (not their ammo). It changes how the game plays, so it is "
+        "off while a demo records or plays.",
+        NULL,
+        "multiplayer",
+        OPT_OFF_ON,
+        "disabled"
     },
 
     // -----------------------------------------------------------------

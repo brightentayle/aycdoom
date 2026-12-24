@@ -19,6 +19,9 @@
 
 #include "h2def.h"
 #include "p_local.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] Level Warp's time and frag limits
+#endif
 
 // MACROS ------------------------------------------------------------------
 
@@ -72,6 +75,27 @@ void P_Ticker(void)
             G_Completed(P_TranslateMap(P_GetMapNextMap(gamemap)), 0);
         }
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] Level Warp's time and frag limits: to the next map, as
+    // -timer (the intermission in deathmatch); back to the first map past
+    // the demo's levels
+    if (LR_LevelLimitReached())
+    {
+        int map = P_TranslateMap(P_GetMapNextMap(gamemap));
+
+        if (map < 1 || (gamemode == shareware && map > 4))
+        {
+            map = P_TranslateMap(1);
+        }
+
+        if (map < 1)
+        {
+            map = gamemap;
+        }
+
+        G_Completed(map, 0);
+    }
+#endif
     RunThinkers();
     P_UpdateSpecials();
     P_AnimateSurfaces();

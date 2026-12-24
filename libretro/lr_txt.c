@@ -507,6 +507,34 @@ const uint32_t *TXT_LR_GetFramebuffer(void)
     return framebuffer;
 }
 
+int TXT_LR_StartScreen(const unsigned char *data)
+{
+    if (!TXT_Init())
+    {
+        return 0;
+    }
+
+    memcpy(screendata, data, TXT_SCREEN_W * TXT_SCREEN_H * 2);
+
+    return 1;
+}
+
+void TXT_LR_DrawScreen(void)
+{
+    show_mouse = 0;
+    TXT_UpdateScreen();
+}
+
+int TXT_LR_ScreenKeyPressed(void)
+{
+    return TXT_GetChar() >= 0;
+}
+
+void TXT_LR_EndScreen(void)
+{
+    TXT_Shutdown();
+}
+
 // Safe string functions.
 
 void TXT_StringCopy(char *dest, const char *src, size_t dest_len)

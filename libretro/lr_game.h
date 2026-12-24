@@ -71,6 +71,10 @@ typedef struct
     char skin[LR_MAXLOCALPLAYERS][LR_SKIN_NAME_LEN];
     boolean skin_doompal;           // Preserve Original PLAYPAL
     lr_split_layout_t split2p;
+    boolean spawn_shotgun;          // Spawn With Shotgun
+    boolean keep_keys;              // Keep Keys on Death
+    boolean keep_weapons;           // Keep Weapons on Death
+    boolean graphical_startup;      // Hexen: Graphical Startup
 } lr_game_options_t;
 
 //

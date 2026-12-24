@@ -202,7 +202,11 @@ without its end marker ends at the end of its lump.
 Every demo plays as it was recorded, whatever the game before it:
 
 * The Vanilla-Breaking options are off while a demo plays (on the title
-  screen, or from Setup's "Replay a demo"), as is Level Warp's Time limit.
+  screen, or from Setup's "Replay a demo"), as are Level Warp's Time limit
+  and Frag limit and the Multiplayer options Spawn With Shotgun, Keep Keys
+  on Death and Keep Weapons on Death.
+* Hexen's status bar (its health chain, life gem and weapon pieces) is that
+  of the class of the demo's player 1, not of the class played last.
 * Level Warp's Respawn, No Monsters and Fast Monsters do not carry over to
   a demo: DOOM's and Strife's demos say in their header whether they were
   recorded with them, and the demos of Heretic and Hexen are played without
@@ -310,6 +314,11 @@ keyboard and mouse off, should they get in the way; only player 1 reads them.
 | Select | View / Share | Automap; in Setup: back |
 | Start | Menu / Options | Game menu |
 
+B and Y held as a menu closes (B picking a menu item or the answer of a
+Strife dialogue, Y going back) are ignored until they are let go, on every
+gamepad: they do not use or jump in the game at once, and B no longer
+starts a Strife dialogue again right after it closes.
+
 All of these can be reassigned in Quick Menu > Controls > Port 1 Controls,
 which lists them by name: a controller without sticks or extra shoulder
 buttons (SNES-style) can move Fire, Run and the rest to the buttons it has.
@@ -412,6 +421,15 @@ slot keeps the name it has, and an empty slot, or one whose name starts with
 a map (as Crispy Doom names saves), gets Crispy Doom's default name: the map,
 plus the WAD for a PWAD's map ("MAP12", "MAP12 (SCYTHE)"). With the keyboard,
 Enter on a slot asks for a name as usual.
+
+### Quit Game
+
+Quit Game in DOOM's menu, once confirmed, plays one of the game's quit
+sounds as the original does (one of eight, picked at random: DOOM's or
+DOOM II's), then shows the **ENDOOM** screen, the text screen that DOOM
+printed when it quit (the `ENDOOM` lump of the IWAD, or of a PWAD that has
+one). A key or a button closes it, and the content. A game without an
+`ENDOOM` lump closes after the sound.
 
 ## Heretic, Hexen and Strife
 
@@ -545,18 +563,26 @@ Visuals.
 
 ### Core options
 
-Core Options shows only the options these games use: Boot Into Setup, Main
-Menu Layout, the Visuals options Hi-Res Rendering, Aspect Ratio, Aspect
+Core Options shows only the options these games use: Boot Into Setup (and
+Graphical Startup in Hexen), Main Menu Layout, the Visuals options Hi-Res Rendering, Aspect Ratio, Aspect
 Ratio Correction, Framerate Limit, Gamma Correction and the accessibility
 options that the game has (see Visuals: accessibility), the Audio options
 Sound Effects, Music and Sample Rate (and Pitch-Shifted Sounds in Heretic
 and Hexen), the Input options for the keyboard, mouse and gamepad sticks,
 Always Run (and Run Centers View in Strife), the Skins of the players
 (players 1 to 4 in Heretic, 1 to 8 in Hexen and Strife), Multiplayer > 2P
-Screen Layout and Vanilla Savegame Limit. They apply immediately, as in DOOM. DOOM's Vanilla-Breaking
+Screen Layout (and Keep Keys on Death and Keep Weapons on Death in Heretic)
+and Vanilla Savegame Limit. They apply immediately, as in DOOM. DOOM's Vanilla-Breaking
 options, Walk Over/Under Monsters among them, are not shown: Heretic and
 Hexen already let the player walk over and under monsters, and so does
 Strife, where things have a height.
+
+General > **Graphical Startup** (Hexen; OFF by default) starts Hexen with
+its original loading screen: the startup picture (the `STARTUP` lump)
+fading in to the "orb" music, then filling with its notches, a tick for
+each, before the title screen. Hexen loads in no time here, so the screen
+shows once it has loaded, for about three seconds; a key or a button skips
+it. It takes effect when content is loaded.
 
 ### Local multiplayer in Heretic and Hexen
 
@@ -576,7 +602,11 @@ deathmatch in Strife](#local-deathmatch-in-strife)).
 * The game goes on with its rules for network games: in Hexen a co-op
   player killed comes back with their keys and weapons, the Wings of Wrath
   last a while instead of the whole map, and moving to another map of the
-  hub (or the `visit` cheat) takes all the players along. What restarts or
+  hub (or the `visit` cheat) takes all the players along. In Heretic the
+  core options Multiplayer > **Keep Keys on Death** and **Keep Weapons on
+  Death** (OFF by default) do the same in co-op (see Local multiplayer).
+  Level Warp's Time limit and Frag limit end a level as in DOOM (see
+  Setup), Hexen's going on to the map that comes next. What restarts or
   skips a level keeps the players; New Game in the main menu starts a
   single-player game and sets Local players and Game mode back to 1 and
   Co-operative.
@@ -590,10 +620,12 @@ deathmatch in Strife](#local-deathmatch-in-strife)).
 * Each view has its player's weapon and a HUD in its corners: health
   (Hexen: red below 25) with armor above it (Hexen: the armor class) at the
   bottom left; at the bottom right the item ready to use with, above it,
-  the ammo of the weapon in hand and the keys (Heretic) or the green and
-  blue mana (Hexen); the frags at the top right in deathmatch; the
-  inventory bar along the bottom while it is open. With five views or
-  more the numbers are the status bar's small ones. Each player has their
+  the ammo of the weapon in hand and the keys (Heretic, not in deathmatch,
+  where every player has them all) or the green and blue mana (Hexen); the
+  frags at the top right in deathmatch; the inventory bar along the bottom
+  while it is open. With five views the numbers are the status bar's small
+  ones; with more than five players there is no HUD, only the inventory
+  bar while it is open. Each player has their
   own messages (Hexen's yellow ones in yellow), crosshair and screen tints:
   damage and pickups, and in Hexen poison, freezing and the flashes of the
   Bloodscourge and the Wraithverge.
@@ -621,9 +653,12 @@ games, with the game types of crispy-strife-setup.
 * A local game starts from Setup's Level Warp (see Setup): **Local
   players** (1 to 8), **Game mode**, **Normal deathmatch** or **Items
   respawn** (the network games' `-altdeath`: items come back a while after
-  they are picked up), and **Time limit**, in minutes, Strife's own
-  (`-timer`): until the time is up, crossing a level's exit only shows the
-  minutes left, and the level never ends by itself. 0 is no limit.
+  they are picked up), and **Exit lock**, in minutes, Strife's own
+  `-timer` (Time limit before): until the time is up, the level's exits
+  only show the minutes left (0 is no lock). Level Warp's **Time limit** and
+  **Frag limit** end the level as in the other games (see Setup), the next
+  level being the map that comes next in number (MAP03 after MAP02...,
+  back to the first after the last).
 * Players start and come back on the map's deathmatch starts; on a map
   with fewer than 4 of them (the story's maps, a PWAD's), on a free spot
   among its deathmatch and player starts.
@@ -643,8 +678,9 @@ games, with the game types of crispy-strife-setup.
   Strife's: health and armor at the bottom left, the item ready to use and
   the ammo of the weapon in hand at the bottom right, the frags at the top
   right; the inventory bar along the bottom while it is open (D-pad left
-  or right with Shift, as player 1's). With five views or more the numbers
-  alone are drawn. Each player has their own messages, crosshair and
+  or right with Shift, as player 1's). With five views the numbers alone
+  are drawn; with more than five players there is no HUD, only the
+  inventory bar while it is open. Each player has their own messages, crosshair and
   screen tints (damage, pickups, nukage). The keys and mission objectives
   popups are not shown in split views.
 * The screen layouts are DOOM's (2P Screen Layout for two players).
@@ -661,8 +697,8 @@ games, with the game types of crispy-strife-setup.
   2.0 and 3.0; in these games and Strife, DOOM's short messages, waiting
   players and intermission changes.
 * Recording demos (the games play their own demos on the title screen), and
-  Setup's Record a demo and Replay a demo, and Level Warp's Time limit in
-  Heretic and Hexen.
+  Setup's Record a demo and Replay a demo.
+* The ENDOOM-like screens of Heretic (ENDTEXT) and Strife (ENDSTRF).
 * Double-Tap for 180 Turn and Double-Tap Sensitivity, Arrow/D-Pad Turn
   Sensitivity, Shorttic Turning and the SR50 modifier.
 * DOOM's Crispness core options (the game's own Crispness menu has them),
@@ -738,17 +774,27 @@ players, whatever Setup says.
   screen.
 * Each view has its player's weapon and a HUD in its corners: the face on
   the player's color (the face of their skin), health, armor, the ammo of
-  the weapon in hand, the keys, and the frags in deathmatch. With five
-  views or more its numbers are in the small font of the messages (STCFN)
-  instead of the status bar's big digits (STTNUM), which would hide too much
-  of the view. A view too short for all of it leaves the face out:
-  health with armor above it at the bottom left, the ammo with the keys
-  above it at the bottom right. With more than five views there are no
-  faces, and the health and the ammo are in the player's color instead of
-  the colors of Colored HUD (whatever that setting), so that each view
-  shows whose it is. With more than eight views, health and armor are one
-  number, their sum (up to 400%: 200% health and 200% armor), in the
-  health's color; when the health is below the armor, the health alone.
+  the weapon in hand, the keys (not in deathmatch, where every player has
+  them all), and the frags in deathmatch. With five views its numbers are
+  in the small font of the messages (STCFN) instead of the status bar's
+  big digits (STTNUM), which would hide too much of the view. A view too
+  short for all of it leaves the face out: health with armor above it at
+  the bottom left, the ammo with the keys above it at the bottom right.
+  With more than five players there is no HUD: the views are too small for
+  it, and show only the player's crosshair and messages.
+* Core options Multiplayer > **Spawn With Shotgun**, **Keep Keys on Death**
+  and **Keep Weapons on Death**, all OFF by default:
+  * Spawn With Shotgun (deathmatch): every player starts, and comes back,
+    with the shotgun in hand and the shells that picking one up gives in
+    deathmatch (20; 8 in Deathmatch 2.0; twice that on the easiest and
+    the hardest skill).
+  * Keep Keys on Death and Keep Weapons on Death (co-operative): a player
+    killed comes back with the keys, or the weapons, they had (not their
+    ammo, armor or backpack), the pistol in hand.
+
+  They change the original game, so they are off while a demo records or
+  plays, as they will be in network games. Heretic has the Keep options
+  too (Hexen's co-op keeps both already); Strife has no co-op.
 * With five players or more, messages are short: none for pickups; a
   locked door or switch says the key it needs ("RED KEY?", "BLUE KEY?",
   "YELLOW KEY?"); a secret found (core option Report Revealed Secrets on) is
@@ -834,16 +880,18 @@ with what still applies in RetroArch:
 * **Warp to level** (F2 in Chocolate Doom and Crispy Doom; a menu item here,
   so that a gamepad reaches it): the Level Warp window. Pick the skill, the
   level (a grid of the levels that the IWAD and PWAD hold, MAP33 included),
-  the monster options, a **Time limit** in minutes and, under Multiplayer,
-  **Local players** and **Game mode** (see Local multiplayer), then
-  **Launch DOOM** saves the configuration and runs the game at that level.
-  Time limit and Local players are number fields: Left and Right (the
-  D-pad) change them, and Enter, then digits and Enter again, types a
-  number. With a time limit (1 to 999 minutes; 0,
+  the monster options, a **Time limit** in minutes, a **Frag limit** and,
+  under Multiplayer, **Local players** and **Game mode** (see Local
+  multiplayer), then **Launch DOOM** saves the configuration and runs the
+  game at that level. Time limit, Frag limit and Local players are number
+  fields: Left and Right (the D-pad) change them, and Enter, then digits
+  and Enter again, types a number. With a time limit (1 to 999 minutes; 0,
   the default, is none), every level ends that long after it starts, as
   with Doom's `-timer` but in every game mode, single player and
-  co-operative too (`-timer` only does it in deathmatch). New Game in the
-  game's main menu starts without one. The skill starts at the core option
+  co-operative too (`-timer` only does it in deathmatch). With a frag limit
+  (1 to 999; 0, the default, is none), a deathmatch level ends as soon as a
+  player's frags (as the HUD counts them) reach it: the intermission, then
+  the next level. New Game in the game's main menu starts without either. The skill starts at the core option
   HUD/Menus > "Default Difficulty". As in every window of Setup, the bar at
   the bottom shows ESC=Close and ENTER=Select: Esc (Y or Select on a
   gamepad) closes the window, Enter (B) selects.
@@ -856,10 +904,11 @@ with what still applies in RetroArch:
   (see Local multiplayer in Heretic and Hexen): Local players (1 to 4 in
   Heretic, 1 to 8 in Hexen), Game mode (Co-operative or Deathmatch) and,
   in Hexen, **Player classes**, a window with the class of each of players
-  2 to 8. Strife's has a Time limit and the Multiplayer section too (see
-  Local deathmatch in Strife): Local players (1 to 8) and Game mode
-  (Normal deathmatch or Items respawn); its Time limit is Strife's own,
-  for deathmatch only. Heretic's and Hexen's have no Time limit. The skill
+  2 to 8. Strife's has the Multiplayer section too (see Local deathmatch
+  in Strife): Local players (1 to 8) and Game mode (Normal deathmatch or
+  Items respawn). All three have DOOM's Time limit and Frag limit, and
+  Strife's also **Exit lock**, Strife's own time limit (for deathmatch
+  only), which keeps the exits closed for that long. The skill
   starts at the third one. **Launch Heretic** (Hexen, STRIFE) starts the game at
   that level: Hexen at the map chosen itself (its `-warp` counts in the
   game's own warp numbers), Strife as a new game with nothing kept of the
@@ -919,8 +968,9 @@ its vanilla mode...) plays it back the same:
   while it records. In a single-player demo the few left (IDCLEV, IDMUS,
   IDBEHOLD A and L...) work as in the original; in a demo of more than one
   player none do, as in the original's network games.
-* No time limit, and the intermission screens last as long as in the
-  original.
+* No time limit or frag limit, none of the Multiplayer options Spawn With
+  Shotgun, Keep Keys on Death and Keep Weapons on Death, and the
+  intermission screens last as long as in the original.
 * With Compatibility > **Vanilla Demo Limit** enabled (the default),
   recording stops when the demo reaches the size of the original's demo
   buffer (128 KiB: about 15 minutes for one player, 7 for two, 4 for four),
@@ -972,12 +1022,13 @@ Detail's HIGH / LOW and the "Screen Size" label from the IWAD's own graphics
 (M_GDHIGH, M_GDLOW, M_SCRNSZ) as in Doom, also with the BFG Edition IWADs,
 for which Crispy Doom shows ON / OFF and "Display" instead. With those IWADs
 M_GDHIGH is not a "HIGH" graphic, so the menu writes HIGH / LOW, and
-M_SCRNSZ shows what the IWAD has there. All options but "Boot Into Setup"
-apply immediately.
+M_SCRNSZ shows what the IWAD has there. All options but "Boot Into Setup" and
+"Graphical Startup" apply immediately.
 
 | Category | Option | Values (default first) |
 | --- | --- | --- |
 | General | Boot Into Setup | OFF, ON |
+| | Graphical Startup (Hexen) | OFF, ON |
 | Gameplay | Player View/Weapon Bobbing | Full, 75%, OFF |
 | | Weapon Attack Alignment | OFF, Centered, Bobbing |
 | | Weapon Recoil Pitch | OFF, ON |
@@ -1051,6 +1102,9 @@ apply immediately.
 | | Player 1 Skin | Default, then the skins found (see Skins) |
 | | Player 2 to Player 16 Skin | Default, then the skins found |
 | Multiplayer | 2P Screen Layout | Horizontal, Vertical |
+| | Spawn With Shotgun | OFF, ON |
+| | Keep Keys on Death | OFF, ON |
+| | Keep Weapons on Death | OFF, ON |
 | Compatibility | Vanilla Savegame Limit | Enabled, Disabled |
 | | Vanilla Demo Limit | Enabled, Disabled |
 
@@ -1129,7 +1183,6 @@ games use (see [Heretic, Hexen and Strife](#heretic-hexen-and-strife)).
 * Music other than OPL (FM synthesis) emulation: no MIDI, FluidSynth, GUS or
   music packs.
 * Reassigning keyboard keys from RetroArch (see above).
-* The ENDOOM screen on exit.
 * In Heretic, Hexen and Strife: see
   [Not supported yet in these games](#not-supported-yet-in-these-games).
 

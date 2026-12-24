@@ -107,6 +107,8 @@ typedef struct
     boolean fast;
     boolean respawn;
     int timelimit;      // Level Warp: minutes a level lasts, 0: no limit
+    int fraglimit;      // Level Warp: frags that end a deathmatch level
+    int exitlock;       // Level Warp: Strife's -timer, 0: none
     int players;        // Record a demo: 1 to 4 (Level Warp: the
     int gamemode;       // configuration's local_players, local_gamemode)
     const char *demo;   // Replay a demo: the file
@@ -251,6 +253,12 @@ boolean LR_VideoLastFrame(const uint32_t **pixels, unsigned *width,
 
 // Set when the output geometry changed (resolution / aspect ratio).
 boolean LR_VideoGeometryChanged(void);
+
+// A picture of the game's own in the next frame, in place of its screen
+// (Hexen's 640x480 startup screen): width x height color indices, shown
+// at 4:3 as tall as the frame, black on either side.
+void LR_VideoShowPicture(const byte *pixels, int width, int height,
+                         const uint32_t *colors);
 
 #ifndef CRISPY_TRUECOLOR
 // The game's last palette again, at crispy->gamma's level.

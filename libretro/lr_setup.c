@@ -312,11 +312,16 @@ static txt_button_t *warpbutton;
 static txt_dropdown_list_t *skillbutton;
 static boolean levels_chosen;   // a level was chosen once (Strife: MAP02)
 
-// Level Warp's time limit: the minutes each level lasts (as -timer), 0
-// for none.
+// Level Warp's time limit: the minutes each level lasts (DOOM: as -timer),
+// 0 for none; its frag limit: the frags a player reaches to end the level
+// in deathmatch, 0 for none; Strife's exit lock: the minutes its
+// deathmatch levels keep their exits shut (Strife's -timer).
 #define MAX_TIME_LIMIT 999
+#define MAX_FRAG_LIMIT 999
 
 static int timelimit_minutes = 0;
+static int fraglimit_frags = 0;
+static int exitlock_minutes = 0;
 
 // "Record a demo": as many players as a vanilla demo has, and the game
 // modes of vanilla DOOM (no Deathmatch 3.0).
@@ -743,13 +748,35 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
         timelimit_minutes = 0;
     }
 
-    // The time limit (a number field): DOOM's, Strife's (its deathmatch
-    // levels only).
-    if (gamemission == doom || gamemission == strife)
+    if (fraglimit_frags < 0 || fraglimit_frags > MAX_FRAG_LIMIT)
+    {
+        fraglimit_frags = 0;
+    }
+
+    if (exitlock_minutes < 0 || exitlock_minutes > MAX_TIME_LIMIT)
+    {
+        exitlock_minutes = 0;
+    }
+
+    // The time and frag limits (number fields), and Strife's exit lock.
+    TXT_AddWidgets(window,
+                   TXT_NewLabel("Time limit"),
+                   TXT_NewHorizBox(TXT_NewSpinControl(&timelimit_minutes,
+                                                      0, MAX_TIME_LIMIT),
+                                   TXT_NewLabel(" minutes"),
+                                   NULL),
+                   TXT_NewLabel("Frag limit"),
+                   TXT_NewHorizBox(TXT_NewSpinControl(&fraglimit_frags,
+                                                      0, MAX_FRAG_LIMIT),
+                                   TXT_NewLabel(" frags"),
+                                   NULL),
+                   NULL);
+
+    if (gamemission == strife)
     {
         TXT_AddWidgets(window,
-                       TXT_NewLabel("Time limit"),
-                       TXT_NewHorizBox(TXT_NewSpinControl(&timelimit_minutes,
+                       TXT_NewLabel("Exit lock"),
+                       TXT_NewHorizBox(TXT_NewSpinControl(&exitlock_minutes,
                                                           0, MAX_TIME_LIMIT),
                                        TXT_NewLabel(" minutes"),
                                        NULL),
@@ -1092,6 +1119,14 @@ boolean LR_SetupAddLaunchArgs(void (*add_arg)(const char *arg))
         add_arg(buf);
     }
 
+    // (AYCDoom's own: no vanilla DOOM has it)
+    if (fraglimit_frags > 0)
+    {
+        M_snprintf(buf, sizeof(buf), "%d", fraglimit_frags);
+        add_arg("-fraglimit");
+        add_arg(buf);
+    }
+
     return true;
 }
 
@@ -1111,8 +1146,9 @@ boolean LR_SetupGetWarp(lr_warp_t *warp)
     warp->nomonsters = nomonsters != 0;
     warp->fast = fast != 0;
     warp->respawn = respawn != 0;
-    warp->timelimit = gamemission == doom || gamemission == strife
-                    ? timelimit_minutes : 0;
+    warp->timelimit = timelimit_minutes;
+    warp->fraglimit = fraglimit_frags;
+    warp->exitlock = gamemission == strife ? exitlock_minutes : 0;
     warp->players = record_players;
     warp->gamemode = record_gamemode;
     warp->demo = replay_path;

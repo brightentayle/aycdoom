@@ -2056,13 +2056,21 @@ void M_LibretroRestart(void)
 
 void M_QuitResponse(int key)
 {
+#ifndef __LIBRETRO__
     extern int show_endoom;
+#endif
 
     // [crispy] allow to confirm by pressing Enter key
     if (key != key_menu_confirm && key != key_menu_forward)
 	return;
+#ifdef __LIBRETRO__
+    // [AYCDoom] as vanilla DOOM: one of the quit sounds, then ENDOOM
+    // (D_Endoom), whatever show_endoom says (Setup does not show it)
+    if (!netgame)
+#else
     // [crispy] play quit sound only if the ENDOOM screen is also shown
     if (!netgame && show_endoom)
+#endif
     {
 	if (gamemode == commercial)
 	    S_StartSound(NULL,quitsounds2[(gametic>>2)&7]);

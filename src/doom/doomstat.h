@@ -96,6 +96,9 @@ extern  int		gamemap;
 
 // If non-zero, exit the level after this number of minutes
 extern  int             timelimit;
+#ifdef __LIBRETRO__
+extern  int             fraglimit; // [AYCDoom] Level Warp's frag limit
+#endif
 
 // Nightmare mode flag, single player.
 extern  boolean         respawnmonsters;

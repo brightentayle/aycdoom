@@ -30,6 +30,9 @@
 #include "i_swap.h" // [crispy] LONG()
 #include "w_wad.h"
 #include "r_swirl.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] Level Warp's time and frag limits
+#endif
 
 // Macros
 
@@ -1060,6 +1063,14 @@ void P_UpdateSpecials(void)
     anim_t *anim;
     line_t *line;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Level Warp's time and frag limits: to the intermission
+    if (LR_LevelLimitReached())
+    {
+        G_ExitLevel();
+    }
+#endif
+
     // Animate flats and textures
     for (anim = anims; anim < lastanim; anim++)
     {
@@ -1254,6 +1265,10 @@ line_t *linespeciallist[MAXLINEANIMS];
 
 void P_SpawnSpecials(void)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] Level Warp's time and frag limits
+    LR_StartLevelLimits();
+#endif
     sector_t *sector;
     int i;
 

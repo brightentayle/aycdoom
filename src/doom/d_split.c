@@ -455,6 +455,12 @@ static int DrawSmallNum(int x, int y, int num)
 // numbers, more than eight one number for health and armor.
 static int hud_numviews;
 
+// [AYCDoom] More than five players on the screen: no HUD in their views,
+// but for the crosshair and the messages.
+static int hud_numplayers;
+
+#define HUD_NONE (hud_numplayers > 5)
+
 #define HUD_SMALL (hud_numviews >= 5)
 #define HUD_COMBINED (hud_numviews > 8)
 
@@ -836,6 +842,12 @@ static void DrawHUD(int playernum, const splitview_t *view)
     // The crosshair, in the view's center.
     DrawCrosshair(vx + vw / 2, vy + vh / 2, p);
 
+    if (HUD_NONE)
+    {
+        msgmaxx = vx + vw - 2;
+        goto messages;
+    }
+
     // The face, bottom left, on the player's color (the weapon is in the
     // middle).
     if (!noface)
@@ -895,7 +907,11 @@ static void DrawHUD(int playernum, const splitview_t *view)
         dp_translation = NULL;
     }
 
-    DrawKeys(vx + vw - 2, bottom - 10, p);
+    // (none in deathmatch: all the players have them all)
+    if (!deathmatch)
+    {
+        DrawKeys(vx + vw - 2, bottom - 10, p);
+    }
 
     // Frags, top right; with five views or more, not while a message is
     // shown (it takes the line).
@@ -911,6 +927,7 @@ static void DrawHUD(int playernum, const splitview_t *view)
         dp_translation = NULL;
     }
 
+messages:
     // Messages, top left; the centered one (a secret found) in the middle;
     // on as many lines as they need in the view.
     if (m->tics > 0)
@@ -943,6 +960,7 @@ void D_SplitDrawer(void)
 
     numviews = SplitViews(numplayers, views, gaps, &numgaps);
     hud_numviews = numviews;
+    hud_numplayers = numplayers;
 
     if (numgaps < 0)
     {

@@ -1088,6 +1088,11 @@ void P_SpawnSpecials(void)
     sector_t *sector;
     int i;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Level Warp's time and frag limits
+    LR_StartLevelLimits();
+#endif
+
     //
     //      Init special SECTORs
     //

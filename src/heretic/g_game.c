@@ -2391,6 +2391,16 @@ void G_PlayerFinishLevel(int player)
 ====================
 */
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Core options Multiplayer > Keep Keys on Death, Keep Weapons on
+// Death: local games alone, never in a demo (one that plays has a single
+// local player).
+boolean keep_keys_on_death, keep_weapons_on_death;
+
+// The co-op player respawning (G_DoReborn), who keeps what those say.
+static int reborn_keeper = -1;
+#endif
+
 void G_PlayerReborn(int player)
 {
     player_t *p;
@@ -2398,6 +2408,16 @@ void G_PlayerReborn(int player)
     int frags[MAXPLAYERS];
     int killcount, itemcount, secretcount;
     boolean secret;
+#ifdef __LIBRETRO__
+    const boolean keeper = player == reborn_keeper && LOCALGAME
+                        && !demorecording && !demoplayback && !deathmatch;
+    boolean keys[NUMKEYS];
+    boolean weapons[NUMWEAPONS];
+
+    reborn_keeper = -1;
+    memcpy(keys, players[player].keys, sizeof(keys));
+    memcpy(weapons, players[player].weaponowned, sizeof(weapons));
+#endif
 
     secret = false;
     memcpy(frags, players[player].frags, sizeof(frags));
@@ -2434,6 +2454,19 @@ void G_PlayerReborn(int player)
     {
         p->didsecret = true;
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] Keep Keys/Weapons on Death: a co-op player keeps their keys
+    // and weapons (not their ammo), the Elven Wand in hand
+    if (keeper && keep_keys_on_death)
+    {
+        memcpy(p->keys, keys, sizeof(keys));
+    }
+    if (keeper && keep_weapons_on_death)
+    {
+        memcpy(p->weaponowned, weapons, sizeof(weapons));
+        p->weaponowned[wp_beak] = false;
+    }
+#endif
     if (p == &players[consoleplayer])
     {
         SB_state = -1;          // refresh the status bar
@@ -2557,6 +2590,12 @@ void G_DoReborn(int playernum)
             G_DeathMatchSpawnPlayer(playernum);
             return;
         }
+
+#ifdef __LIBRETRO__
+        // [AYCDoom] Keep Keys/Weapons on Death (G_PlayerReborn, which each
+        // spawn below calls)
+        reborn_keeper = playernum;
+#endif
 
         if (G_CheckSpot(playernum, &playerstarts[playernum]))
         {
@@ -2917,6 +2956,8 @@ void G_DoNewGame(void)
     if (!(newgame_keepplayers && usergame && !demoplayback))
     {
         G_SetLocalPlayers(1, 0);
+        level_timelimit = 0;
+        fraglimit = 0;
     }
 
     newgame_keepplayers = false;

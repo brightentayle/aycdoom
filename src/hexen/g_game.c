@@ -2877,8 +2877,11 @@ void G_DoNewGame(void)
     // [AYCDoom] a new game from the main menu (or of a single player with
     // no reborn slot) is single player: a local multiplayer game starts
     // from Setup's Level Warp, and goes on through restarting the level,
-    // the next level and the warp cheat (G_DoInitNew)
+    // the next level and the warp cheat (G_DoInitNew), with Level Warp's
+    // time and frag limits
     G_SetLocalPlayers(1, 0);
+    level_timelimit = 0;
+    fraglimit = 0;
 #endif
     G_StartNewGame(TempSkill);
     gameaction = ga_nothing;
@@ -3323,6 +3326,13 @@ void G_DoPlayDemo(void)
     {
         netgame = true;
     }
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the status bar of the demo's player 1 class (its chain,
+    // life gem and weapon pieces), not of the last game's or the
+    // Fighter's
+    SB_SetClassData();
+#endif
 
     // Initialize world info, etc.
     G_StartNewInit();

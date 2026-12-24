@@ -69,6 +69,10 @@ void G_DoPlayDemo (void);
 void G_DemoGotoNextLevel (boolean start);
 
 void G_ExitLevel (void);
+#ifdef __LIBRETRO__
+// [AYCDoom] A player has Level Warp's frag limit (deathmatch).
+boolean G_FragLimitReached (void);
+#endif
 void G_SecretExitLevel (void);
 
 void G_WorldDone (void);

@@ -1065,9 +1065,11 @@ void D_StartTitle (void)
 {
 #ifdef __LIBRETRO__
     // [AYCDoom] the game in progress, if any, is over, and Level Warp's
-    // time limit with it
+    // exit lock and time and frag limits with it
     G_SetLocalPlayers(1, 0);
     timelimit = 0;
+    level_timelimit = 0;
+    fraglimit = 0;
 #endif
     gamestate = GS_DEMOSCREEN;
     gameaction = ga_nothing;

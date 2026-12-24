@@ -2934,6 +2934,9 @@ void G_DoNewGame (void)
     if (!keepplayers)
     {
         G_SetLocalPlayers(1, 0);
+        timelimit = 0;
+        level_timelimit = 0;
+        fraglimit = 0;
     }
 #else
     netgame = false;

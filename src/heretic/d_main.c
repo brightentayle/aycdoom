@@ -725,8 +725,11 @@ void D_DoAdvanceDemo(void)
 void D_StartTitle(void)
 {
 #ifdef __LIBRETRO__
-    // [AYCDoom] the game in progress, if any, is over
+    // [AYCDoom] the game in progress, if any, is over, and Level Warp's
+    // time and frag limits with it
     G_SetLocalPlayers(1, 0);
+    level_timelimit = 0;
+    fraglimit = 0;
 #endif
     gameaction = ga_nothing;
     demosequence = -1;

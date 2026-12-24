@@ -55,6 +55,9 @@ static void ApplyOptions(const lr_game_options_t *o)
     R_SetSkinDoomPalette(o->skin_doompal);
 
     split_layout_2p = o->split2p;
+    spawn_with_shotgun = o->spawn_shotgun;
+    keep_keys_on_death = o->keep_keys;
+    keep_weapons_on_death = o->keep_weapons;
 }
 
 // Gamma Correction: as the gamma key (m_menu.c), the tints kept.

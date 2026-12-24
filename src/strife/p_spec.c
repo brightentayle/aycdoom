@@ -1598,6 +1598,34 @@ void P_UpdateSpecials (void)
         */
     }
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Level Warp's time and frag limits: to the next map there
+    // is (after the last, the first)
+    if (LR_LevelLimitReached())
+    {
+        char name[9];
+        int map;
+
+        for (map = gamemap + 1; map != gamemap; map++)
+        {
+            if (map >= 40)
+            {
+                map = 0;
+                continue;
+            }
+
+            M_snprintf(name, sizeof(name), "map%02d", map);
+
+            if (W_CheckNumForName(name) >= 0)
+            {
+                break;
+            }
+        }
+
+        G_ExitLevel(map);
+    }
+#endif
+
     //  ANIMATE FLATS AND TEXTURES GLOBALLY
     for (anim = anims ; anim < lastanim ; anim++)
     {
@@ -1939,6 +1967,12 @@ void P_SpawnSpecials (void)
     {
         levelTimer = false;
     }
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Level Warp's time and frag limits (-timer above: its Exit
+    // lock)
+    LR_StartLevelLimits();
+#endif
 
     //	Init special SECTORs - [STRIFE] Verified unmodified.
     sector = sectors;

@@ -176,8 +176,11 @@ static void LeaveSetup(const lr_warp_t *warp)
     nomonsters = warp->nomonsters;
     respawnparm = warp->respawn;
     crispy->fast = warp->fast;
-    // (the players of Level Warp's Local players and Game mode)
+    // (the players of Level Warp's Local players and Game mode, its time
+    // and frag limits)
     G_SetLocalPlayers(local_players, local_gamemode);
+    level_timelimit = warp->timelimit;
+    fraglimit = warp->fraglimit;
     G_InitNew(warp->skill, warp->episode, warp->map);
 }
 
@@ -196,6 +199,8 @@ static void ApplyOptions(const lr_game_options_t *o)
 
     MN_SetMainMenuLayout(o->menu_layout);
     split_layout_2p = o->split2p;
+    keep_keys_on_death = o->keep_keys;
+    keep_weapons_on_death = o->keep_weapons;
 }
 
 // Gamma Correction: as the gamma key (mn_menu.c), the tints kept.

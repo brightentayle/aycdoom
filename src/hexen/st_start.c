@@ -209,7 +209,10 @@ void ST_Progress(void)
         if (notchPosition < ST_MAX_NOTCHES)
         {
             ST_UpdateNotches(notchPosition);
+#ifndef __LIBRETRO__
+            // [AYCDoom] played as the notch shows (lr_hexen.c)
             S_StartSound(NULL, SFX_STARTUP_TICK);
+#endif
             //I_Sleep(1000);
             notchPosition++;
         }
