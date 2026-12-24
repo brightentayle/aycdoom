@@ -813,6 +813,130 @@ boolean SkinWad_DoomColors(byte map[256])
     return same;
 }
 
+// Doom's player colors: player 1's green, which Doom's translations change.
+#define DOOM_RAMP_FIRST 112
+#define DOOM_RAMP_LAST  127
+
+static int Lightness(const byte *rgb)
+{
+    return rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114;
+}
+
+// The colors first to last of a palette, darkest first.
+static int SortedRamp(const byte *pal, int first, int last, int *order)
+{
+    const int n = last - first + 1;
+    int i, j;
+
+    for (i = 0; i < n; i++)
+    {
+        const int color = first + i;
+
+        for (j = i; j > 0
+             && Lightness(&pal[order[j - 1] * 3]) > Lightness(&pal[color * 3]);
+             j--)
+        {
+            order[j] = order[j - 1];
+        }
+        order[j] = color;
+    }
+
+    return n;
+}
+
+// map[] of the colors of one ramp on those of another, the darkest on the
+// darkest and the lightest on the lightest.
+static void MapRamp(byte map[256], const byte *frompal, int from_first,
+                    int from_last, const byte *topal, int to_first,
+                    int to_last)
+{
+    int from[256], to[256];
+    const int nfrom = SortedRamp(frompal, from_first, from_last, from);
+    const int nto = SortedRamp(topal, to_first, to_last, to);
+    int i;
+
+    for (i = 0; i < nfrom; i++)
+    {
+        map[from[i]] = to[nfrom > 1 ? (i * (nto - 1) + (nfrom - 1) / 2)
+                                      / (nfrom - 1)
+                                    : nto / 2];
+    }
+}
+
+static boolean InRanges(int color, const int *ranges)
+{
+    for (; ranges[0] >= 0; ranges += 2)
+    {
+        if (color >= ranges[0] && color <= ranges[1])
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+boolean SkinWad_PlayerColors(byte map[256], const int *ranges)
+{
+    const byte *gamepal = W_CacheLumpName(DEH_String("PLAYPAL"), PU_STATIC);
+    boolean same = true;
+    int i, j;
+
+    for (i = 0; i < 256; i++)
+    {
+        const byte *want = &freedoom_playpal[i * 3];
+        int best = -1;
+        int bestdist = 0;
+
+        if (i >= DOOM_RAMP_FIRST && i <= DOOM_RAMP_LAST)
+        {
+            continue;
+        }
+
+        for (j = 0; j < 256; j++)
+        {
+            const int dist = ColorDistance(want, &gamepal[j * 3]);
+
+            if (!InRanges(j, ranges) && (best < 0 || dist < bestdist
+                                         || (dist == bestdist && j == i)))
+            {
+                best = j;
+                bestdist = dist;
+            }
+        }
+
+        map[i] = best;
+    }
+
+    MapRamp(map, freedoom_playpal, DOOM_RAMP_FIRST, DOOM_RAMP_LAST,
+            gamepal, ranges[0], ranges[1]);
+
+    W_ReleaseLumpName(DEH_String("PLAYPAL"));
+
+    for (i = 0; i < 256; i++)
+    {
+        same &= (map[i] == i);
+    }
+
+    return same;
+}
+
+void SkinWad_RampColors(byte map[256], int from_first, int from_last,
+                        int to_first, int to_last)
+{
+    const byte *gamepal = W_CacheLumpName(DEH_String("PLAYPAL"), PU_STATIC);
+    int i;
+
+    for (i = 0; i < 256; i++)
+    {
+        map[i] = i;
+    }
+
+    MapRamp(map, gamepal, from_first, from_last, gamepal, to_first, to_last);
+
+    W_ReleaseLumpName(DEH_String("PLAYPAL"));
+}
+
 // A recolored lump reads from memory, as if from a memory-mapped file:
 // W_CacheLumpNum() hands out the data itself, which nothing purges.
 static size_t MemoryRead(wad_file_t *file, unsigned int offset,

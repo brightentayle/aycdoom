@@ -10,8 +10,11 @@
 // Heretic's chicken, Hexen's pig...
 //
 // The skin's graphics are drawn for Doom's palette: once loaded, they
-// are recolored to the nearest colors of the game's. Its sounds stand for
-// the player's pain, death and landing grunts.
+// are recolored to the nearest colors of the game's, but for Doom's player
+// colors, which are recolored to the game's player 1 colors (Heretic's
+// green, Hexen's blue, Strife's): the game's translations then give the
+// skin every player's colors, as they do the game's own player. Its
+// sounds stand for the player's pain, death and landing grunts.
 //
 
 #include <stdio.h>
@@ -221,6 +224,20 @@ static int sprite_arrays_size;
 // Doom's colors in the game's palette.
 static byte doom_colors[256];
 static boolean doom_palette;            // the game's palette is Doom's
+
+// The colors of the game's players that its translations change: player
+// 1's first, on which Doom's player colors go (SkinWad_PlayerColors()).
+#if defined(LR_ENGINE_HERETIC)
+static const int player_colors[] = { 225, 240, -1 };
+#elif defined(LR_ENGINE_HEXEN)
+// The Cleric's and the Mage's (blue for player 1), then the Fighter's
+// (gold for player 1). A skin has the Cleric's and Mage's colors in every
+// class (r_things.c), but in the Fighter's box of the class screen.
+static const int player_colors[] = { 146, 163, 246, 254, -1 };
+static byte fighter_colors[256];
+#elif defined(LR_ENGINE_STRIFE)
+static const int player_colors[] = { 128, 143, -1 };
+#endif
 
 static void GrowSpriteArray(fixed_t **array, int oldsize, int newsize)
 {
@@ -614,7 +631,11 @@ void R_SkinsReady(void)
 
     skins_ready = true;
     sprite_arrays_size = numspritelumps;
-    doom_palette = SkinWad_DoomColors(doom_colors);
+    doom_palette = SkinWad_PlayerColors(doom_colors, player_colors);
+#if defined(LR_ENGINE_HEXEN)
+    SkinWad_RampColors(fighter_colors, player_colors[0], player_colors[1],
+                       player_colors[2], player_colors[3]);
+#endif
 
     for (i = 0; i < MAXPLAYERS; i++)
     {
@@ -637,20 +658,35 @@ void R_SetPlayerSkin(int player, const char *name)
     }
 }
 
-spritedef_t *R_ThingSprites(const mobj_t *thing)
+// The player a thing is drawn for.
+static const player_t *ThingPlayer(const mobj_t *thing)
 {
-    const player_t *player = thing->player;
-    const skin_t *skin;
-    size_t i;
-
 #if defined(LR_ENGINE_HEXEN)
     // The shadows that the Boots of Speed leave behind
-    if (player == NULL && thing->type == MT_PLAYER_SPEED
+    if (thing->player == NULL && thing->type == MT_PLAYER_SPEED
      && thing->target != NULL)
     {
-        player = thing->target->player;
+        return thing->target->player;
     }
 #endif
+
+    return thing->player;
+}
+
+#if defined(LR_ENGINE_HEXEN)
+int R_SkinPlayer(const mobj_t *thing)
+{
+    const player_t *const player = ThingPlayer(thing);
+
+    return player != NULL ? player - players : -1;
+}
+#endif
+
+spritedef_t *R_ThingSprites(const mobj_t *thing)
+{
+    const player_t *const player = ThingPlayer(thing);
+    const skin_t *skin;
+    size_t i;
 
     if (player != NULL && (skin = PlayerSkin(player - players)) != NULL)
     {
@@ -666,6 +702,13 @@ spritedef_t *R_ThingSprites(const mobj_t *thing)
 
     return &sprites[thing->sprite];
 }
+
+#if defined(LR_ENGINE_HEXEN)
+byte *R_SkinClassColors(int pclass)
+{
+    return pclass == PCLASS_FIGHTER ? fighter_colors : NULL;
+}
+#endif
 
 patch_t *R_SkinFrontPatch(int player, int frame, boolean *flipped)
 {

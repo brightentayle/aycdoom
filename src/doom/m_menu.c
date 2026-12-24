@@ -345,10 +345,6 @@ static menu_t FilesDef =
 };
 
 static const menuitem_t gamefiles_item = {1,"",M_GameFiles,'g'};
-
-// The line spacing of the main menu and of Game Files: that of the
-// layout's game (DOOM 16, Heretic and Hexen 20).
-static int main_lineheight = LINEHEIGHT;
 #endif
 
 
@@ -1408,7 +1404,7 @@ void M_DrawMainMenu(void)
         {
             if (MainMenu[i].routine == M_GameFiles)
             {
-                const int y = MainDef.y + i * main_lineheight;
+                const int y = MainDef.y + i * LINEHEIGHT;
 
                 if (W_CheckNumForName("M_GFILES") >= 0)
                 {
@@ -3456,11 +3452,7 @@ void M_Drawer (void)
     char		string[80];
     const char          *name;
     int			start;
-#ifdef __LIBRETRO__
-    int			lineheight;
-#else
     const int		lineheight = LINEHEIGHT;
-#endif
 
     inhelpscreens = false;
     
@@ -3525,11 +3517,6 @@ void M_Drawer (void)
     x = currentMenu->x;
     y = currentMenu->y;
     max = currentMenu->numitems;
-#ifdef __LIBRETRO__
-    // [AYCDoom] the main menu's spacing, that of its layout
-    lineheight = (currentMenu == &MainDef || currentMenu == &FilesDef)
-               ? main_lineheight : LINEHEIGHT;
-#endif
 
     // [crispy] check current menu for missing menu graphics lumps - only once
     if (currentMenu->lumps_missing == 0)
@@ -3728,19 +3715,9 @@ static void M_ApplyMainMenuLayout (void)
 
     MainDef.numitems = n;
 
-    switch (layout)
-    {
-        case MENU_LAYOUT_RAVEN:
-            main_lineheight = 20;
-            MainDef.y = 64;
-            break;
-
-        default:
-            // DOOM II's five items are half a line lower than DOOM's six.
-            main_lineheight = LINEHEIGHT;
-            MainDef.y = n < main_end ? 72 : 64;
-            break;
-    }
+    // DOOM's spacing whatever the layout (and in Game Files): DOOM II's
+    // five items are half a line lower than DOOM's six, and so on.
+    MainDef.y = 64 + (main_end - n) * LINEHEIGHT / 2;
 
     FilesDef.x = MainDef.x;
     FilesDef.y = MainDef.y;

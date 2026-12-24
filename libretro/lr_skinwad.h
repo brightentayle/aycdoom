@@ -138,6 +138,22 @@ boolean SkinWad_IsSkinLump(int lump);
 // Doom's (map[i] is i for every color).
 boolean SkinWad_DoomColors(byte map[256]);
 
+// The same for a game whose players have colors of their own (Heretic,
+// Hexen, Strife): Doom's player colors (its green, 112 to 127) on the
+// game's player 1 colors, ranges[0] to ranges[1], the darkest on the
+// darkest, so that the game's translations give the skin every player's
+// color; Doom's other colors on the nearest of the game's palette that is
+// in none of the ranges (first and last colors, ending with -1): the
+// colors the game's translations change. True when map[i] is i for every
+// color.
+boolean SkinWad_PlayerColors(byte map[256], const int *ranges);
+
+// map[i] is i, but for the colors of the game's palette from_first to
+// from_last, which are on the colors to_first to to_last, the darkest on
+// the darkest: a skin in one class's colors drawn in another's.
+void SkinWad_RampColors(byte map[256], int from_first, int from_last,
+                        int to_first, int to_last);
+
 // Draws a graphic lump of a skin in other colors from now on: each of its
 // pixels goes through map (once: a lump done already is left alone).
 void SkinWad_RecolorPatch(int lump, const byte map[256]);

@@ -180,6 +180,13 @@ goes on past the original's last demo:
   screen between them. The first number the WADs do not have goes back to
   the title screen.
 * **Heretic** and **Hexen** likewise, after `DEMO3`.
+* **Hexen** with **Deathkings of the Dark Citadel** (`hexdd.wad` in the
+  folder of `hexen.wad`, see Heretic, Hexen and Strife) goes on after
+  Hexen's last demo with Deathkings' title screen and its demos, with its
+  credits between them as Hexen has (its `DEMO4` and on too, if it had
+  them, right after the one before), then Hexen's title screen again. Each
+  demo plays in its own game's episode, with that game's map info and
+  sound scripts, as it was recorded.
 * **Strife** plays `DEMO1` after its intro, then `DEMO2`, `DEMO3`... each
   one right after the one before, and then its credits.
 
@@ -415,7 +422,9 @@ configuration files and savegames; what the core adds to DOOM comes to
 them where it is said below, and the rest of this README is about DOOM.
 
 * Hexen loads Deathkings of the Dark Citadel (`hexdd.wad`) with `hexen.wad`
-  when it is in the IWAD's folder, as Crispy Hexen does. Strife plays the
+  when it is in the IWAD's folder, as Crispy Hexen does (its name in any
+  case: `hexdd.wad`, `HEXDD.WAD`...). The title screen shows both games'
+  demos (see Title screen demos). Strife plays the
   voices of `voices.wad` when it is in the folder of `strife1.wad`.
 * Quick Menu > Restart goes back to the title screen, as in DOOM.
 
@@ -467,17 +476,29 @@ no.
 The skins of `<system>/aycdoom/skins/doom-all/` (see Skins) replace the
 player's sprites and sounds in these games too, with Skins > Player 1 Skin:
 
-* Their graphics are recolored to the nearest colors of the game's palette.
+* Their graphics are recolored to the nearest colors of the game's
+  palette, but for DOOM's player colors (its green, colors 112 to 127),
+  which become the game's player 1 colors, darkest to darkest: Heretic's
+  green (225 to 240), Hexen's blue (the Cleric's and the Mage's, 146 to
+  163) and Strife's (128 to 143). The game's own translations then give the
+  skin each player's color, as they do the game's own sprites (in Heretic
+  player 1 green, 2 yellow, 3 red, 4 blue; in Hexen 1 blue, 2 red, 3 gold,
+  4 green...). The skin's other colors keep out of those ranges, so that
+  no other part of it changes color with the player.
 * DOOM's frames are placed where the game has the like: walking, attacking,
   pain, death and gibbing. Frames DOOM has no like of stay the game's own:
   Hexen's frozen players, burning deaths, Heretic's chicken, Hexen's pig and
   Strife's gibbing sprite.
 * Hexen gives the skin to all three classes, also to the afterimages of the
-  Boots of Speed, and shows it in the skin's own colors (Hexen's player
-  colors are made for each class's sprite). Heretic and Strife give a
-  player's skin the player's color, as they do with their own sprites.
+  Boots of Speed. A skin has the Cleric's and the Mage's player colors with
+  every class (the Fighter's own sprite has others: gold, and blue as a
+  translation for player 1), so each player has the same color with a
+  skin, whatever the class.
 * Hexen's class screen shows player 1's skin walking for all three classes,
-  unless the skin is Default.
+  unless the skin is Default, in the same place for all three (where the
+  Mage's own graphics stand, three pixels to the left, in the middle of the
+  box), and in each class's colors there: the Fighter's gold, the Cleric's
+  and the Mage's blue.
 * The skin's sounds replace the player's pain, death, gibbing and landing
   ("oof") sounds, and in Hexen and Strife the failed-use sound
   (`dsnoway`).
@@ -498,9 +519,14 @@ each with its own logo and lettering:
   place of Load Game and Save Game.
 
 Strife's own menu has DOOM's items, so Default is the same as DOOM there.
-Strife keeps its wider spacing between the items with every layout (and in
-Game Files); five items sit half a line lower than six, as DOOM II's do in
-DOOM.
+Each game keeps its own spacing between the items with every layout (and
+in Game Files): DOOM's 16 pixels (its Heretic/Hexen layout too), Heretic's
+and Hexen's 20, Strife's 19. In DOOM and Strife, five items sit half a line
+lower than six, as DOOM II's do in DOOM.
+
+While the menu is shown, and once it is gone, Heretic and Hexen draw their
+status bar again whole, so nothing of the menu stays on it (the last item
+of a six-item layout reaches over it).
 
 Each game keeps its own **Crispness** menu (Options > Crispness), as the
 core options of DOOM's Crispness do not apply to these games. Its first
@@ -518,19 +544,10 @@ options that the game has (see Visuals: accessibility), the Audio options
 Sound Effects, Music and Sample Rate (and Pitch-Shifted Sounds in Heretic
 and Hexen), the Input options for the keyboard, mouse and gamepad sticks,
 Always Run (and Run Centers View in Strife), Player 1 Skin and Vanilla
-Savegame Limit, and in Strife Vanilla-Breaking > Walk Over/Under Monsters.
-They apply immediately, as in DOOM. The other Vanilla-Breaking options are
-not shown, and Heretic and Hexen do not need Walk Over/Under Monsters: they
-already let the player walk over and under monsters.
-
-In Strife, the player and the monsters already pass over and under each
-other when they do not meet, as things have a height there. **Walk
-Over/Under Monsters** adds what it does in DOOM: the player can stand on top
-of a monster (or another thing that can be shot), step up onto one whose top
-is at most 16 units above their feet (as onto a step; not in the air), walk
-under one, or under a solid thing hanging from the ceiling, without rising
-into it, and get free when stuck in one; a monster cannot hit the player in
-melee from above or below them. It is off while a demo plays or records.
+Savegame Limit. They apply immediately, as in DOOM. DOOM's Vanilla-Breaking
+options, Walk Over/Under Monsters among them, are not shown: Heretic and
+Hexen already let the player walk over and under monsters, and so does
+Strife, where things have a height.
 
 ### Not supported yet in these games
 
@@ -540,8 +557,8 @@ melee from above or below them. It is off while a demo plays or records.
 * Double-Tap for 180 Turn and Double-Tap Sensitivity, Arrow/D-Pad Turn
   Sensitivity, Shorttic Turning and the SR50 modifier.
 * DOOM's Crispness core options (the game's own Crispness menu has them),
-  Preserve Original PLAYPAL, Default Difficulty, the Vanilla-Breaking
-  options (but Walk Over/Under Monsters in Strife) and the Demos options.
+  Preserve Original PLAYPAL, Default Difficulty, the Vanilla-Breaking and
+  Demos options.
 * DOOM's automap additions: zooming with Previous/Next Weapon, Fire for
   follow mode, panning with the stick.
 * Skins drawn in the games' own palettes (only DOOM skins, recolored).

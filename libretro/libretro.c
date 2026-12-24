@@ -287,7 +287,6 @@ typedef struct
     lr_menu_layout_t menu_layout;
     boolean black_borders;
     boolean fix_intermission_delay;
-    boolean overunder;
     int run_centers_view;
     int arrow_turn_speed;
     int arrow_turn_speed_run;
@@ -552,7 +551,6 @@ static void ReadCoreOptions(core_options_t *o)
 
     o->black_borders = OptionEnabled("aycdoom_black_borders");
     o->fix_intermission_delay = OptionEnabled("aycdoom_fix_intermission");
-    o->overunder = OptionEnabled("aycdoom_overunder");
 
     // Compatibility
     o->vanilla_savegame_limit = OptionEnabled("aycdoom_vanilla_savegame_limit");
@@ -594,7 +592,6 @@ static void ApplyGameOptions(const core_options_t *o)
     g.menu_layout = o->menu_layout;
     g.black_borders = o->black_borders;
     g.fix_intermission_delay = o->fix_intermission_delay;
-    g.overunder = o->overunder;
     for (i = 0; i < LR_MAXLOCALPLAYERS; i++)
     {
         M_StringCopy(g.skin[i], o->skin[i], sizeof(g.skin[i]));
@@ -1023,8 +1020,8 @@ static void AddSkinValue(const char *value, const char *label, void *data)
 }
 
 // The core options of the other games: the rest are DOOM's alone (its
-// Crispness options, splitscreen, Projectile Self-Damage...), hidden while
-// another game runs. Heretic, Hexen and Strife have their own
+// Crispness options, splitscreen, Walk Over/Under Monsters...), hidden
+// while another game runs. Heretic, Hexen and Strife have their own
 // Crispness menu.
 #define IN_DOOM    (1u << LR_GAME_DOOM)
 #define IN_HERETIC (1u << LR_GAME_HERETIC)
@@ -1060,7 +1057,6 @@ static const struct
     { "aycdoom_kbm",                    IN_ALL },
     { "aycdoom_always_run",             IN_ALL },
     { "aycdoom_run_centers_view",       IN_DOOM | IN_STRIFE },
-    { "aycdoom_overunder",              IN_DOOM | IN_STRIFE },
     { "aycdoom_pad_deadzone",           IN_ALL },
     { "aycdoom_pad_move_speed",         IN_ALL },
     { "aycdoom_pad_turn_speed",         IN_ALL },

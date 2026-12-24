@@ -68,8 +68,6 @@ typedef struct
     lr_menu_layout_t menu_layout;
     boolean black_borders;
     boolean fix_intermission_delay;
-    boolean overunder;              // Walk Over/Under Monsters (Strife;
-                                    // DOOM's is a Crispness option)
     char skin[LR_MAXLOCALPLAYERS][LR_SKIN_NAME_LEN];
     boolean skin_doompal;           // Preserve Original PLAYPAL
     lr_split_layout_t split2p;

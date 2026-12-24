@@ -35,10 +35,23 @@ void R_SetPlayerSkin(int player, const char *name);
 // game's own.
 spritedef_t *R_ThingSprites(const mobj_t *thing);
 
+#if defined(LR_ENGINE_HEXEN)
+// The number of the player whose skin draws a thing (for a player's speed
+// shadow, that of the player), or -1.
+int R_SkinPlayer(const mobj_t *thing);
+#endif
+
 // For Hexen's class screen: running frame 0 to 3 of a player's skin, seen
 // from the front, and whether it is drawn flipped. NULL when the player
 // has no skin (or the skin has no such frame).
 patch_t *R_SkinFrontPatch(int player, int frame, boolean *flipped);
+
+#if defined(LR_ENGINE_HEXEN)
+// For the class screen: the colors to draw a skin in, in the box of a
+// class, as the class's own graphics have them (the Fighter's gold for the
+// Cleric's and Mage's blue, which the skin has), or NULL for the skin's.
+byte *R_SkinClassColors(int pclass);
+#endif
 
 // The sound of the skin of the player that a sound comes from (its mobj)
 // that replaces sound sound_id, or NULL.

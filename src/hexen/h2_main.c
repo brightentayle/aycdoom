@@ -1163,6 +1163,14 @@ void H2_ProcessEvents(void)
 //
 //==========================================================================
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The menu was drawn in the last frame: it can reach over the
+// status bar (the sixth item of the DOOM layout does), which only draws
+// what changes, so the whole bar is drawn again while the menu is shown
+// and once it is gone, and nothing of the menu stays on it.
+static boolean menu_drawn;
+#endif
+
 static void DrawAndBlit(void)
 {
     if (crispy->uncapped)
@@ -1221,6 +1229,12 @@ static void DrawAndBlit(void)
             SB_Translucent(TRANSLUCENT_HUD && (!automapactive || crispy->automapoverlay));
             CT_Drawer();
             UpdateState |= I_FULLVIEW;
+#ifdef __LIBRETRO__
+            if (menu_drawn)
+            {
+                SB_state = -1;
+            }
+#endif
             SB_Drawer();
             CrispyDrawStats();
             SB_Translucent(false);
@@ -1264,6 +1278,9 @@ static void DrawAndBlit(void)
 
     // Draw Menu
     MN_Drawer();
+#ifdef __LIBRETRO__
+    menu_drawn = MenuActive || askforquit;
+#endif
 
     // Send out any new accumulation
     NetUpdate();
@@ -1404,22 +1421,85 @@ void H2_AdvanceDemo(void)
 //==========================================================================
 
 #ifdef __LIBRETRO__
-// [AYCDoom] The demo of a step of the demo sequence: DEMO1 to DEMO3 at
-// steps 2, 4 and 6, between the title and credit screens; then DEMO4,
-// DEMO5 and on at steps 7, 8..., each one right after the one before.
-// NULL for a screen.
+// [AYCDoom] With Deathkings of the Dark Citadel loaded as well (HEXDD.WAD
+// found with the IWAD, whose title screen, credits and demos are renamed
+// TITLED, CREDITD, DEMO1D...: d_pwad.c), the sequence goes on after
+// Hexen's last demo with Deathkings' own, as it has them: its title
+// screen, its demos with its credits between them, then Hexen's title
+// screen again.
+static boolean deathkings_part;
+
+// The demo of a step of the demo sequence: DEMO1 to DEMO3 at steps 2, 4
+// and 6, between the title and credit screens; then DEMO4, DEMO5 and on
+// at steps 7, 8..., each one right after the one before. NULL for a
+// screen.
 static const char *D_SequenceDemo(int step)
 {
+    static char name[9];
+    int n;
+
     switch (step)
     {
         case 2:
-            return "demo1";
+            n = 1;
+            break;
         case 4:
-            return "demo2";
+            n = 2;
+            break;
         case 6:
-            return "demo3";
+            n = 3;
+            break;
         default:
-            return step > 6 ? LR_DemoName(step - 3) : NULL;
+            if (step <= 6)
+            {
+                return NULL;
+            }
+            n = step - 3;
+            break;
+    }
+
+    if (!deathkings_part)
+    {
+        return LR_DemoName(n);
+    }
+
+    // DEMO1D to DEMO9D, as d_pwad.c renames them
+    if (n > 9)
+    {
+        return NULL;
+    }
+    M_snprintf(name, sizeof(name), "demo%dd", n);
+    return name;
+}
+
+// A screen of the sequence: Deathkings' own in its part, if it has one.
+static const char *D_SequencePage(const char *name)
+{
+    static char ddname[9];
+
+    if (deathkings_part)
+    {
+        M_snprintf(ddname, sizeof(ddname), "%sD", name);
+        if (W_CheckNumForName(ddname) >= 0)
+        {
+            return ddname;
+        }
+    }
+
+    return name;
+}
+
+// A demo plays in its game's episode (1: Hexen, 2: Deathkings), whatever
+// a game played before left set, with that episode's map info and sound
+// scripts, as it was recorded.
+static void D_SequenceEpisode(void)
+{
+    const int episode = deathkings_part ? 2 : 1;
+
+    if (crispy->havedeathkings && gameepisode != episode)
+    {
+        gameepisode = episode;
+        H2_InitEpisode(false);
     }
 }
 #endif
@@ -1445,7 +1525,10 @@ void H2_DoAdvanceDemo(void)
 
         if (demosequence > 6 && LR_DemoLength(demo) < 0)
         {
+            // the title screen again, Deathkings' after Hexen's demos
+            // and Hexen's after Deathkings'
             demosequence = 0;
+            deathkings_part = crispy->havedeathkings && !deathkings_part;
             break;
         }
 
@@ -1459,6 +1542,31 @@ void H2_DoAdvanceDemo(void)
 #endif
     switch (demosequence)
     {
+#ifdef __LIBRETRO__
+        case 0:
+            pagetic = 280;
+            gamestate = GS_DEMOSCREEN;
+            pagename = D_SequencePage("TITLE");
+            S_StartSongName("hexen", true);
+            break;
+        case 1:
+            pagetic = 210;
+            gamestate = GS_DEMOSCREEN;
+            pagename = D_SequencePage("TITLE");
+            break;
+        case 3:
+        case 5:
+            pagetic = 200;
+            gamestate = GS_DEMOSCREEN;
+            pagename = D_SequencePage("CREDIT");
+            break;
+        default:
+            BorderNeedRefresh = true;
+            UpdateState |= I_FULLSCRN;
+            D_SequenceEpisode();
+            G_DeferedPlayDemo(D_SequenceDemo(demosequence));
+            break;
+#else
         case 0:
             pagetic = 280;
             gamestate = GS_DEMOSCREEN;
@@ -1495,12 +1603,6 @@ void H2_DoAdvanceDemo(void)
             UpdateState |= I_FULLSCRN;
             G_DeferedPlayDemo("demo3");
             break;
-#ifdef __LIBRETRO__
-        default:
-            BorderNeedRefresh = true;
-            UpdateState |= I_FULLSCRN;
-            G_DeferedPlayDemo(D_SequenceDemo(demosequence));
-            break;
 #endif
     }
 }
@@ -1515,6 +1617,9 @@ void H2_StartTitle(void)
 {
     gameaction = ga_nothing;
     demosequence = -1;
+#ifdef __LIBRETRO__
+    deathkings_part = false;    // [AYCDoom] Hexen's title screen first
+#endif
     H2_AdvanceDemo();
 }
 

@@ -254,6 +254,14 @@ static void CrispyDrawStats (void)
     }
 }
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The menu was drawn in the last frame: it can reach over the
+// status bar (the sixth item of the DOOM layout does), which only draws
+// what changes, so the whole bar is drawn again while the menu is shown
+// and once it is gone, and nothing of the menu stays on it.
+static boolean menu_drawn;
+#endif
+
 void D_Display(void)
 {
     if (crispy->uncapped)
@@ -310,6 +318,12 @@ void D_Display(void)
             SB_Translucent(TRANSLUCENT_HUD && (!automapactive || crispy->automapoverlay));
             CT_Drawer();
             UpdateState |= I_FULLVIEW;
+#ifdef __LIBRETRO__
+            if (menu_drawn)
+            {
+                SB_state = -1;
+            }
+#endif
             SB_Drawer();
             CrispyDrawStats();
             SB_Translucent(false);
@@ -356,6 +370,9 @@ void D_Display(void)
 
     // Menu drawing
     MN_Drawer();
+#ifdef __LIBRETRO__
+    menu_drawn = MenuActive || askforquit;
+#endif
 
     // Send out any new accumulation
     NetUpdate();

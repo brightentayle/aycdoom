@@ -280,17 +280,6 @@ boolean P_CheckMeleeRange(mobj_t* actor)
     if(!P_CheckSight (actor, actor->target))
         return false;
 
-#ifdef __LIBRETRO__
-    // [AYCDoom] Walk Over/Under Monsters: no melee attack on a player
-    // above or below (Crispy Doom's height check)
-    if (P_WalkOverUnder() && pl->player
-        && (pl->z >= actor->z + actor->height
-            || actor->z >= pl->z + pl->height))
-    {
-        return false;
-    }
-#endif
-
     return true;
 }
 

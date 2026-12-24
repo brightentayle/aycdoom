@@ -1080,8 +1080,11 @@ static void DrawClassMenu(void)
     class = (pclass_t) CurrentMenu->items[CurrentItPos].option;
     V_DrawPatch(174, 8, W_CacheLumpName(boxLumpName[class], PU_CACHE));
 #ifdef __LIBRETRO__
-    // [AYCDoom] Player 1's skin walks in the box of every class, its feet
-    // where the class's own walking graphics have theirs.
+    // [AYCDoom] Player 1's skin walks in the box of every class, in the
+    // same place for all three: its feet where the Mage's walking graphics
+    // have theirs, three pixels to the left, in the middle of the box. It
+    // has the class's own colors there (the Fighter's gold, the Cleric's
+    // and the Mage's blue), as the class's graphics have.
     {
         boolean flipped;
         patch_t *const skin = R_SkinFrontPatch(0, (MenuTime >> 3) & 3,
@@ -1089,13 +1092,14 @@ static void DrawClassMenu(void)
 
         if (skin != NULL)
         {
-            const patch_t *const walk = W_CacheLumpName(walkLumpName[class],
-                                                        PU_CACHE);
+            const patch_t *const walk =
+                W_CacheLumpName(walkLumpName[PCLASS_MAGE], PU_CACHE);
             const int x = 174 + 24 - SHORT(walk->leftoffset)
-                        + SHORT(walk->width) / 2;
+                        + SHORT(walk->width) / 2 - 3;
             const int y = 8 + 12 - SHORT(walk->topoffset)
                         + SHORT(walk->height);
 
+            dp_translation = R_SkinClassColors(class);
             if (flipped)
             {
                 V_DrawPatchFlipped(x, y, skin);
@@ -1104,6 +1108,7 @@ static void DrawClassMenu(void)
             {
                 V_DrawPatch(x, y, skin);
             }
+            dp_translation = NULL;
             return;
         }
     }

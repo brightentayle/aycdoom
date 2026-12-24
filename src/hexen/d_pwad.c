@@ -56,6 +56,15 @@ static const lump_rename_t hexdd_lumps [] = {
 	{"DEMO1",    "DEMO1D"},
 	{"DEMO2",    "DEMO2D"},
 	{"DEMO3",    "DEMO3D"},
+#ifdef __LIBRETRO__
+	// [AYCDoom] its demos after DEMO3 too, for the demo sequence (h2_main.c)
+	{"DEMO4",    "DEMO4D"},
+	{"DEMO5",    "DEMO5D"},
+	{"DEMO6",    "DEMO6D"},
+	{"DEMO7",    "DEMO7D"},
+	{"DEMO8",    "DEMO8D"},
+	{"DEMO9",    "DEMO9D"},
+#endif
 	{"M_HTIC",   "M_HTICD"},
 	{"CREDIT",   "CREDITD"},
 	{"MAPINFO",  "MAPINFOD"},
@@ -95,11 +104,23 @@ static void CheckLoadHEXDD (void)
 		crispy->havedeathkings = M_StringDuplicate("HEXDD.WAD");
 	}
 
+#ifdef __LIBRETRO__
+	// [AYCDoom] next to the IWAD whatever the case of its name (hexdd.wad,
+	// HEXDD.WAD...), on systems whose file names have a case too
+	{
+		char *const probe = M_FileCaseExists(crispy->havedeathkings);
+
+		free(crispy->havedeathkings);
+		crispy->havedeathkings = probe != NULL ? probe
+		                                       : D_FindWADByName("HEXDD.WAD");
+	}
+#else
 	if (!M_FileExists(crispy->havedeathkings))
 	{
 		free(crispy->havedeathkings);
 		crispy->havedeathkings = D_FindWADByName("HEXDD.WAD");
 	}
+#endif
 
 	if (crispy->havedeathkings == NULL)
 	{

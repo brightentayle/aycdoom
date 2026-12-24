@@ -630,14 +630,6 @@ void R_ProjectSprite(mobj_t * thing)
 //
     vis = R_NewVisSprite();
     vis->mobjflags = thing->flags;
-#ifdef __LIBRETRO__
-    // [AYCDoom] Hexen's player colors are made for each class's own
-    // sprite: a skin keeps its own colors.
-    if (sprdef != &sprites[thing->sprite])
-    {
-        vis->mobjflags &= ~MF_TRANSLATION;
-    }
-#endif
     vis->psprite = false;
     vis->scale = xscale << detailshift;
     vis->gx = interpx;
@@ -659,6 +651,24 @@ void R_ProjectSprite(mobj_t * thing)
             vis->class = 0;
         }
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] A skin has the Cleric's and the Mage's player colors,
+    // whatever the class (lr_skins.c), and their translations: by player
+    // number, blue for player 1, red for player 2, gold for player 3...
+    // (the Fighter's own are not the same: blue for player 1 is a
+    // translation, his gold for player 3 none). An ice corpse has none.
+    if (sprdef != &sprites[thing->sprite] && !(thing->flags & MF_ICECORPSE))
+    {
+        const int playernum = R_SkinPlayer(thing);
+
+        vis->mobjflags &= ~MF_TRANSLATION;
+        if (playernum > 0)
+        {
+            vis->mobjflags |= playernum << MF_TRANSSHIFT;
+            vis->class = PCLASS_CLERIC;
+        }
+    }
+#endif
     // foot clipping
     vis->floorclip = thing->floorclip;
     vis->texturemid = vis->gzt - viewz - vis->floorclip;

@@ -191,10 +191,6 @@ static void ApplyOptions(const lr_game_options_t *o)
     vanilla_savegame_limit = o->vanilla_savegame_limit;
     vanilla_demo_limit = o->vanilla_demo_limit;
 
-    // Walk Over/Under Monsters (p_map.c): only acts in single player games,
-    // never while a demo plays or records ("critical", P_WalkOverUnder)
-    crispy->overunder = o->overunder;
-
     for (i = 0; i < MAXPLAYERS; i++)
     {
         R_SetPlayerSkin(i, o->skin[i]);
