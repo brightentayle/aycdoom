@@ -15,8 +15,10 @@
 // GNU General Public License for more details.
 //
 
+#include "config.h"
 #include "doomdef.h"
 #include "deh_main.h"
+#include "m_config.h"
 #include "am_map.h"
 #include "i_video.h"
 #include "r_local.h"
@@ -37,6 +39,8 @@ void I_ReInitGraphics(int reinit);
 void R_InitSkyMap(void);
 void S_RestartSoundDevices(void);
 void MN_SetMainMenuLayout(lr_menu_layout_t layout);
+void D_BindVariables(void);
+void S_LibretroStop(void);
 
 extern int SB_state;
 
@@ -102,8 +106,9 @@ static void SetVideoMode(int hires, int widescreen, int aspect)
 // The game
 // ---------------------------------------------------------------------
 
-// "Restart" in the frontend: back to the title screen, like "End Game".
-static void Restart(void)
+// The game stops (a demo being recorded is saved); the caller says what
+// comes next.
+static void StopGame(void)
 {
     if (demorecording)
     {
@@ -116,8 +121,61 @@ static void Restart(void)
         S_ResumeSound();
     }
 
+    askforquit = false;
     MN_DeactivateMenu();
+}
+
+// "Restart" in the frontend: back to the title screen, like "End Game".
+static void Restart(void)
+{
+    StopGame();
     D_StartTitle();
+}
+
+// "Boot Into Setup": setup comes in front of the game after a reset; the
+// game stops, and leaves its settings in the configuration file for setup
+// to read.
+static void EnterSetup(void)
+{
+    StopGame();
+    S_LibretroStop();
+    M_SaveDefaults();
+}
+
+// The game's settings again: setup bound its own copies of some of them,
+// and may have saved new ones. The core options still come first.
+static void ReloadConfig(void)
+{
+    M_SetConfigFilenames("heretic.cfg", PROGRAM_PREFIX "heretic.cfg");
+    D_BindVariables();
+    M_LoadDefaults();
+    LR_ApplyCoreOptions();
+}
+
+// Back from setup: its Level Warp choice (as -warp and the monster
+// options do at startup), or the title screen.
+static void LeaveSetup(const lr_warp_t *warp)
+{
+    ReloadConfig();
+
+    advancedemo = false;
+    demoplayback = false;
+    gameaction = ga_nothing;
+
+    if (warp == NULL || warp->mode != LR_WARP_LEVEL)
+    {
+        nomonsters = false;
+        respawnparm = false;
+        crispy->fast = false;
+        D_StartTitle();
+        return;
+    }
+
+    // (for the games started from now on too, as the command line's)
+    nomonsters = warp->nomonsters;
+    respawnparm = warp->respawn;
+    crispy->fast = warp->fast;
+    G_InitNew(warp->skill, warp->episode, warp->map);
 }
 
 // The core options that Heretic applies itself.
@@ -134,6 +192,18 @@ static void ApplyOptions(const lr_game_options_t *o)
     }
 
     MN_SetMainMenuLayout(o->menu_layout);
+}
+
+// Gamma Correction: as the gamma key (mn_menu.c), the tints kept.
+static void GammaChanged(void)
+{
+#ifndef CRISPY_TRUECOLOR
+    I_LR_ReapplyPalette();
+#else
+    R_InitColormaps();
+    BorderNeedRefresh = true;
+    SB_state = -1;
+#endif
 }
 
 static boolean MenuActiveNow(void)
@@ -162,10 +232,10 @@ const lr_game_t lr_game_heretic =
     D_RunFrame,
     Restart,
 
-    NULL,               // no setup yet
-    NULL,
-    NULL,
-    NULL,
+    EnterSetup,
+    LeaveSetup,
+    ReloadConfig,
+    NULL,               // no setup demos
 
     StartFrame,
 
@@ -173,6 +243,7 @@ const lr_game_t lr_game_heretic =
     S_RestartSoundDevices,
     ApplyOptions,
     NULL,               // the Crispness menu is the game's own
+    GammaChanged,
 
     SkinWad_List,
 

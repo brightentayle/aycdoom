@@ -76,6 +76,32 @@ void S_Start(void)
     memset(channel, 0, snd_Channels * sizeof(channel_t));
 }
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Setup comes in front of the game: no sound nor music behind
+// it (the game starts its music again afterwards, the same song too).
+void S_LibretroStop(void)
+{
+    int i;
+
+    for (i = 0; i < snd_Channels; i++)
+    {
+        if (channel[i].handle)
+        {
+            S_StopSound(channel[i].mo);
+        }
+    }
+    memset(channel, 0, snd_Channels * sizeof(channel_t));
+
+    if (rs != NULL)
+    {
+        I_StopSong();
+        I_UnRegisterSong(rs);
+        rs = NULL;
+    }
+    mus_song = -1;
+}
+#endif
+
 void S_StartSong(int song, boolean loop)
 {
     int mus_len;

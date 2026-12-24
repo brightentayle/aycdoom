@@ -220,6 +220,20 @@ static void S_StopChannel(int cnum)
     }
 }
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Setup comes in front of the game: no sound nor voice behind
+// it (S_StopMusic stops the music).
+void S_LibretroStopSounds(void)
+{
+    int cnum;
+
+    for (cnum = 0; cnum < snd_channels; cnum++)
+    {
+        S_StopChannel(cnum);
+    }
+}
+#endif
+
 //
 // Per level startup code.
 // Kills playing sounds at start of level,

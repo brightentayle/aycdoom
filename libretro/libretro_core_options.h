@@ -190,11 +190,11 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "aycdoom_boot_setup",
         "General > Boot Into Setup",
         "Boot Into Setup",
-        "ON starts with crispy-doom-setup, to set up the keyboard and "
-        "mouse controls and the accessibility options; its \"Save "
-        "parameters and launch DOOM\" button then starts the game. OFF "
-        "starts the game directly. Takes effect when content is loaded. "
-        "DOOM only: Heretic, Hexen and Strife always start directly.",
+        "ON starts with the game's setup program (crispy-doom-setup, "
+        "crispy-heretic-setup...), to set up the keyboard and mouse "
+        "controls or warp to a level; its \"Save parameters and launch\" "
+        "button then starts the game. OFF starts the game directly. Takes "
+        "effect when content is loaded or reset.",
         NULL,
         "general",
         OPT_OFF_ON,
@@ -557,6 +557,40 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "60"
     },
     {
+        "aycdoom_gamma",
+        "Visuals > Gamma Correction",
+        "Gamma Correction",
+        "Brightens the picture (0.5 to 4: the original game's levels 1 "
+        "to 4 and the half levels beside them) or darkens it (-0.8 to "
+        "-4). The "
+        "game's gamma key (F11) still cycles through the levels, until "
+        "this option changes or the game starts again.",
+        NULL,
+        "video",
+        {
+            { "-4",   "-4" },
+            { "-3.6", "-3.6" },
+            { "-3.2", "-3.2" },
+            { "-2.8", "-2.8" },
+            { "-2.4", "-2.4" },
+            { "-2.0", "-2.0" },
+            { "-1.6", "-1.6" },
+            { "-1.2", "-1.2" },
+            { "-0.8", "-0.8" },
+            { "off",  "OFF" },
+            { "0.5",  "0.5" },
+            { "1",    "1" },
+            { "1.5",  "1.5" },
+            { "2",    "2" },
+            { "2.5",  "2.5" },
+            { "3",    "3" },
+            { "3.5",  "3.5" },
+            { "4",    "4" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
         "aycdoom_translucency",
         "Visuals > Enable Translucency",
         "Enable Translucency",
@@ -629,6 +663,97 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "video",
         OPT_OFF_ON,
         "disabled"
+    },
+
+    // Accessibility (Chocolate Doom's setup)
+    {
+        "aycdoom_a11y_sector_lighting",
+        "Visuals > Flickering Sector Lighting",
+        "Flickering Sector Lighting",
+        "Lights that flicker, glow, strobe and flash in the levels. OFF "
+        "keeps them steady.",
+        NULL,
+        "video",
+        OPT_OFF_ON,
+        "enabled"
+    },
+    {
+        "aycdoom_a11y_weapon_flash",
+        "Visuals > Weapon Flash Lighting",
+        "Weapon Flash Lighting",
+        "The light a weapon throws on the walls when it fires; in Heretic, "
+        "that of the Gauntlets and the Torch, in Hexen the Torch's. OFF "
+        "keeps the light as it is.",
+        NULL,
+        "video",
+        OPT_OFF_ON,
+        "enabled"
+    },
+    {
+        "aycdoom_a11y_weapon_pspr",
+        "Visuals > Weapon Flash Sprite",
+        "Weapon Flash Sprite",
+        "The muzzle flash drawn over the weapon when it fires.",
+        NULL,
+        "video",
+        OPT_OFF_ON,
+        "enabled"
+    },
+    {
+        "aycdoom_a11y_palette_changes",
+        "Visuals > Palette Changes",
+        "Palette Changes",
+        "The screen tinted red when hurt, gold when picking up an item, "
+        "green with the radiation suit... OFF keeps the colors as they "
+        "are.",
+        NULL,
+        "video",
+        OPT_OFF_ON,
+        "enabled"
+    },
+    {
+        "aycdoom_a11y_invul_colormap",
+        "Visuals > Invulnerability Colormap",
+        "Invulnerability Colormap",
+        "The picture turned white (DOOM) or gray (Heretic) while "
+        "invulnerable.",
+        NULL,
+        "video",
+        OPT_OFF_ON,
+        "enabled"
+    },
+    {
+        "aycdoom_a11y_weapon_palette",
+        "Visuals > Ultimate Weapon Palette",
+        "Ultimate Weapon Palette",
+        "The screen flashing as the ultimate weapons (Hexen's, Strife's "
+        "Sigil) fire.",
+        NULL,
+        "video",
+        OPT_OFF_ON,
+        "enabled"
+    },
+    {
+        "aycdoom_a11y_extra_lighting",
+        "Visuals > Extra Lighting",
+        "Extra Lighting",
+        "Lights up the whole level by 0 to 8 steps, as the light of a "
+        "weapon firing does.",
+        NULL,
+        "video",
+        {
+            { "0", "0" },
+            { "1", "1" },
+            { "2", "2" },
+            { "3", "3" },
+            { "4", "4" },
+            { "5", "5" },
+            { "6", "6" },
+            { "7", "7" },
+            { "8", "8" },
+            { NULL, NULL },
+        },
+        "0"
     },
 
     // -----------------------------------------------------------------
@@ -841,13 +966,33 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Input > Double-Tap for 180 Turn",
         "Double-Tap for 180 Turn",
         "Pressing Turn Left or Turn Right (the arrow keys by default, the "
-        "D-pad) twice within 200 ms, or pushing the right stick sideways "
-        "twice within 250 ms, turns the player around, not while "
-        "strafing.",
+        "D-pad) twice quickly, or pushing the right stick sideways twice "
+        "quickly, turns the player around, not while strafing. How "
+        "quickly: Double-Tap Sensitivity.",
         NULL,
         "input",
         OPT_OFF_ON,
         "enabled"
+    },
+    {
+        "aycdoom_quickturn_window",
+        "Input > Double-Tap Sensitivity",
+        "Double-Tap Sensitivity",
+        "The time the second press of a 180 turn must come within, for "
+        "the turn keys, the D-pad and the right stick alike: longer "
+        "catches slower double taps, shorter keeps quick turning back and "
+        "forth from turning around.",
+        NULL,
+        "input",
+        {
+            { "100", "100 ms" },
+            { "150", "150 ms" },
+            { "200", "200 ms" },
+            { "250", "250 ms" },
+            { "300", "300 ms" },
+            { NULL, NULL },
+        },
+        "200"
     },
     {
         "aycdoom_shorttics",

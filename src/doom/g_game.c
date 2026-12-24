@@ -292,16 +292,15 @@ static boolean PadPansAutomap (void)
 }
 
 // [AYCDoom] Quick turn ("Double-Tap for 180 Turn" core option): a turn key
-// or D-pad direction pressed twice within QUICKTURN_MS turns the player
-// around that way, over QUICKTURN_TICS tics (8192 angle units a tic, whole
-// steps of the original's demo turning, so demos record it exactly). The
-// turning stick pushed sideways twice counts too, within QUICKTURN_STICK_MS
-// (it travels back and out again).
-#define QUICKTURN_MS       200
-#define QUICKTURN_STICK_MS 250
+// or D-pad direction pressed twice within quickturn_window ms ("Double-Tap
+// Sensitivity") turns the player around that way, over QUICKTURN_TICS tics
+// (8192 angle units a tic, whole steps of the original's demo turning, so
+// demos record it exactly). The turning stick pushed sideways twice counts
+// too, within the same time.
 #define QUICKTURN_TICS     4
 
 boolean quickturn_enabled = true;
+int quickturn_window = 200;
 
 // The turning stick past STICKTAP_THRESHOLD of its throw is pressed that
 // way, and let go once back under it.
@@ -317,9 +316,9 @@ static void ClearQuickTurns (void)
     memset(lasttap_dir, 0, sizeof(lasttap_dir));
 }
 
-// A turn key or D-pad direction pressed (dir 1 left, -1 right), with the
-// second press due within window ms; strafing, it strafes instead.
-static void TurnTap (int playernum, int dir, boolean strafing, int window)
+// A turn key or D-pad direction pressed (dir 1 left, -1 right), or the
+// turning stick pushed that way; strafing, it strafes instead.
+static void TurnTap (int playernum, int dir, boolean strafing)
 {
     const int now = I_GetTimeMS();
     boolean pans;
@@ -348,7 +347,7 @@ static void TurnTap (int playernum, int dir, boolean strafing, int window)
     }
 
     if (lasttap_dir[playernum] == dir
-     && now - lasttap_time[playernum] <= window)
+     && now - lasttap_time[playernum] <= quickturn_window)
     {
         if (quickturn[playernum] == 0)
         {
@@ -366,7 +365,7 @@ static void TurnTap (int playernum, int dir, boolean strafing, int window)
 
 void G_TurnTap (int playernum, int dir, boolean strafing)
 {
-    TurnTap(playernum, dir, strafing, QUICKTURN_MS);
+    TurnTap(playernum, dir, strafing);
 }
 
 // The turning stick of a player at turn (-FRACUNIT left to FRACUNIT
@@ -383,7 +382,7 @@ void G_StickTurnTap (int playernum, int *side, fixed_t turn,
 
         if (dir != 0)
         {
-            TurnTap(playernum, dir, strafing, QUICKTURN_STICK_MS);
+            TurnTap(playernum, dir, strafing);
         }
     }
 }

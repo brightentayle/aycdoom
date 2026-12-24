@@ -107,6 +107,10 @@ typedef struct
 static lr_color_t palette[256];
 static uint32_t palette_xrgb[256];
 static boolean palette_to_set;
+
+// The palette as the game gave it, before gamma correction.
+static byte game_palette[256 * 3];
+static boolean have_game_palette;
 #else
 // Colored "panes" blended over the screen for the damage, item pickup and
 // radiation suit effects (the SDL build uses translucent textures).
@@ -155,6 +159,12 @@ void I_SetPalette(byte *doompalette)
 {
     int i;
 
+    if (doompalette != game_palette)
+    {
+        memcpy(game_palette, doompalette, sizeof(game_palette));
+        have_game_palette = true;
+    }
+
     for (i = 0; i < 256; ++i)
     {
         // Zero out the bottom two bits of each channel - the PC VGA
@@ -167,6 +177,16 @@ void I_SetPalette(byte *doompalette)
     }
 
     palette_to_set = true;
+}
+
+// [AYCDoom] The game's palette again, at crispy->gamma's level (Gamma
+// Correction): the damage and pickup tints stay.
+void I_LR_ReapplyPalette(void)
+{
+    if (have_game_palette)
+    {
+        I_SetPalette(game_palette);
+    }
 }
 
 // Given an RGB value, find the closest matching palette index.

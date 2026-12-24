@@ -79,6 +79,7 @@ void M_LibretroRestart(void);                           // m_menu.c
 void M_LibretroStopGame(void);                          // m_menu.c
 extern boolean shorttics_turning;                       // g_game.c
 extern boolean quickturn_enabled;                       // g_game.c
+extern int quickturn_window;                            // g_game.c
 void G_SetGameParms(boolean respawn, boolean fast,
                     boolean nomonsters);                // g_game.c
 void G_TurnTap(int playernum, int dir, boolean strafing); // g_game.c
@@ -101,6 +102,7 @@ typedef struct
     int skill;          // 0 to 4
     int episode;        // 1 for MAPxx levels
     int map;
+    int player_class;   // Hexen: 0 Fighter, 1 Cleric, 2 Mage
     boolean nomonsters;
     boolean fast;
     boolean respawn;
@@ -194,14 +196,19 @@ void LR_TimerAdvanceFrame(void);
 #define LR_SETUP_LAUNCH  1   // start the game
 #define LR_SETUP_QUIT    2   // close the content
 
-// The content, for the Level Warp window (before LR_SetupStart).
-void LR_SetupSetContent(const char *iwad, const char *pwad);
+// The game ("doom", "heretic", "hexen" or "strife": the setup of that
+// game) and its content, for the Level Warp window (before
+// LR_SetupStart).
+void LR_SetupSetContent(const char *game, const char *iwad, const char *pwad);
 void LR_SetupStart(void);
 int LR_SetupRunFrame(void);
 void LR_SetupShutdown(void);
 
-// Adds the game's command line arguments chosen in setup (Level Warp).
-void LR_SetupAddLaunchArgs(void (*add_arg)(const char *arg));
+// Adds the game's command line arguments chosen in setup (Level Warp in
+// DOOM); false if the game is to start from setup's choice once it has
+// started (LR_SetupGetWarp and the game's LeaveSetup: the other games, a
+// demo, or none).
+boolean LR_SetupAddLaunchArgs(void (*add_arg)(const char *arg));
 
 // The same choice for a game that already runs (setup came back after a
 // reset): false if the game is to start at the title screen.
@@ -236,6 +243,11 @@ boolean LR_VideoLastFrame(const uint32_t **pixels, unsigned *width,
 
 // Set when the output geometry changed (resolution / aspect ratio).
 boolean LR_VideoGeometryChanged(void);
+
+#ifndef CRISPY_TRUECOLOR
+// The game's last palette again, at crispy->gamma's level.
+void I_LR_ReapplyPalette(void);
+#endif
 
 // ---------------------------------------------------------------------
 // lr_input.c

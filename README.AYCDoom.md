@@ -5,8 +5,9 @@ AYCDoom is a libretro core, a port of [Crispy Doom](https://github.com/fabiangre
 Crispy Heretic, Crispy Hexen and Crispy Strife engines of the same sources,
 Heretic, Hexen and Strife: the WAD that is loaded picks the game (see
 [Heretic, Hexen and Strife](#heretic-hexen-and-strife)). The core boots
-straight to the title screen of the game, or, in DOOM, into
-`crispy-doom-setup` first (core option "Boot Into Setup"). Up to sixteen
+straight to the title screen of the game, or into the game's setup program
+first (`crispy-doom-setup`, `crispy-heretic-setup`...: core option "Boot
+Into Setup"). Up to sixteen
 players can play DOOM on one screen (local multiplayer); network
 multiplayer is not implemented.
 
@@ -331,12 +332,16 @@ Always Run on). 10 is Doom's own speed; turning starts slower for a moment,
 as in Doom.
 
 With Input > **Double-Tap for 180 Turn** on (the default), pressing one of
-them twice within 200 ms turns the player around (180 degrees, that way) in
-a few tics; not while strafing (Strafe On held). So does pushing the right
-stick sideways twice within 250 ms (each push past halfway, with the stick
-back under halfway in between; halfway of its range outside the dead zone),
-for every player; not with Strafe On or the SR50 modifier held, which make
-it strafe.
+them twice quickly turns the player around (180 degrees, that way) in a few
+tics; not while strafing (Strafe On held). So does pushing the right stick
+sideways twice quickly (each push past halfway, with the stick back under
+halfway in between; halfway of its range outside the dead zone), for every
+player; not with Strafe On or the SR50 modifier held, which make it strafe.
+Input > **Double-Tap Sensitivity** sets how quickly: the second press or
+push must come within 100, 150, 200 (the default), 250 or 300 ms of the
+first, for the keys, the D-pad and the stick alike. A longer time catches
+slower double taps; a shorter one keeps quick left-right turning from
+turning the player around.
 The other turning stops while the player turns around. It takes four tics,
 each a whole step of the original's demo turning, so a demo records it
 exactly and plays it back the same (Shorttic Turning on or off).
@@ -467,21 +472,25 @@ Visuals.
 
 ### Core options
 
-Core Options shows only the options these games use: Main Menu Layout, the
-Visuals options Hi-Res Rendering, Aspect Ratio, Aspect Ratio Correction and
-Framerate Limit, the Audio options Sound Effects, Music and Sample Rate
-(and Pitch-Shifted Sounds in Heretic and Hexen), the Input options for the
-keyboard, mouse and gamepad sticks, Always Run (and Run Centers View in
-Strife), Player 1 Skin and Vanilla Savegame Limit. They apply immediately,
-as in DOOM.
+Core Options shows only the options these games use: Boot Into Setup, Main
+Menu Layout, the Visuals options Hi-Res Rendering, Aspect Ratio, Aspect
+Ratio Correction, Framerate Limit, Gamma Correction and the accessibility
+options that the game has (see Visuals: accessibility), the Audio options
+Sound Effects, Music and Sample Rate (and Pitch-Shifted Sounds in Heretic
+and Hexen), the Input options for the keyboard, mouse and gamepad sticks,
+Always Run (and Run Centers View in Strife), Player 1 Skin and Vanilla
+Savegame Limit. They apply immediately, as in DOOM. DOOM's Vanilla-Breaking
+options, Walk Over/Under Monsters among them, are not shown: Heretic and
+Hexen already let the player walk over and under monsters, and Strife's
+engine has no such option.
 
 ### Not supported yet in these games
 
 * Splitscreen (local multiplayer) and the skins of players 2 to 16.
-* Setup: Boot Into Setup starts the game directly.
-* Recording demos (the games play their own demos on the title screen).
-* Double-Tap for 180 Turn, Arrow/D-Pad Turn Sensitivity, Shorttic Turning
-  and the SR50 modifier.
+* Recording demos (the games play their own demos on the title screen), and
+  Setup's Record a demo, Replay a demo and Time limit.
+* Double-Tap for 180 Turn and Double-Tap Sensitivity, Arrow/D-Pad Turn
+  Sensitivity, Shorttic Turning and the SR50 modifier.
 * DOOM's Crispness core options (the game's own Crispness menu has them),
   Preserve Original PLAYPAL, Default Difficulty, the Vanilla-Breaking and
   Demos options.
@@ -633,26 +642,27 @@ players, whatever Setup says.
 
 ## Setup
 
-With the core option General > **Boot Into Setup** turned on, loading a DOOM
-game starts `crispy-doom-setup` instead of the game (Heretic, Hexen and
-Strife always start directly). It is the setup program of
-Crispy Doom, built into the core, with what still applies in RetroArch:
+With the core option General > **Boot Into Setup** turned on, loading a game
+starts its setup program instead of the game: `crispy-doom-setup` for DOOM,
+`crispy-heretic-setup`, `crispy-hexen-setup` or `crispy-strife-setup` for
+the others. It is the setup program of Crispy Doom, built into the core,
+with what still applies in RetroArch:
 
 * **Configure Keyboard**: all key bindings (movement, actions, weapons, menu
-  and automap keys...).
+  and automap keys, and the inventory, flying and other keys of Heretic,
+  Hexen and Strife...).
 * **Configure Mouse**: mouse on/off, speeds and button bindings.
-* **Accessibility**: the accessibility options of Crispy Doom.
-* **Save parameters and launch DOOM**: saves the configuration and starts
-  the game.
+* **Save parameters and launch DOOM** (Heretic, Hexen, STRIFE): saves the
+  configuration and starts the game.
 * **Warp to level** (F2 in Chocolate Doom and Crispy Doom; a menu item here,
   so that a gamepad reaches it): the Level Warp window. Pick the skill, the
   level (a grid of the levels that the IWAD and PWAD hold, MAP33 included),
   the monster options, a **Time limit** in minutes and, under Multiplayer,
   **Local players** and **Game mode** (see Local multiplayer), then
   **Launch DOOM** saves the configuration and runs the game at that level.
-  Time limit and Local players are number fields, as Accessibility's Extra
-  Lighting: Left and Right (the D-pad) change them, and Enter, then digits
-  and Enter again, types a number. With a time limit (1 to 999 minutes; 0,
+  Time limit and Local players are number fields: Left and Right (the
+  D-pad) change them, and Enter, then digits and Enter again, types a
+  number. With a time limit (1 to 999 minutes; 0,
   the default, is none), every level ends that long after it starts, as
   with Doom's `-timer` but in every game mode, single player and
   co-operative too (`-timer` only does it in deathmatch). New Game in the
@@ -660,6 +670,16 @@ Crispy Doom, built into the core, with what still applies in RetroArch:
   HUD/Menus > "Default Difficulty". As in every window of Setup, the bar at
   the bottom shows ESC=Close and ENTER=Select: Esc (Y or Select on a
   gamepad) closes the window, Enter (B) selects.
+
+  In Heretic, Hexen and Strife the window has the game's skills (Hexen's
+  are those of the class), its levels (E1M1... in Heretic, MAP01... in
+  Hexen and Strife, Strife starting on MAP02 as its new games do) and the
+  monster options; Hexen's also has **Class** (Fighter, Cleric, Mage).
+  There is no Time limit nor Multiplayer section, and the skill starts at
+  the third one. **Launch Heretic** (Hexen, STRIFE) starts the game at
+  that level: Hexen at the map chosen itself (its `-warp` counts in the
+  game's own warp numbers), Strife as a new game with nothing kept of the
+  last one's maps.
 * **Record a demo**: records a demo that the original DOOM plays (see
   Recording and replaying demos). Pick the skill, the level, the monster
   options and, under Multiplayer, **Players** (1 to 4, a number field as
@@ -667,6 +687,10 @@ Crispy Doom, built into the core, with what still applies in RetroArch:
   (Co-operative, Deathmatch or Deathmatch 2.0), then **Start recording**.
 * **Replay a demo**: the list of the demos in `<system>/aycdoom/demos/`
   (files ending in `.lmp`); select one to play it.
+
+Record a demo and Replay a demo are DOOM's alone. The Accessibility window
+is gone: its options are core options (Visuals: accessibility, under Core
+options).
 
 Esc > Quit closes the content (asking whether to save). Setup has no help
 pages (F1 in Crispy Doom, which opens a web page). The display and
@@ -684,8 +708,8 @@ content is loaded or reset.
 With "Boot Into Setup" on, Quick Menu > Restart (resetting the content)
 also comes back to Setup, wherever the game was: the game stops, its
 configuration is saved, and Setup starts afresh. Warp to level or "Save
-parameters and launch DOOM" starts the game again from there, with what
-was changed in Setup, and Esc > Quit closes the content.
+parameters and launch DOOM" (or the other game) starts the game again from
+there, with what was changed in Setup, and Esc > Quit closes the content.
 
 ### Recording and replaying demos
 
@@ -793,11 +817,19 @@ apply immediately.
 | | Aspect Ratio | 16:9, 4:3, 3:2, 16:10, 21:9 |
 | | Aspect Ratio Correction | Enabled, Disabled |
 | | Framerate Limit | 60 fps, 35 fps (original), 70 to 240 fps |
+| | Gamma Correction | OFF, -4 to -0.8, 0.5 to 4 |
 | | Enable Translucency | OFF, Projectiles, Items, Both |
 | | Smooth Diminishing Lighting | OFF, ON (ON in the `TRUECOLOR=1` build) |
 | | Apply Brightmaps to | None, Walls, Items, Both |
 | | Colored Blood | OFF, Blood, All |
 | | Randomly Mirrored Corpses | OFF, ON |
+| | Flickering Sector Lighting | ON, OFF |
+| | Weapon Flash Lighting | ON, OFF |
+| | Weapon Flash Sprite | ON, OFF |
+| | Palette Changes | ON, OFF |
+| | Invulnerability Colormap | ON, OFF |
+| | Ultimate Weapon Palette | ON, OFF (Hexen and Strife only) |
+| | Extra Lighting | 0 to 8 |
 | Audio | Sound Effects | Digital, PC Speaker, Disabled |
 | | Pitch-Shifted Sounds | Disabled, Enabled |
 | | Music | OPL3, OPL2, Disabled |
@@ -814,6 +846,7 @@ apply immediately.
 | | Arrow/D-Pad Turn Sensitivity | 10, 0 to 20 |
 | | Arrow/D-Pad Turn Sensitivity (Running) | 10, 0 to 20 |
 | | Double-Tap for 180 Turn | ON, OFF |
+| | Double-Tap Sensitivity | 200 ms, 100 to 300 ms in steps of 50 |
 | | Shorttic Turning | OFF, ON |
 | | Gamepad Stick Dead Zone | 15%, 0% to 30% |
 | | Gamepad Movement / Turn / Look Sensitivity | 10, 0 to 20 |
@@ -873,6 +906,31 @@ plays, and in RetroArch netplay every player needs the same setting.
 
 Compatibility > **Vanilla Demo Limit** ends the recording of a demo at the
 size the original game could record (see Recording and replaying demos).
+
+Visuals > **Gamma Correction** brightens the picture (0.5 to 4: the
+original game's levels 1 to 4 and the half levels between them) or darkens
+it (-0.8 to -4), as Crispy Doom's gamma key (F11) does. F11 still cycles
+through the levels; the option sets the level again when it changes, and
+when the game starts (or comes back from Setup).
+
+### Visuals: accessibility
+
+The accessibility options of Crispy Doom (its setup program's Accessibility
+window) are in Visuals, and apply at once, in every game that has them:
+
+* **Flickering Sector Lighting**: lights that flicker, glow, strobe and
+  flash in the levels; OFF keeps them steady.
+* **Weapon Flash Lighting**: the light a weapon throws on the walls as it
+  fires (Heretic: the Gauntlets and the Torch; Hexen: the Torch).
+* **Weapon Flash Sprite**: the muzzle flash drawn over the weapon (not in
+  Strife).
+* **Palette Changes**: the screen tinted when the player is hurt, picks up
+  an item, wears the radiation suit...
+* **Invulnerability Colormap**: the picture turned white (DOOM) or gray
+  (Heretic) while invulnerable (DOOM and Heretic).
+* **Ultimate Weapon Palette**: the screen flashing as Hexen's ultimate
+  weapons and Strife's Sigil fire (Hexen and Strife).
+* **Extra Lighting**: lights up the whole level by 0 to 8 steps.
 
 The rest of the game's menus (mouse sensitivity, volumes, screen size...)
 works as in Crispy Doom and is saved in its configuration files.

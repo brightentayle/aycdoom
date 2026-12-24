@@ -1,7 +1,8 @@
 //
 // AYCDoom - libretro port of Crispy Doom
 //
-// crispy-doom-setup inside the core ("Boot Into Setup" core option).
+// crispy-doom-setup inside the core ("Boot Into Setup" core option), and
+// the setup of Heretic, Hexen and Strife.
 //
 // The setup program (src/setup) is built into the core without its
 // gamepad and network parts: the gamepad is set up in the frontend's
@@ -120,7 +121,7 @@ static const char *local_gamemodes[] =
     "Co-operative", "Deathmatch", "Deathmatch 2.0", "Deathmatch 3.0",
 };
 
-// The "Local players" (a field, as Accessibility's Extra Lighting) and
+// The "Local players" (a number field, a spin control) and
 // "Game mode" items of the Level Warp window.
 static void AddLocalMultiplayer(txt_window_t *window)
 {
@@ -189,6 +190,35 @@ static const char *chex_skills[] =
     "SUPER SLIMEY!"
 };
 
+static const char *heretic_skills[] =
+{
+    "Thou needeth a wet-nurse", "Yellowbellies-R-us", "Bringest them oneth",
+    "Thou art a smite-meister", "Black plague possesses thee"
+};
+
+static const char *hexen_fighter_skills[] =
+{
+    "Squire", "Knight", "Warrior", "Berserker", "Titan"
+};
+
+static const char *hexen_cleric_skills[] =
+{
+    "Altar boy", "Acolyte", "Priest", "Cardinal", "Pope"
+};
+
+static const char *hexen_mage_skills[] =
+{
+    "Apprentice", "Enchanter", "Sorceror", "Warlock", "Archimage"
+};
+
+static const char *strife_skills[] =
+{
+    "Training", "Rookie", "Veteran", "Elite", "Bloodbath"
+};
+
+static const char *character_classes[] = { "Fighter", "Cleric", "Mage" };
+
+static char content_game[16] = "doom";
 static char *content_iwad, *content_pwad;
 
 // Levels found in the WADs: E1M1-E9M9, or MAP01-MAP99.
@@ -198,6 +228,7 @@ static boolean levels_scanned;
 static boolean episode_maps;    // ExMy levels (the IWAD has no MAP01)
 
 static int skill = -1;          // -1: from the Default Difficulty option
+static int character_class = 0; // Hexen
 static int nomonsters = 0;
 static int fast = 0;
 static int respawn = 0;
@@ -207,6 +238,8 @@ static boolean warp_requested;  // the game starts from setup's choice
 static int warp_mode;           // LR_WARP_*: Level Warp, record, replay
 
 static txt_button_t *warpbutton;
+static txt_dropdown_list_t *skillbutton;
+static boolean levels_chosen;   // a level was chosen once (Strife: MAP02)
 
 // Level Warp's time limit: the minutes each level lasts (as -timer), 0
 // for none.
@@ -317,6 +350,28 @@ static void ScanLevels(void)
     ScanWADLevels(content_iwad, true);
     ScanWADLevels(content_pwad, false);
 
+    // DOOM's levels are those of its IWAD; Heretic's are ExMy, Hexen's and
+    // Strife's MAPxx.
+    if (gamemission == heretic)
+    {
+        episode_maps = true;
+    }
+    else if (gamemission == hexen || gamemission == strife)
+    {
+        episode_maps = false;
+    }
+
+    // Strife's new games start on MAP02 (MAP01 is the demo's).
+    if (!levels_chosen)
+    {
+        levels_chosen = true;
+
+        if (gamemission == strife && warpmap == 1 && HaveLevel(1, 2))
+        {
+            warpmap = 2;
+        }
+    }
+
     // Start on the first level (E1M1 or MAP01 normally).
     if (!HaveLevel(warpepisode, warpmap))
     {
@@ -335,12 +390,18 @@ static void ScanLevels(void)
     }
 }
 
-// Skill from the Default Difficulty core option.
+// Skill from the Default Difficulty core option (DOOM's; the other games
+// start on the third skill, as their own Default Skill does).
 static int DefaultSkill(void)
 {
     const char *names[] = { "itytd", "hntr", "hmp", "uv", "nightmare" };
     const char *value = LR_CoreOptionValue("aycdoom_defaultskill");
     int i;
+
+    if (gamemission != doom)
+    {
+        return 2;
+    }
 
     for (i = 0; i < 5; ++i)
     {
@@ -475,8 +536,35 @@ static void StartWarpGame(TXT_UNCAST_ARG(widget), TXT_UNCAST_ARG(unused))
     SETUP_Launch();
 }
 
-// The window of Level Warp or "Record a demo": the game, its skill and
-// the level (level_label) to start on.
+// The names of the skills of the game (Hexen: of the class).
+static const char **SkillNames(void)
+{
+    switch (gamemission)
+    {
+        case heretic:
+            return heretic_skills;
+
+        case hexen:
+            return character_class == 1 ? hexen_cleric_skills
+                 : character_class == 2 ? hexen_mage_skills
+                 : hexen_fighter_skills;
+
+        case strife:
+            return strife_skills;
+
+        default:
+            return !strcasecmp(M_BaseName(content_iwad), "chex.wad")
+                 ? chex_skills : doom_skills;
+    }
+}
+
+static void UpdateSkillButton(TXT_UNCAST_ARG(widget), TXT_UNCAST_ARG(unused))
+{
+    skillbutton->values = SkillNames();
+}
+
+// The window of Level Warp or "Record a demo": the game, its skill (and
+// Hexen's class) and the level (level_label) to start on.
 static txt_window_t *NewGameWindow(const char *title, const char *level_label)
 {
     txt_window_t *window;
@@ -511,10 +599,29 @@ static txt_window_t *NewGameWindow(const char *title, const char *level_label)
     TXT_AddWidgets(window,
                    TXT_NewLabel("Game"),
                    TXT_NewLabel(game),
+                   NULL);
+
+    if (character_class < 0 || character_class >= (int) arrlen(character_classes))
+    {
+        character_class = 0;
+    }
+
+    if (gamemission == hexen)
+    {
+        txt_dropdown_list_t *classbutton;
+
+        classbutton = TXT_NewDropdownList(&character_class, character_classes,
+                                          arrlen(character_classes));
+        TXT_SignalConnect(classbutton, "changed", UpdateSkillButton, NULL);
+        TXT_AddWidgets(window,
+                       TXT_NewLabel("Class"),
+                       classbutton,
+                       NULL);
+    }
+
+    TXT_AddWidgets(window,
                    TXT_NewLabel("Skill"),
-                   TXT_NewDropdownList(&skill,
-                                       !strcasecmp(iwad_name, "chex.wad")
-                                       ? chex_skills : doom_skills, 5),
+                   skillbutton = TXT_NewDropdownList(&skill, SkillNames(), 5),
                    TXT_NewLabel(level_label),
                    warpbutton = TXT_NewButton2("?", LevelSelectDialog, NULL),
                    NULL);
@@ -537,6 +644,25 @@ static void AddMonsterOptions(txt_window_t *window)
                    NULL);
 }
 
+// The Level Warp window's button that starts the game.
+static const char *LaunchLabel(void)
+{
+    switch (gamemission)
+    {
+        case heretic:
+            return "Launch Heretic";
+
+        case hexen:
+            return "Launch Hexen";
+
+        case strife:
+            return "Launch STRIFE";
+
+        default:
+            return "Launch DOOM";
+    }
+}
+
 void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
 {
     txt_window_t *window = NewGameWindow("Level Warp", "Level warp");
@@ -546,21 +672,28 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
         timelimit_minutes = 0;
     }
 
-    // a field, as Accessibility's Extra Lighting
-    TXT_AddWidgets(window,
-                   TXT_NewLabel("Time limit"),
-                   TXT_NewHorizBox(TXT_NewSpinControl(&timelimit_minutes, 0,
-                                                      MAX_TIME_LIMIT),
-                                   TXT_NewLabel(" minutes"),
-                                   NULL),
-                   NULL);
+    // The time limit (a number field) and local multiplayer: DOOM's.
+    if (gamemission == doom)
+    {
+        TXT_AddWidgets(window,
+                       TXT_NewLabel("Time limit"),
+                       TXT_NewHorizBox(TXT_NewSpinControl(&timelimit_minutes,
+                                                          0, MAX_TIME_LIMIT),
+                                       TXT_NewLabel(" minutes"),
+                                       NULL),
+                       NULL);
+    }
 
     AddMonsterOptions(window);
-    AddLocalMultiplayer(window);
+
+    if (gamemission == doom)
+    {
+        AddLocalMultiplayer(window);
+    }
 
     TXT_AddWidgets(window,
                    TXT_NewSeparator(NULL),
-                   TXT_NewButton2("Launch DOOM", StartWarpGame, NULL),
+                   TXT_NewButton2(LaunchLabel(), StartWarpGame, NULL),
                    TXT_TABLE_OVERFLOW_RIGHT,
                    NULL);
 
@@ -811,8 +944,17 @@ boolean OpenFolder(const char *path)
 // Interface to libretro.c
 //
 
-void LR_SetupSetContent(const char *iwad, const char *pwad)
+void LR_SetupSetContent(const char *game, const char *iwad, const char *pwad)
 {
+    if (strcmp(content_game, game))
+    {
+        // Another game: its own levels, skills and class.
+        M_StringCopy(content_game, game, sizeof(content_game));
+        warpepisode = 1;
+        warpmap = 1;
+        levels_chosen = false;
+    }
+
     free(content_iwad);
     free(content_pwad);
     content_iwad = M_StringDuplicate(iwad);
@@ -822,19 +964,25 @@ void LR_SetupSetContent(const char *iwad, const char *pwad)
     warp_mode = LR_WARP_LEVEL;
 }
 
+const char *LR_SetupGameName(void)
+{
+    return content_game;
+}
+
 void LR_SetupStart(void)
 {
     SETUP_Start();
 }
 
-// The game's command line arguments for the Level Warp window's choice.
-void LR_SetupAddLaunchArgs(void (*add_arg)(const char *arg))
+// The game's command line arguments for the Level Warp window's choice
+// (DOOM: as Chocolate Doom's setup starts the game).
+boolean LR_SetupAddLaunchArgs(void (*add_arg)(const char *arg))
 {
     char buf[8];
 
-    if (!warp_requested || warp_mode != LR_WARP_LEVEL)
+    if (!warp_requested || warp_mode != LR_WARP_LEVEL || gamemission != doom)
     {
-        return;
+        return false;
     }
 
     M_snprintf(buf, sizeof(buf), "%d", skill + 1);
@@ -873,6 +1021,8 @@ void LR_SetupAddLaunchArgs(void (*add_arg)(const char *arg))
         add_arg("-timer");
         add_arg(buf);
     }
+
+    return true;
 }
 
 // The Level Warp window's choice, if the game is to start from it.
@@ -887,10 +1037,11 @@ boolean LR_SetupGetWarp(lr_warp_t *warp)
     warp->skill = skill >= 0 ? skill : DefaultSkill();
     warp->episode = episode_maps ? warpepisode : 1;
     warp->map = warpmap;
+    warp->player_class = character_class;
     warp->nomonsters = nomonsters != 0;
     warp->fast = fast != 0;
     warp->respawn = respawn != 0;
-    warp->timelimit = timelimit_minutes;
+    warp->timelimit = gamemission == doom ? timelimit_minutes : 0;
     warp->players = record_players;
     warp->gamemode = record_gamemode;
     warp->demo = replay_path;

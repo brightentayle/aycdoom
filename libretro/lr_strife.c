@@ -15,8 +15,12 @@
 // GNU General Public License for more details.
 //
 
+#include "config.h"
 #include "doomstat.h"
 #include "deh_main.h"
+#include "m_config.h"
+#include "m_saves.h"
+#include "d_main.h"
 #include "am_map.h"
 #include "g_game.h"
 #include "i_video.h"
@@ -39,6 +43,8 @@ void AM_initVariables(void);
 void I_ReInitGraphics(int reinit);
 void S_RestartSoundDevices(void);
 void M_SetMainMenuLayout(lr_menu_layout_t layout);
+void D_BindVariables(void);
+void S_LibretroStopSounds(void);
 
 // ---------------------------------------------------------------------
 // Video mode (Hi-Res Rendering, Aspect Ratio): applied after the frame,
@@ -103,7 +109,9 @@ static void SetVideoMode(int hires, int widescreen, int aspect)
 // ---------------------------------------------------------------------
 
 // "Restart" in the frontend: back to the title screen, like "End Game".
-static void Restart(void)
+// The game stops (a demo being recorded is saved); the caller says what
+// comes next.
+static void StopGame(void)
 {
     if (demorecording)
     {
@@ -117,7 +125,62 @@ static void Restart(void)
     }
 
     M_ClearMenus(0);
+}
+
+static void Restart(void)
+{
+    StopGame();
     D_StartTitle();
+}
+
+// "Boot Into Setup": setup comes in front of the game after a reset; the
+// game stops, and leaves its settings in the configuration file for setup
+// to read.
+static void EnterSetup(void)
+{
+    StopGame();
+    S_StopMusic();
+    S_LibretroStopSounds();
+    M_SaveDefaults();
+}
+
+// The game's settings again: setup bound its own copies of some of them,
+// and may have saved new ones. The core options still come first.
+static void ReloadConfig(void)
+{
+    M_SetConfigFilenames("strife.cfg", PROGRAM_PREFIX "strife.cfg");
+    D_BindVariables();
+    M_LoadDefaults();
+    LR_ApplyCoreOptions();
+}
+
+// Back from setup: its Level Warp choice (as -warp and the monster
+// options do at startup), a new game with nothing of the last one's maps,
+// or the title screen.
+static void LeaveSetup(const lr_warp_t *warp)
+{
+    ReloadConfig();
+
+    advancedemo = false;
+    demoplayback = false;
+    gameaction = ga_nothing;
+
+    if (warp == NULL || warp->mode != LR_WARP_LEVEL)
+    {
+        nomonsters = false;
+        respawnparm = false;
+        fastparm = false;
+        D_StartTitle();
+        return;
+    }
+
+    // (for the games started from now on too, as the command line's)
+    nomonsters = warp->nomonsters;
+    respawnparm = warp->respawn;
+    fastparm = warp->fast;
+
+    ClearTmp();
+    G_InitNew(warp->skill, warp->map);
 }
 
 // The core options that Strife applies itself.
@@ -134,6 +197,19 @@ static void ApplyOptions(const lr_game_options_t *o)
     }
 
     M_SetMainMenuLayout(o->menu_layout);
+}
+
+// Gamma Correction: as the gamma key (m_menu.c), the tints kept.
+static void GammaChanged(void)
+{
+#ifndef CRISPY_TRUECOLOR
+    I_LR_ReapplyPalette();
+#else
+    R_InitColormaps();
+    inhelpscreens = true;
+    R_FillBackScreen();
+    viewactive = false;
+#endif
 }
 
 static boolean MenuActiveNow(void)
@@ -160,10 +236,10 @@ const lr_game_t lr_game_strife =
     D_RunFrame,
     Restart,
 
-    NULL,               // no setup yet
-    NULL,
-    NULL,
-    NULL,
+    EnterSetup,
+    LeaveSetup,
+    ReloadConfig,
+    NULL,               // no setup demos
 
     StartFrame,
 
@@ -171,6 +247,7 @@ const lr_game_t lr_game_strife =
     S_RestartSoundDevices,
     ApplyOptions,
     NULL,               // the Crispness menu is the game's own
+    GammaChanged,
 
     SkinWad_List,
 

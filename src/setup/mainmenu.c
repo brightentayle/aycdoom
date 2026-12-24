@@ -255,30 +255,34 @@ void MainMenu(void)
     TXT_SetWindowHelpURL(window, WINDOW_HELP_URL);
 
 #ifdef __LIBRETRO__
-    // [AYCDoom] Display and sound settings are core options, the gamepad
-    // is set up in the frontend's Controls menu and network games are not
-    // available: only the keyboard, mouse and accessibility settings are
-    // left here.
+    // [AYCDoom] Display, sound and accessibility settings are core
+    // options, the gamepad is set up in the frontend's Controls menu and
+    // network games are not available: only the keyboard and mouse
+    // settings are left here.
     //
     // Level Warp is a menu item rather than F2, so that a gamepad reaches
-    // it.
+    // it. Demos are recorded and replayed in DOOM only.
     TXT_AddWidgets(window,
         TXT_NewButton2("Configure Keyboard",
                        (TxtWidgetSignalFunc) ConfigKeyboard, NULL),
         TXT_NewButton2("Configure Mouse",
                        (TxtWidgetSignalFunc) ConfigMouse, NULL),
-        TXT_NewButton2("Accessibility",
-                       (TxtWidgetSignalFunc) AccessibilitySettings, NULL),
         TXT_NewStrut(0, 1),
         GetLaunchButton(),
         TXT_NewStrut(0, 1),
         TXT_NewButton2("Warp to level",
                        (TxtWidgetSignalFunc) WarpMenu, NULL),
-        TXT_NewButton2("Record a demo",
-                       (TxtWidgetSignalFunc) RecordDemoMenu, NULL),
-        TXT_NewButton2("Replay a demo",
-                       (TxtWidgetSignalFunc) ReplayDemoMenu, NULL),
         NULL);
+
+    if (gamemission == doom)
+    {
+        TXT_AddWidgets(window,
+            TXT_NewButton2("Record a demo",
+                           (TxtWidgetSignalFunc) RecordDemoMenu, NULL),
+            TXT_NewButton2("Replay a demo",
+                           (TxtWidgetSignalFunc) ReplayDemoMenu, NULL),
+            NULL);
+    }
 
     quit_action = TXT_NewWindowAction(KEY_ESCAPE, "Quit");
     TXT_SignalConnect(quit_action, "pressed", QuitConfirm, NULL);

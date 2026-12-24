@@ -62,6 +62,7 @@ typedef enum
 typedef struct
 {
     boolean quickturn;              // Double-Tap for 180 Turn
+    int quickturn_window;           // Double-Tap Sensitivity, ms
     boolean shorttics;              // Shorttic Turning
     boolean vanilla_savegame_limit;
     boolean vanilla_demo_limit;
@@ -167,6 +168,10 @@ typedef struct
     void (*RestartSoundDevices)(void);
     void (*ApplyOptions)(const lr_game_options_t *options);
     void (*CrispnessUpdate)(void);
+
+    // Gamma Correction changed crispy->gamma: the palette again, as the
+    // game's gamma key (F11) makes it.
+    void (*GammaChanged)(void);
 
     // Lists the skins of the game in a folder; returns their number.
     int (*ListSkins)(const char *dir, lr_skin_list_cb_t callback, void *data);

@@ -29,6 +29,7 @@
 #include <time.h>
 
 #include "config.h"
+#include "a11y.h"
 #include "crispy.h"
 #include "doomtype.h"
 #include "i_endoom.h"
@@ -260,6 +261,16 @@ typedef struct
     int widescreen;         // RATIO_*
     int aspect_correction;
     unsigned fps;
+    int gamma;              // crispy->gamma: 0 to 17, 9 off
+
+    // Visuals: Chocolate Doom's accessibility settings
+    int sector_lighting;
+    int weapon_flash;
+    int weapon_pspr;
+    int palette_changes;
+    int invul_colormap;
+    int weapon_palette;
+    int extra_lighting;
 
     // Audio
     int sfx_device;         // SNDDEVICE_*
@@ -278,6 +289,7 @@ typedef struct
     int arrow_turn_speed;
     int arrow_turn_speed_run;
     int quickturn;
+    int quickturn_window;   // ms
     int shorttics;
     int pad_deadzone;
     int pad_move_speed;
@@ -389,6 +401,38 @@ static int OptionInt(const char *key)
     return atoi(OptionValue(key));
 }
 
+// "Gamma Correction": the values of the option, in the order of Crispy
+// Doom's 18 gamma levels (9 is off).
+static const char *const gamma_values[] =
+{
+    "-4", "-3.6", "-3.2", "-2.8", "-2.4", "-2.0", "-1.6", "-1.2", "-0.8",
+    "off", "0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4",
+};
+
+static int GammaLevel(const char *value)
+{
+    int i;
+
+    for (i = 0; i < (int) arrlen(gamma_values); i++)
+    {
+        if (!strcmp(value, gamma_values[i]))
+        {
+            return i;
+        }
+    }
+
+    return 9;
+}
+
+// The game shows crispy->gamma's level, as after its gamma key.
+static void GammaChanged(void)
+{
+    if (lr_game->GammaChanged != NULL)
+    {
+        lr_game->GammaChanged();
+    }
+}
+
 static void ReadCoreOptions(core_options_t *o)
 {
     const char *value;
@@ -416,6 +460,16 @@ static void ReadCoreOptions(core_options_t *o)
     {
         o->fps = TICRATE;
     }
+
+    o->gamma = GammaLevel(OptionValue("aycdoom_gamma"));
+
+    o->sector_lighting = OptionEnabled("aycdoom_a11y_sector_lighting");
+    o->weapon_flash = OptionEnabled("aycdoom_a11y_weapon_flash");
+    o->weapon_pspr = OptionEnabled("aycdoom_a11y_weapon_pspr");
+    o->palette_changes = OptionEnabled("aycdoom_a11y_palette_changes");
+    o->invul_colormap = OptionEnabled("aycdoom_a11y_invul_colormap");
+    o->weapon_palette = OptionEnabled("aycdoom_a11y_weapon_palette");
+    o->extra_lighting = BETWEEN(0, 8, OptionInt("aycdoom_a11y_extra_lighting"));
 
     // Audio
     value = OptionValue("aycdoom_sfx");
@@ -445,6 +499,7 @@ static void ReadCoreOptions(core_options_t *o)
     o->arrow_turn_speed = BETWEEN(0, 20, OptionInt("aycdoom_arrow_turn_speed"));
     o->arrow_turn_speed_run = BETWEEN(0, 20, OptionInt("aycdoom_arrow_turn_speed_run"));
     o->quickturn = OptionEnabled("aycdoom_quickturn");
+    o->quickturn_window = BETWEEN(100, 300, OptionInt("aycdoom_quickturn_window"));
     o->shorttics = OptionEnabled("aycdoom_shorttics");
     o->pad_deadzone = BETWEEN(0, 90, OptionInt("aycdoom_pad_deadzone"));
     o->pad_move_speed = BETWEEN(0, 20, OptionInt("aycdoom_pad_move_speed"));
@@ -530,6 +585,7 @@ static void ApplyGameOptions(const core_options_t *o)
 
     memset(&g, 0, sizeof(g));
     g.quickturn = o->quickturn;
+    g.quickturn_window = o->quickturn_window;
     g.shorttics = o->shorttics;
     g.vanilla_savegame_limit = o->vanilla_savegame_limit;
     g.vanilla_demo_limit = o->vanilla_demo_limit;
@@ -552,6 +608,15 @@ static void ApplyGameOptions(const core_options_t *o)
 static void ApplySimpleOptions(const core_options_t *o)
 {
     snd_pitchshift = o->pitch_shift;
+
+    // The games read these as they draw.
+    a11y_sector_lighting = o->sector_lighting;
+    a11y_weapon_flash = o->weapon_flash;
+    a11y_weapon_pspr = o->weapon_pspr;
+    a11y_palette_changes = o->palette_changes;
+    a11y_invul_colormap = o->invul_colormap;
+    a11y_weapon_palette = o->weapon_palette;
+    a11y_extra_lighting = o->extra_lighting;
 
     runcentering = o->run_centers_view;
     arrowturn_sensitivity = o->arrow_turn_speed;
@@ -583,6 +648,14 @@ void LR_ApplyCoreOptions(void)
     crispy->hires = o->hires;
     crispy->widescreen = o->widescreen;
     aspect_ratio_correct = o->aspect_correction;
+
+    // (the game's gamma key cycles it from there; back from setup, the
+    // palette made again)
+    crispy->gamma = o->gamma;
+    if (game_running)
+    {
+        GammaChanged();
+    }
 
     ApplyFramerate(o);
     ApplySoundDevices(o);
@@ -656,6 +729,13 @@ static void ApplyOptionChanges(void)
     if (o.always_run != options.always_run)
     {
         ApplyAlwaysRun(&o);
+    }
+
+    // Only when it changed: the gamma key's choice stays until then.
+    if (o.gamma != options.gamma)
+    {
+        crispy->gamma = o.gamma;
+        GammaChanged();
     }
 
     ApplySimpleOptions(&o);
@@ -940,30 +1020,43 @@ static void AddSkinValue(const char *value, const char *label, void *data)
 }
 
 // The core options of the other games: the rest are DOOM's alone (its
-// Crispness options, splitscreen, Setup...), hidden while another game
-// runs. Heretic, Hexen and Strife have their own Crispness menu.
-#define IN_RAVEN  ((1u << LR_GAME_HERETIC) | (1u << LR_GAME_HEXEN))
-#define IN_STRIFE (1u << LR_GAME_STRIFE)
-#define IN_ALL    (IN_RAVEN | IN_STRIFE)
+// Crispness options, splitscreen, Walk Over/Under Monsters...), hidden
+// while another game runs. Heretic, Hexen and Strife have their own
+// Crispness menu.
+#define IN_DOOM    (1u << LR_GAME_DOOM)
+#define IN_HERETIC (1u << LR_GAME_HERETIC)
+#define IN_HEXEN   (1u << LR_GAME_HEXEN)
+#define IN_STRIFE  (1u << LR_GAME_STRIFE)
+#define IN_RAVEN   (IN_HERETIC | IN_HEXEN)
+#define IN_ALL     (IN_DOOM | IN_RAVEN | IN_STRIFE)
 
 static const struct
 {
     const char *key;
-    unsigned int games;     // the other games that use it
-} other_game_options[] =
+    unsigned int games;     // the games that use it
+} game_options[] =
 {
+    { "aycdoom_boot_setup",             IN_ALL },
     { "aycdoom_menulayout",             IN_ALL },
     { "aycdoom_hires",                  IN_ALL },
     { "aycdoom_widescreen",             IN_ALL },
     { "aycdoom_aspect_correction",      IN_ALL },
     { "aycdoom_framerate",              IN_ALL },
+    { "aycdoom_gamma",                  IN_ALL },
+    { "aycdoom_a11y_sector_lighting",   IN_ALL },
+    { "aycdoom_a11y_weapon_flash",      IN_ALL },
+    { "aycdoom_a11y_weapon_pspr",       IN_DOOM | IN_RAVEN },
+    { "aycdoom_a11y_palette_changes",   IN_ALL },
+    { "aycdoom_a11y_invul_colormap",    IN_DOOM | IN_HERETIC },
+    { "aycdoom_a11y_weapon_palette",    IN_HEXEN | IN_STRIFE },
+    { "aycdoom_a11y_extra_lighting",    IN_ALL },
     { "aycdoom_sfx",                    IN_ALL },
-    { "aycdoom_pitchshift",             IN_RAVEN },
+    { "aycdoom_pitchshift",             IN_DOOM | IN_RAVEN },
     { "aycdoom_music",                  IN_ALL },
     { "aycdoom_samplerate",             IN_ALL },
     { "aycdoom_kbm",                    IN_ALL },
     { "aycdoom_always_run",             IN_ALL },
-    { "aycdoom_run_centers_view",       IN_STRIFE },
+    { "aycdoom_run_centers_view",       IN_DOOM | IN_STRIFE },
     { "aycdoom_pad_deadzone",           IN_ALL },
     { "aycdoom_pad_move_speed",         IN_ALL },
     { "aycdoom_pad_turn_speed",         IN_ALL },
@@ -983,20 +1076,15 @@ static boolean GameUsesOption(lr_game_id_t game, const char *key)
 {
     size_t i;
 
-    if (game == LR_GAME_DOOM)
+    for (i = 0; i < arrlen(game_options); i++)
     {
-        return true;
-    }
-
-    for (i = 0; i < arrlen(other_game_options); i++)
-    {
-        if (!strcmp(key, other_game_options[i].key))
+        if (!strcmp(key, game_options[i].key))
         {
-            return (other_game_options[i].games & (1u << game)) != 0;
+            return (game_options[i].games & (1u << game)) != 0;
         }
     }
 
-    return false;
+    return game == LR_GAME_DOOM;
 }
 
 // Shows the options of the game that runs, and only those.
@@ -1420,7 +1508,7 @@ bool retro_load_game(const struct retro_game_info *game)
     // games that have it).
     if (OptionEnabled("aycdoom_boot_setup") && lr_game->LeaveSetup != NULL)
     {
-        LR_SetupSetContent(content.iwad, content.pwad);
+        LR_SetupSetContent(lr_game->name, content.iwad, content.pwad);
 
         if (!RunGuarded(LR_SetupStart))
         {
@@ -1517,7 +1605,7 @@ static void ReturnToSetup(void)
         return;
     }
 
-    LR_SetupSetContent(content.iwad, content.pwad);
+    LR_SetupSetContent(lr_game->name, content.iwad, content.pwad);
 
     if (!RunGuarded(LR_SetupStart))
     {
@@ -1766,10 +1854,7 @@ static void LaunchGameAfterSetup(void)
         return;
     }
 
-    // A demo to record or replay starts once the game has started (at the
-    // title screen), as after a reset.
-    setup_warp_chosen = LR_SetupGetWarp(&setup_warp)
-                     && setup_warp.mode != LR_WARP_LEVEL;
+    setup_warp_chosen = LR_SetupGetWarp(&setup_warp);
 
     LR_SetupShutdown();
     setup_running = false;
@@ -1778,14 +1863,17 @@ static void LaunchGameAfterSetup(void)
     LR_TimerInit(options.fps);
     LR_InputTakeHeldState();
 
-    // Level Warp: -warp, -skill, -timer and the monster options.
+    // Level Warp: -warp, -skill, -timer and the monster options (DOOM).
+    // Otherwise the game starts from setup's choice once it has started
+    // (at the title screen), as after a reset: a demo to record or
+    // replay, the other games' Level Warp.
     {
         const int first = myargc;
         int i;
 
-        if (!setup_warp_chosen)
+        if (setup_warp_chosen && LR_SetupAddLaunchArgs(AddArg))
         {
-            LR_SetupAddLaunchArgs(AddArg);
+            setup_warp_chosen = false;
         }
 
         for (i = first; i < myargc; ++i)

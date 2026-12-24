@@ -48,6 +48,10 @@ void SETUP_Shutdown(void);
 
 // Saves the configuration and ends setup with SETUP_LAUNCH.
 void SETUP_Launch(void);
+
+// The game of the content ("doom", "heretic", "hexen" or "strife"):
+// setup is that game's (lr_setup.c).
+const char *LR_SetupGameName(void);
 #endif
 
 #endif /* #ifndef SETUP_MODE_H */

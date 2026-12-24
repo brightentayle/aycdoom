@@ -38,6 +38,7 @@ static void ApplyOptions(const lr_game_options_t *o)
     int i;
 
     quickturn_enabled = o->quickturn;
+    quickturn_window = o->quickturn_window;
     shorttics_turning = o->shorttics;
 
     vanilla_savegame_limit = o->vanilla_savegame_limit;
@@ -54,6 +55,19 @@ static void ApplyOptions(const lr_game_options_t *o)
     R_SetSkinDoomPalette(o->skin_doompal);
 
     split_layout_2p = o->split2p;
+}
+
+// Gamma Correction: as the gamma key (m_menu.c), the tints kept.
+static void GammaChanged(void)
+{
+#ifndef CRISPY_TRUECOLOR
+    I_LR_ReapplyPalette();
+#else
+    R_InitColormaps();
+    inhelpscreens = true;
+    R_FillBackScreen();
+    viewactive = false;
+#endif
 }
 
 static boolean MenuActive(void)
@@ -91,6 +105,7 @@ const lr_game_t lr_game_doom =
     S_RestartSoundDevices,
     ApplyOptions,
     LR_CrispnessUpdate,
+    GammaChanged,
 
     SkinWad_List,
 

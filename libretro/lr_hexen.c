@@ -15,8 +15,10 @@
 // GNU General Public License for more details.
 //
 
+#include "config.h"
 #include "h2def.h"
 #include "i_cdmus.h"
+#include "m_config.h"
 #include "i_video.h"
 #include "i_videohr.h"
 #include "p_local.h"
@@ -40,6 +42,8 @@ void R_InitSkyMap(void);
 void R_ExecuteSetViewSize(void);
 void S_RestartSoundDevices(void);
 void MN_SetMainMenuLayout(lr_menu_layout_t layout);
+void D_BindVariables(void);
+void S_LibretroStop(void);
 
 // ---------------------------------------------------------------------
 // The platform functions that the core does not offer: CD audio, and the
@@ -131,7 +135,9 @@ static void SetVideoMode(int hires, int widescreen, int aspect)
 // ---------------------------------------------------------------------
 
 // "Restart" in the frontend: back to the title screen, like "End Game".
-static void Restart(void)
+// The game stops (a demo being recorded is saved); the caller says what
+// comes next.
+static void StopGame(void)
 {
     if (demorecording)
     {
@@ -144,8 +150,68 @@ static void Restart(void)
         S_ResumeSound();
     }
 
+    askforquit = false;
     MN_DeactivateMenu();
+}
+
+static void Restart(void)
+{
+    StopGame();
     H2_StartTitle();
+}
+
+// "Boot Into Setup": setup comes in front of the game after a reset; the
+// game stops, and leaves its settings in the configuration file for setup
+// to read.
+static void EnterSetup(void)
+{
+    StopGame();
+    S_LibretroStop();
+    M_SaveDefaults();
+}
+
+// The game's settings again: setup bound its own copies of some of them,
+// and may have saved new ones. The core options still come first.
+static void ReloadConfig(void)
+{
+    M_SetConfigFilenames("hexen.cfg", PROGRAM_PREFIX "hexen.cfg");
+    D_BindVariables();
+    M_LoadDefaults();
+    LR_ApplyCoreOptions();
+}
+
+// Back from setup: its Level Warp choice (the class, skill and map, as
+// -class, -skill and -warp do at startup, but the map's own number), or
+// the title screen.
+static void LeaveSetup(const lr_warp_t *warp)
+{
+    ReloadConfig();
+
+    advancedemo = false;
+    demoplayback = false;
+    gameaction = ga_nothing;
+
+    if (warp == NULL || warp->mode != LR_WARP_LEVEL)
+    {
+        nomonsters = false;
+        respawnparm = false;
+        crispy->fast = false;
+        H2_StartTitle();
+        return;
+    }
+
+    // (for the games started from now on too, as the command line's)
+    nomonsters = warp->nomonsters;
+    respawnparm = warp->respawn;
+    crispy->fast = warp->fast;
+
+    PlayerClass[consoleplayer] = BETWEEN(PCLASS_FIGHTER, PCLASS_MAGE,
+                                         warp->player_class);
+    SB_SetClassData();
+    SB_state = -1;
+
+    G_StartNewInit();
+    G_InitNew(warp->skill, 1, warp->map);
 }
 
 // The core options that Hexen applies itself.
@@ -162,6 +228,18 @@ static void ApplyOptions(const lr_game_options_t *o)
     }
 
     MN_SetMainMenuLayout(o->menu_layout);
+}
+
+// Gamma Correction: as the gamma key (mn_menu.c), the tints kept.
+static void GammaChanged(void)
+{
+#ifndef CRISPY_TRUECOLOR
+    I_LR_ReapplyPalette();
+#else
+    R_InitTrueColormaps(LevelUseFullBright ? "COLORMAP" : "FOGMAP");
+    BorderNeedRefresh = true;
+    SB_state = -1;
+#endif
 }
 
 static boolean MenuActiveNow(void)
@@ -190,10 +268,10 @@ const lr_game_t lr_game_hexen =
     H2_RunFrame,
     Restart,
 
-    NULL,               // no setup yet
-    NULL,
-    NULL,
-    NULL,
+    EnterSetup,
+    LeaveSetup,
+    ReloadConfig,
+    NULL,               // no setup demos
 
     StartFrame,
 
@@ -201,6 +279,7 @@ const lr_game_t lr_game_hexen =
     S_RestartSoundDevices,
     ApplyOptions,
     NULL,               // the Crispness menu is the game's own
+    GammaChanged,
 
     SkinWad_List,
 

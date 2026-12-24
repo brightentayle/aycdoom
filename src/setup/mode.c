@@ -125,6 +125,14 @@ static void BindMiscVariables(void)
         M_BindStringVariable("savedir", &savedir);
         M_BindIntVariable("messageson", &showMessages);
 
+#ifdef __LIBRETRO__
+        // [AYCDoom] the core chooses the savegame folder (the game keeps
+        // its own in the configuration file)
+        if (savedir == NULL)
+        {
+            savedir = "";
+        }
+#else
         // Hexen has a variable to control the savegame directory
         // that is used.
 
@@ -137,6 +145,7 @@ static void BindMiscVariables(void)
             free(savedir);
             savedir = "hexndata" DIR_SEPARATOR_S;
         }
+#endif
     }
 
     if (gamemission == strife)
@@ -344,10 +353,14 @@ void SetupMission(GameSelectCallback callback)
     int p;
 
 #ifdef __LIBRETRO__
-    // [AYCDoom] the core runs Doom only
-    SetMission(GetMissionForName("doom"));
-    callback();
-    return;
+    // [AYCDoom] the setup of the game that the core runs
+    {
+        mission_config_t *config = GetMissionForName(LR_SetupGameName());
+
+        SetMission(config != NULL ? config : GetMissionForName("doom"));
+        callback();
+        return;
+    }
 #endif
 
     //!
