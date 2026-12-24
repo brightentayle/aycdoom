@@ -2664,22 +2664,85 @@ static default_t extra_defaults_list[] =
 
 #ifdef __LIBRETRO__
     //!
-    // @game doom
+    // @game doom heretic hexen
     //
-    // [AYCDoom] Number of players sharing the screen (1 or 2) when a
-    // game starts.
+    // [AYCDoom] Number of players sharing the screen when a game starts
+    // from Setup's Level Warp (DOOM: up to 16, Heretic: 4, Hexen: 8).
     //
 
     CONFIG_VARIABLE_INT(local_players),
 
     //!
-    // @game doom
+    // @game doom heretic hexen
     //
     // [AYCDoom] Game mode of a local multiplayer game: 0 = co-operative,
-    // 1 = deathmatch, 2 = deathmatch 2.0, 3 = deathmatch 3.0.
+    // 1 = deathmatch, 2 = deathmatch 2.0, 3 = deathmatch 3.0 (DOOM only).
     //
 
     CONFIG_VARIABLE_INT(local_gamemode),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 2 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class2),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 3 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class3),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 4 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class4),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 5 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class5),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 6 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class6),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 7 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class7),
+
+    //!
+    // @game hexen
+    //
+    // [AYCDoom] Class of player 8 in a local multiplayer game: 0 = Fighter,
+    // 1 = Cleric, 2 = Mage.
+    //
+
+    CONFIG_VARIABLE_INT(local_class8),
 #endif
 };
 

@@ -40,6 +40,15 @@
 
 #include "crispy.h"
 
+#ifdef __LIBRETRO__
+// [AYCDoom] A local multiplayer game is a network game (netgame) played as
+// a game on one machine: here, it is not one. The menu pauses it, games
+// are saved and loaded, levels restarted, new games started (in single
+// player, G_DeferedInitNewGame).
+#include "lr_ravensplit.h"
+#define netgame (netgame && !LOCALGAME)
+#endif
+
 // Macros
 
 #define LEFT_DIR 0
@@ -1547,7 +1556,11 @@ static boolean SCEpisode(int option)
 
 static boolean SCSkill(int option)
 {
+#ifdef __LIBRETRO__
+    G_DeferedInitNewGame(option, MenuEpisode, 1);
+#else
     G_DeferedInitNew(option, MenuEpisode, 1);
+#endif
     MN_DeactivateMenu();
     return true;
 }

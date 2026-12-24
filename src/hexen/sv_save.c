@@ -25,6 +25,9 @@
 #include "a11y.h"
 #include "p_mapformat.h"
 #include "sv_extsaveg.h" // [crispy] for extended savegame information
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#endif
 
 // MACROS ------------------------------------------------------------------
 
@@ -2147,6 +2150,10 @@ void SV_LoadGame(int slot)
 
     // Read the player structures
     UnarchivePlayers();
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local multiplayer game goes on with its players
+    G_SetLocalPlayersFromSave();
+#endif
 
     AssertSegment(ASEG_END);
 
@@ -2182,6 +2189,12 @@ void SV_LoadGame(int slot)
     }
 
     // [crispy] point to active artifact after load
+#ifdef __LIBRETRO__
+    // [AYCDoom] of each local player
+    for (p = players; p < players + localplayers; p++)
+    {
+    INV_PLAYER_BEGIN(p);
+#endif
     for (i = 0; i < p->inventorySlotNum; i++)
     {
         if (p->inventory[i].type == p->readyArtifact)
@@ -2192,6 +2205,10 @@ void SV_LoadGame(int slot)
             break;
         }
     }
+#ifdef __LIBRETRO__
+    INV_PLAYER_END();
+    }
+#endif
 
     // Set Bestslideline after loading
     P_InitSlideLine();

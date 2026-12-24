@@ -22,6 +22,9 @@
 #include "m_misc.h"
 #include "p_local.h"
 #include "s_sound.h"
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#endif
 
 // MACROS ------------------------------------------------------------------
 
@@ -475,6 +478,14 @@ boolean EV_LineSearchForPuzzleItem(line_t * line, byte * args, mobj_t * mo)
                     }
                     ArtifactFlash = 4;
                 }
+#ifdef __LIBRETRO__
+                // [AYCDoom] a player on the split screen hears it too
+                else if (D_SplitPlayerShown(player - players))
+                {
+                    S_StartSound(NULL, arti < arti_firstpuzzitem
+                                       ? SFX_ARTIFACT_USE : SFX_PUZZLE_SUCCESS);
+                }
+#endif
                 return true;
             }
         }

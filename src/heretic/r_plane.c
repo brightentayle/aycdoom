@@ -479,7 +479,12 @@ void R_DrawPlanes(void)
                 prev_texture = texture;
             }
 
+#ifdef __LIBRETRO__
+            // [AYCDoom] a split screen view's own (R_SetSplitViewSize)
+            dc_iscale = r_splitview ? r_skyiscale : skyiscale;
+#else
             dc_iscale = skyiscale;
+#endif
             // [crispy] no brightmaps for sky
             dc_colormap[0] = dc_colormap[1] = colormaps;    // sky is allways drawn full bright
             dc_texheight = textureheight[texture]>>FRACBITS;

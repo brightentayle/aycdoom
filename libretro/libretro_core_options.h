@@ -92,7 +92,8 @@ static struct retro_core_option_v2_category option_cats_us[] =
     {
         "skins",
         "Skins",
-        "The Doom Legacy skins of players 1 to 16, and their palette."
+        "The Doom Legacy skins of the players (1 to 16 in DOOM, 1 to 4 in "
+        "Heretic, 1 to 8 in Hexen), and their palette."
     },
     {
         "multiplayer",
@@ -1318,8 +1319,9 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Player 2 Skin",
         "The look and sounds of player 2 in a local multiplayer game "
         "(Setup: Level Warp > Local players) or a multiplayer demo, from the "
-        "same skins as player 1: the face of player 2's HUD, player 2's "
-        "sounds and sprites.",
+        "same skins as player 1, in player 2's colors: player 2's sounds "
+        "and sprites, and in DOOM the face of player 2's HUD. Players 2 to "
+        "16 in DOOM, 2 to 4 in Heretic, 2 to 8 in Hexen.",
         NULL,
         "skins",
         {

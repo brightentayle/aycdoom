@@ -93,6 +93,15 @@ enum
     LP_TURNLEFT   = 1 << 10, // D-pad left and right
     LP_TURNRIGHT  = 1 << 11,
     LP_SR50       = 1 << 12, // SR50 modifier: the right stick strafes
+
+    // L2 held as Shift, in the games with an inventory (Heretic, Hexen):
+    // the inventory and flying (or looking), as player 1's (lr_input.c)
+    LP_INVLEFT    = 1 << 13, // D-pad left
+    LP_INVRIGHT   = 1 << 14, // D-pad right
+    LP_USEARTIFACT = 1 << 15, // R2
+    LP_FLYUP      = 1 << 16, // D-pad up
+    LP_FLYDOWN    = 1 << 17, // D-pad down
+    LP_FLYCENTER  = 1 << 18, // L3
 };
 
 typedef struct

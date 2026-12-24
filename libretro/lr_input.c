@@ -1105,6 +1105,10 @@ typedef struct
 
     // The turning stick pressed sideways (G_StickTurnTap).
     int stickside;
+
+    // The buttons pressed with Shift (L2) held, in the games with an
+    // inventory (as player 1's pad_shifted).
+    uint32_t shifted;
 } localport_t;
 
 static localport_t localports[MAXLOCALPLAYERS] = {
@@ -1124,7 +1128,92 @@ static void ResetLocalPort(int player)
     memset(&lport->pad, 0, sizeof(lport->pad));
     lport->prev_buttons = 0;
     lport->latched_vbuttons = 0;
+    lport->shifted = 0;
     ClearLocalPad(player);
+}
+
+// The pad of a player after player 1 in the games with an inventory
+// (Heretic, Hexen): as player 1's (PostGamepadEvent), L2 is Shift: with it
+// held, D-pad left and right move through the inventory, R2 uses the item,
+// D-pad up and down fly up and down (or look up and down), L3 stops flying
+// (or centers the view); without it, D-pad left and right turn, R2 fires,
+// L3 toggles always run.
+static void UpdateLocalShiftedPad(int player, uint32_t buttons,
+                                  uint32_t pressed)
+{
+    localport_t *const lport = &localports[player];
+    localpad_t *const lp = &localpads[player];
+    const padstate_t *const lpad = &lport->pad;
+    unsigned int held = 0;
+    fixed_t dpad_y = 0;
+
+#define HELD(id)    ((buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_ ## id)) != 0)
+#define PRESSED(id) ((pressed & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_ ## id)) != 0)
+#define SHIFTED(id) (HELD(id) && (lport->shifted & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_ ## id)) != 0)
+#define PLAIN(id)   (HELD(id) && (lport->shifted & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_ ## id)) == 0)
+#define PRESSED_SHIFTED(id) (PRESSED(id) && SHIFTED(id))
+#define PRESSED_PLAIN(id)   (PRESSED(id) && PLAIN(id))
+
+    if (PLAIN(R2)) held |= LP_FIRE;
+    if (HELD(B))   held |= LP_USE | LP_STRAFE;  // Use / Strafe On
+    if (HELD(Y))   held |= LP_JUMP;
+    if (HELD(X))   held |= LP_PREVWEAPON;  // held: automap zoom
+    if (HELD(A))   held |= LP_NEXTWEAPON;
+
+    if (PRESSED_PLAIN(R2)) lp->pressed |= LP_FIRE;  // automap follow mode
+    if (PRESSED(X))        lp->pressed |= LP_PREVWEAPON;
+    if (PRESSED(A))        lp->pressed |= LP_NEXTWEAPON;
+    if (PRESSED_PLAIN(L3)) lp->pressed |= LP_AUTORUN;
+    if (PRESSED(SELECT))   lp->pressed |= LP_AUTOMAP;
+
+    // Shift
+    if (PRESSED_SHIFTED(LEFT))  lp->pressed |= LP_INVLEFT;
+    if (PRESSED_SHIFTED(RIGHT)) lp->pressed |= LP_INVRIGHT;
+    if (PRESSED_SHIFTED(R2))    lp->pressed |= LP_USEARTIFACT;
+    if (SHIFTED(UP))            held |= LP_FLYUP;
+    if (SHIFTED(DOWN))          held |= LP_FLYDOWN;
+    if (SHIFTED(L3))            held |= LP_FLYCENTER;
+
+    // D-pad left and right, or the right stick pushed sideways, twice: a
+    // quick turn (not while strafing).
+    if (lr_game->TurnTap != NULL)
+    {
+        if (PRESSED_PLAIN(LEFT))   lr_game->TurnTap(player, 1, HELD(B));
+        if (PRESSED_PLAIN(RIGHT))  lr_game->TurnTap(player, -1, HELD(B));
+    }
+    if (lr_game->StickTurnTap != NULL)
+    {
+        lr_game->StickTurnTap(player, &lport->stickside,
+                              AxisToFixed(lpad->rx), HELD(B));
+    }
+
+    // Quick Save and Quick Load are the game's, whoever presses them.
+    if (PRESSED(L))      TapKey(key_menu_qsave);
+    if (PRESSED(R))      TapKey(key_menu_qload);
+
+    if (PLAIN(UP))    dpad_y -= FRACUNIT;
+    if (PLAIN(DOWN))  dpad_y += FRACUNIT;
+    if (PLAIN(LEFT))  held |= LP_TURNLEFT;   // as the turn keys
+    if (PLAIN(RIGHT)) held |= LP_TURNRIGHT;
+
+#undef HELD
+#undef PRESSED
+#undef SHIFTED
+#undef PLAIN
+#undef PRESSED_SHIFTED
+#undef PRESSED_PLAIN
+
+    lport->r3_tap = false;
+    lp->held = held;
+    lp->turn = AxisToFixed(lpad->rx);
+    lp->move = BETWEEN(-FRACUNIT, FRACUNIT, AxisToFixed(lpad->ly) + dpad_y);
+    lp->strafe = AxisToFixed(lpad->lx);
+    lp->look = AxisToFixed(lpad->ry);
+
+    if (lr_input_options.invert_look)
+    {
+        lp->look = -lp->look;
+    }
 }
 
 // Fills in localpads[player] for G_BuildLocalTiccmd, or latches the
@@ -1142,6 +1231,19 @@ static void UpdateLocalPad(int player)
 #define HELD(id)    ((buttons & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_ ## id)) != 0)
 #define PRESSED(id) ((pressed & PAD_BIT(RETRO_DEVICE_ID_JOYPAD_ ## id)) != 0)
 
+    // Shift: the buttons pressed now take the role that L2 gives them, as
+    // player 1's (UpdateShift).
+    lport->shifted &= buttons;
+
+    if (lr_game->inventory && !menuactive && HELD(L2))
+    {
+        lport->shifted |= pressed & SHIFT_BUTTONS;
+    }
+    else
+    {
+        lport->shifted &= ~(pressed & SHIFT_BUTTONS);
+    }
+
     if (PRESSED(START))
     {
         lport->latched_vbuttons |= 1u << VB_MENU;
@@ -1155,6 +1257,14 @@ static void UpdateLocalPad(int player)
 
         lport->r3_tap = false;
         ClearLocalPad(player);
+        return;
+    }
+
+    // The games with an inventory: L2 is Shift (not Run), R3 nothing, as
+    // for player 1.
+    if (lr_game->inventory)
+    {
+        UpdateLocalShiftedPad(player, buttons, pressed);
         return;
     }
 

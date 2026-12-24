@@ -875,8 +875,22 @@ void F_StartFinale(void);
 #define CURPOS_MAX 6 // [crispy] 7 total artifact frames
 
 extern boolean inventory;
+#ifdef __LIBRETRO__
+// [AYCDoom] Local multiplayer: each player has an inventory cursor of
+// their own (inv_ptrs[], curposes[]). inv_ptr and curpos are the cursor of
+// the console player, or of the player the code works on (inv_player,
+// INV_PLAYER_BEGIN to INV_PLAYER_END).
+extern int inv_ptrs[MAXPLAYERS];
+extern int curposes[MAXPLAYERS];
+extern int inv_player;
+#define inv_ptr (inv_ptrs[inv_player >= 0 ? inv_player : consoleplayer])
+#define curpos (curposes[inv_player >= 0 ? inv_player : consoleplayer])
+#define INV_PLAYER_BEGIN(p) (inv_player = (int) ((p) - players))
+#define INV_PLAYER_END() (inv_player = -1)
+#else
 extern int curpos;
 extern int inv_ptr;
+#endif
 extern int playerkeys;
 
 

@@ -40,6 +40,13 @@
 #include "crispy.h"
 #ifdef __LIBRETRO__
 #include "lr_skins.h" // [AYCDoom]
+
+// [AYCDoom] A local multiplayer game is a network game (netgame) played as
+// a game on one machine: here, it is not one. The menu pauses it, games
+// are saved and loaded, levels restarted, new games started (in single
+// player, G_DeferredNewGame).
+#include "lr_ravensplit.h"
+#define netgame (netgame && !LOCALGAME)
 #endif
 
 // MACROS ------------------------------------------------------------------
@@ -1084,7 +1091,7 @@ static void DrawClassMenu(void)
     // same place for all three: its feet where the Mage's walking graphics
     // have theirs, three pixels to the left, in the middle of the box. It
     // has the class's own colors there (the Fighter's gold, the Cleric's
-    // and the Mage's blue), as the class's graphics have.
+    // and the Mage's red), as the class's graphics have.
     {
         boolean flipped;
         patch_t *const skin = R_SkinFrontPatch(0, (MenuTime >> 3) & 3,

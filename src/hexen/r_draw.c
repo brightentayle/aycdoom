@@ -584,6 +584,23 @@ void R_InitBuffer(int width, int height)
         ylookup[i] = I_VideoBuffer + (i + viewwindowy) * SCREENWIDTH;
 }
 
+#ifdef __LIBRETRO__
+// [AYCDoom] a split screen view, at (x, y) on the screen
+void R_InitBufferAt(int x, int y, int width, int height)
+{
+    int i;
+
+    viewwindowx = x;
+    viewwindowy = y;
+
+    for (i = 0; i < width; i++)
+        columnofs[i] = viewwindowx + i;
+
+    for (i = 0; i < height; i++)
+        ylookup[i] = I_VideoBuffer + (i + viewwindowy) * SCREENWIDTH;
+}
+#endif
+
 
 /*
 ==================

@@ -28,6 +28,7 @@
 
 #include "lr_game.h"
 #include "lr_private.h"
+#include "lr_ravensplit.h"
 #include "lr_skins.h"
 #include "lr_skinwad.h"
 
@@ -207,6 +208,8 @@ static void LeaveSetup(const lr_warp_t *warp)
 
     PlayerClass[consoleplayer] = BETWEEN(PCLASS_FIGHTER, PCLASS_MAGE,
                                          warp->player_class);
+    // the local players (Setup's Multiplayer items) and their classes
+    G_SetLocalPlayers(local_players, local_gamemode);
     SB_SetClassData();
     SB_state = -1;
 
@@ -228,6 +231,7 @@ static void ApplyOptions(const lr_game_options_t *o)
     }
 
     MN_SetMainMenuLayout(o->menu_layout);
+    split_layout_2p = o->split2p;
 }
 
 // Gamma Correction: as the gamma key (mn_menu.c), the tints kept.
@@ -251,7 +255,7 @@ static boolean MenuActiveNow(void)
 
 static int LocalPlayers(void)
 {
-    return 1;
+    return localplayers;
 }
 
 const lr_game_t lr_game_hexen =

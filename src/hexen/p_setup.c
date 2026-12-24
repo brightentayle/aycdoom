@@ -29,6 +29,9 @@
 #include "p_local.h"
 #include "p_rejectpad.h"
 #include "p_mapformat.h"
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#endif
 
 // MACROS ------------------------------------------------------------------
 
@@ -92,6 +95,114 @@ static int QualifyMap(int map);
 int MapCount;
 mapthing_t deathmatchstarts[MAXDEATHMATCHSTARTS], *deathmatch_p;
 mapthing_t playerstarts[MAX_PLAYER_STARTS][MAXPLAYERS];
+
+#ifdef __LIBRETRO__
+void P_SpawnPlayer(mapthing_t *mthing);
+
+// [AYCDoom] A spot where a player can stand (no wall or thing there).
+static boolean SpotFree(const mapthing_t *spot)
+{
+    const fixed_t x = spot->x << FRACBITS;
+    const fixed_t y = spot->y << FRACBITS;
+    mobj_t *const mo = P_SpawnMobj(x, y, ONFLOORZ, MT_PLAYER_FIGHTER);
+    boolean free;
+
+    mo->flags2 &= ~MF2_PASSMOBJ;
+    free = P_CheckPosition(mo, x, y);
+    P_RemoveMobj(mo);
+
+    return free;
+}
+
+// [AYCDoom] Another player's start of the group is there already.
+static boolean SpotTaken(int group, const mapthing_t *spot)
+{
+    int i;
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        const mapthing_t *const start = &playerstarts[group][i];
+
+        if (start->type != 0 && start->x == spot->x && start->y == spot->y)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+//
+// [AYCDoom] A local co-operative game on a level with fewer player starts
+// than players (a PWAD's): in each group of starts (the level's start,
+// those its hub's other levels enter it by), the players without one
+// start on a free deathmatch start (the level's start only) or next to
+// player 1, and respawn there (their start from then on). Those of the
+// level's start are spawned.
+//
+static void P_SpawnMissingPlayers(void)
+{
+    static const int offsets[][2] = {
+        { 48, 0 }, { -48, 0 }, { 0, 48 }, { 0, -48 },
+        { 48, 48 }, { -48, 48 }, { 48, -48 }, { -48, -48 },
+        { 96, 0 }, { -96, 0 }, { 0, 96 }, { 0, -96 },
+    };
+    int group, i;
+
+    for (group = 0; group < MAX_PLAYER_STARTS; group++)
+    {
+        if (playerstarts[group][0].type == 0)
+        {
+            continue;
+        }
+
+        for (i = 1; i < maxplayers; i++)
+        {
+            mapthing_t spot;
+            mapthing_t *s;
+            boolean found = false;
+            unsigned int k;
+
+            if (!playeringame[i] || playerstarts[group][i].type != 0)
+            {
+                continue;
+            }
+
+            for (s = deathmatchstarts; group == 0 && s < deathmatch_p && !found;
+                 s++)
+            {
+                if (!SpotTaken(group, s) && SpotFree(s))
+                {
+                    spot = *s;
+                    spot.arg1 = group;
+                    found = true;
+                }
+            }
+
+            for (k = 0; k < arrlen(offsets) && !found; k++)
+            {
+                spot = playerstarts[group][0];
+                spot.x += offsets[k][0];
+                spot.y += offsets[k][1];
+                found = !SpotTaken(group, &spot) && SpotFree(&spot);
+            }
+
+            if (!found)
+            {
+                spot = playerstarts[group][0];
+            }
+
+            spot.type = i + 1;
+            playerstarts[group][i] = spot;
+
+            if (group == 0 && players[i].mo == NULL)
+            {
+                P_SpawnPlayer(&playerstarts[group][i]);
+            }
+        }
+    }
+}
+#endif
 int numvertexes;
 vertex_t *vertexes;
 int numsegs;
@@ -920,8 +1031,30 @@ void P_SetupLevel(int episode, int map, int playermask, skill_t skill)
     bodyqueslot = 0;
     po_NumPolyobjs = 0;
     deathmatch_p = deathmatchstarts;
+#ifdef __LIBRETRO__
+    // [AYCDoom] the starts of this level only, and no player's body yet
+    // (those of the last level are gone): the players without a start on
+    // this level are those left without one (P_SpawnMissingPlayers)
+    if (LOCALGAME)
+    {
+        memset(playerstarts, 0, sizeof(playerstarts));
+
+        for (i = 0; i < MAXPLAYERS; i++)
+        {
+            players[i].mo = NULL;
+        }
+    }
+#endif
     P_LoadThings(lumpnum + ML_THINGS);
     PO_Init(lumpnum + ML_THINGS);       // Initialize the polyobjs
+#ifdef __LIBRETRO__
+    // [AYCDoom] a level with fewer player starts than local players (once
+    // the polyobjs are in place, for the spots' checks)
+    if (!deathmatch && LOCALGAME)
+    {
+        P_SpawnMissingPlayers();
+    }
+#endif
     P_LoadACScripts(lumpnum + ML_BEHAVIOR);     // ACS object code
     //
     // End of map lump processing

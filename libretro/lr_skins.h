@@ -48,8 +48,9 @@ patch_t *R_SkinFrontPatch(int player, int frame, boolean *flipped);
 
 #if defined(LR_ENGINE_HEXEN)
 // For the class screen: the colors to draw a skin in, in the box of a
-// class, as the class's own graphics have them (the Fighter's gold for the
-// Cleric's and Mage's blue, which the skin has), or NULL for the skin's.
+// class, as the class's own graphics have them: the Fighter's gold, the
+// Cleric's and the Mage's red, for the skin's blue (the Cleric's and the
+// Mage's player 1 colors, which a skin has).
 byte *R_SkinClassColors(int pclass);
 #endif
 

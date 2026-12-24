@@ -30,6 +30,9 @@
 #include "am_map.h"
 #include "v_trans.h" // [crispy] dp_translation & blend truecolor
 #include "a11y.h" // [crispy] A11Y
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#endif
 
 // Types
 
@@ -85,8 +88,14 @@ static byte *R_CrosshairColor(void);
 boolean DebugSound;             // debug flag for displaying sound info
 
 boolean inventory;
+#ifdef __LIBRETRO__
+int inv_ptrs[MAXPLAYERS];
+int curposes[MAXPLAYERS];
+int inv_player = -1;
+#else
 int curpos;
 int inv_ptr;
+#endif
 int ArtifactFlash;
 
 static int DisplayTicker = 0;
@@ -882,6 +891,13 @@ void SB_PaletteFlash(void)
     {
         palette = 0;
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] split screen: each view has its own (D_SplitDrawer)
+    else if (D_SplitActive())
+    {
+        palette = 0;
+    }
+#endif
     else if (CPlayer->damagecount)
     {
         palette = (CPlayer->damagecount + 7) >> 3;
@@ -1367,8 +1383,14 @@ static boolean HandleCheats(byte key)
 //
 //--------------------------------------------------------------------------
 
+#ifdef __LIBRETRO__
+// [AYCDoom] a local multiplayer game has the cheats of a single player game
+#define NIGHTMARE_NETGAME_CHECK if((netgame&&!LOCALGAME)||gameskill==sk_nightmare){return;}
+#define NETGAME_CHECK if(netgame&&!LOCALGAME){return;}
+#else
 #define NIGHTMARE_NETGAME_CHECK if(netgame||gameskill==sk_nightmare){return;}
 #define NETGAME_CHECK if(netgame){return;}
+#endif
 
 static void CheatGodFunc(player_t * player, Cheat_t * cheat)
 {
@@ -1988,3 +2010,262 @@ static void HU_DrawCrosshair (void)
             patch);
     dp_translation = NULL;
 }
+
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] Local multiplayer (lr_ravensplit.c): the palette and the HUD
+// of each player's split screen view.
+//
+
+// The palette of a player's view (damage, item pickups), as SB_PaletteFlash
+// works it out for player 1.
+int SB_PlayerPalette(const player_t *player)
+{
+    int palette;
+
+    if (!a11y_palette_changes)
+    {
+        palette = 0;
+    }
+    else if (player->damagecount)
+    {
+        palette = (player->damagecount + 7) >> 3;
+        if (palette >= NUMREDPALS)
+        {
+            palette = NUMREDPALS - 1;
+        }
+        palette += STARTREDPALS;
+    }
+    else if (player->bonuscount)
+    {
+        palette = (player->bonuscount + 7) >> 3;
+        if (palette >= NUMBONUSPALS)
+        {
+            palette = NUMBONUSPALS - 1;
+        }
+        palette += STARTBONUSPALS;
+    }
+    else
+    {
+        palette = 0;
+    }
+
+    return palette;
+}
+
+// A number, its last digit ending at xright (digits step pixels apart, as
+// in the status bar), a minus before it when below 0. Returns its left
+// edge.
+static int SplitNumber(int val, int xright, int y, patch_t **digits, int step)
+{
+    const boolean negative = val < 0;
+    int x = xright - step;
+
+    if (negative)
+    {
+        val = -val;
+    }
+
+    val = MIN(val, 999);
+
+    do
+    {
+        V_DrawPatch(x, y, digits[val % 10]);
+        val /= 10;
+        x -= step;
+    } while (val > 0);
+
+    if (negative)
+    {
+        V_DrawPatch(x, y, PatchNEGATIVE);
+        x -= step;
+    }
+
+    return x + step;
+}
+
+// The count of an item in an artifact box at x, y (none for one item).
+static void SplitItemCount(int count, int x, int y)
+{
+    if (count > 1)
+    {
+        SplitNumber(count, x + 27, y + 22, PatchSmNumbers, 4);
+    }
+}
+
+// The crosshair of a player, in the middle of its view at cx, cy.
+static void SplitCrosshair(const player_t *player, int cx, int cy)
+{
+    const crosshairpatch_t *const ch = &crosshairpatch[crispy->crosshairtype];
+
+    if (!crispy->crosshair
+     || wpnlev1info[player->readyweapon].ammo == am_noammo
+     || wpnlev2info[player->readyweapon].ammo == am_noammo
+     || player->playerstate != PST_LIVE
+     || (automapactive && !crispy->automapoverlay)
+     || MenuActive || paused)
+    {
+        return;
+    }
+
+    // (translucent as the game's own crosshair, HU_DrawCrosshair, with
+    // the game's tint table: DOOM's translucency table is not loaded)
+    dp_translation = R_CrosshairColor();
+    (crispy->crosshair == CROSSHAIR_HE_TRANSLUCENT ? V_DrawAltTLPatch
+                                                   : V_DrawPatch)
+        (cx - ch->w + ch->loffset, cy - ch->h + ch->toffset,
+         W_CacheLumpNum(ch->l, PU_CACHE));
+    dp_translation = NULL;
+}
+
+// The inventory bar of a player, as many boxes as fit in the view (at
+// most 7), at the bottom of it.
+static void SplitInventoryBar(const player_t *player, int vx, int vy, int vw,
+                              int vh, int ptr, int pos)
+{
+    const int boxes = BETWEEN(1, 7, (vw - 4 - 2 * 12) / 31);
+    const int sel = MIN(pos, boxes - 1);
+    const int first = ptr - sel;
+    const int x0 = vx + (vw - boxes * 31) / 2;
+    const int y0 = vy + vh - 2 - 32;
+    int i;
+
+    for (i = 0; i < boxes; i++)
+    {
+        const int x = x0 + i * 31;
+
+        // (translucent with the game's tint table, as the status bar's)
+        V_DrawTLPatch(x, y0, W_CacheLumpName(DEH_String("ARTIBOX"), PU_CACHE));
+
+        if (first + i >= 0 && player->inventorySlotNum > first + i
+         && player->inventory[first + i].type != arti_none)
+        {
+            V_DrawPatch(x, y0, W_CacheLumpName(
+                DEH_String(patcharti[player->inventory[first + i].type]),
+                PU_CACHE));
+            SplitItemCount(player->inventory[first + i].count, x - 8, y0);
+        }
+    }
+
+    V_DrawPatch(x0 + sel * 31, y0 + 29, PatchSELECTBOX);
+
+    if (first > 0)
+    {
+        V_DrawPatch(x0 - 12, y0 - 1, !(leveltime & 4) ? PatchINVLFGEM1
+                                                     : PatchINVLFGEM2);
+    }
+
+    if (player->inventorySlotNum - first > boxes)
+    {
+        V_DrawPatch(x0 + boxes * 31 + 2, y0 - 1, !(leveltime & 4)
+                    ? PatchINVRTGEM1 : PatchINVRTGEM2);
+    }
+}
+
+// The HUD of a player's view at vx, vy, vw x vh (320x200 coordinates, vx
+// without WIDESCREENDELTA): health and armor bottom left, the item ready
+// to use bottom right with the ammo of the weapon in hand and the keys
+// above it, frags top right; the inventory bar along the bottom while it
+// is open. small: the status bar's small numbers. Returns the left edge
+// of what is drawn on the top line (the messages end before it).
+int SB_DrawSplitHUD(int playernum, int vx, int vy, int vw, int vh,
+                    boolean small)
+{
+    const player_t *const player = &players[playernum];
+    patch_t **const digits = small ? PatchSmNumbers : PatchINumbers;
+    const int step = small ? 4 : 9;
+    const int numh = SHORT(digits[0]->height);
+    const int bottom = vy + vh - 2 - numh;
+    int topright = vx + vw - 2;
+    int right = vx + vw - 2;
+    int y = vy + vh - 2;
+    int ammo, i;
+
+    INV_PLAYER_BEGIN(player);
+
+    SplitCrosshair(player, vx + vw / 2, vy + vh / 2);
+
+    // Frags, top right.
+    if (deathmatch)
+    {
+        int frags = 0;
+
+        for (i = 0; i < MAXPLAYERS; i++)
+        {
+            if (playeringame[i])
+            {
+                frags += player->frags[i];
+            }
+        }
+
+        topright = SplitNumber(frags, vx + vw - 2, vy + 2, digits, step) - 4;
+    }
+
+    if (G_InventoryOpen(playernum))
+    {
+        SplitInventoryBar(player, vx, vy, vw, vh, inv_ptr, curpos);
+        INV_PLAYER_END();
+        return topright;
+    }
+
+    // Health and armor.
+    SplitNumber(MAX(0, player->mo->health), vx + 2 + 3 * step, bottom,
+                digits, step);
+    SplitNumber(player->armorpoints, vx + 2 + 3 * step, bottom - numh - 2,
+                digits, step);
+
+    // The item ready to use.
+    if (player->readyArtifact > 0)
+    {
+        const int bx = right - 31;
+        const int by = y - 30;
+
+        V_DrawTLPatch(bx, by, W_CacheLumpName(DEH_String("ARTIBOX"), PU_CACHE));
+        V_DrawPatch(bx, by, W_CacheLumpName(
+            DEH_String(patcharti[player->readyArtifact]), PU_CACHE));
+        SplitItemCount(player->inventory[inv_ptr].count, bx - 8, by);
+        y = by - 2;
+    }
+
+    // The ammo of the weapon in hand, its icon before it.
+    ammo = player->ammo[wpnlev1info[player->readyweapon].ammo];
+
+    if (ammo && player->readyweapon > 0 && player->readyweapon < 7)
+    {
+        patch_t *const icon = W_CacheLumpName(
+            DEH_String(ammopic[player->readyweapon - 1]), PU_CACHE);
+        const int left = SplitNumber(ammo, right, y - numh, digits, step);
+
+        V_DrawPatch(left - SHORT(icon->width) - 2,
+                    y - numh + (numh - SHORT(icon->height)) / 2, icon);
+        y -= numh + 2;
+    }
+
+    // The keys, in a row above.
+    {
+        static const struct { int key; const char *name; } keyicons[] = {
+            { key_blue, "bkeyicon" },
+            { key_green, "gkeyicon" },
+            { key_yellow, "ykeyicon" },
+        };
+        int x = right;
+
+        for (i = 0; i < arrlen(keyicons); i++)
+        {
+            if (player->keys[keyicons[i].key])
+            {
+                patch_t *const patch = W_CacheLumpName(
+                    DEH_String(keyicons[i].name), PU_CACHE);
+
+                x -= SHORT(patch->width);
+                V_DrawPatch(x, y - SHORT(patch->height), patch);
+                x -= 2;
+            }
+        }
+    }
+
+    INV_PLAYER_END();
+
+    return topright;
+}
+#endif

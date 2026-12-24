@@ -26,6 +26,9 @@
 #include "m_argv.h"
 #include "m_misc.h"
 #include "w_checksum.h"
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h"
+#endif
 
 #include "deh_main.h"
 
@@ -95,6 +98,11 @@ static loop_interface_t doom_loop_interface = {
     G_BuildTiccmd,
     RunTic,
     MN_Ticker
+#ifdef __LIBRETRO__
+    // [AYCDoom] the local players after player 1 (lr_ravensplit.h)
+    , MAXLOCALPLAYERS
+    , G_BuildLocalTiccmd
+#endif
 };
 
 

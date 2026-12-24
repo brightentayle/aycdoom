@@ -21,6 +21,9 @@
 #include "m_random.h"
 #include "p_local.h"
 #include "s_sound.h"
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#endif
 #include "a11y.h" // [crispy] A11Y
 
 // MACROS ------------------------------------------------------------------
@@ -1184,6 +1187,22 @@ void A_MStaffAttack(mobj_t *actor, player_t *player, pspdef_t *psp)
     MStaffSpawn(pmo, angle - ANG1 * 5);
     MStaffSpawn(pmo, angle + ANG1 * 5);
     S_StartSound(player->mo, SFX_MAGE_STAFF_FIRE);
+#ifdef __LIBRETRO__
+    // [AYCDoom] a player on the split screen: the palette of their view
+    if (D_SplitActive())
+    {
+        if (D_SplitPlayerShown(player - players))
+        {
+            player->damagecount = 0;
+            player->bonuscount = 0;
+            if (a11y_weapon_palette)
+            {
+                SB_SetWeaponPalette(player, STARTSCOURGEPAL);
+            }
+        }
+    }
+    else
+#endif
     if (player == &players[consoleplayer])
     {
         player->damagecount = 0;
@@ -1211,6 +1230,19 @@ void A_MStaffAttack(mobj_t *actor, player_t *player, pspdef_t *psp)
 void A_MStaffPalette(mobj_t *actor, player_t *player, pspdef_t *psp)
 {
     int pal;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] a player on the split screen: the palette of their view
+    if (D_SplitActive())
+    {
+        if (a11y_weapon_palette && D_SplitPlayerShown(player - players))
+        {
+            pal = STARTSCOURGEPAL + psp->state - (&states[S_MSTAFFATK_2]);
+            SB_SetWeaponPalette(player, pal == STARTSCOURGEPAL + 3 ? 0 : pal);
+        }
+        return;
+    }
+#endif
 
     // [crispy] A11Y
     if (a11y_weapon_palette && player == &players[consoleplayer]) 
@@ -1939,6 +1971,22 @@ void A_CHolyAttack(mobj_t *actor, player_t *player, pspdef_t *psp)
     player->mana[MANA_1] -= WeaponManaUse[player->class][player->readyweapon];
     player->mana[MANA_2] -= WeaponManaUse[player->class][player->readyweapon];
     P_SpawnPlayerMissile(player->mo, MT_HOLY_MISSILE);
+#ifdef __LIBRETRO__
+    // [AYCDoom] a player on the split screen: the palette of their view
+    if (D_SplitActive())
+    {
+        if (D_SplitPlayerShown(player - players))
+        {
+            player->damagecount = 0;
+            player->bonuscount = 0;
+            if (a11y_weapon_palette)
+            {
+                SB_SetWeaponPalette(player, STARTHOLYPAL);
+            }
+        }
+    }
+    else
+#endif
     if (player == &players[consoleplayer])
     {
         player->damagecount = 0;
@@ -1966,6 +2014,19 @@ void A_CHolyAttack(mobj_t *actor, player_t *player, pspdef_t *psp)
 void A_CHolyPalette(mobj_t *actor, player_t *player, pspdef_t *psp)
 {
     int pal;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] a player on the split screen: the palette of their view
+    if (D_SplitActive())
+    {
+        if (a11y_weapon_palette && D_SplitPlayerShown(player - players))
+        {
+            pal = STARTHOLYPAL + psp->state - (&states[S_CHOLYATK_6]);
+            SB_SetWeaponPalette(player, pal == STARTHOLYPAL + 3 ? 0 : pal);
+        }
+        return;
+    }
+#endif
 
     // [crispy] A11Y
     if (a11y_weapon_palette && player == &players[consoleplayer])

@@ -22,6 +22,9 @@
 #include "p_mapformat.h"
 #include "r_local.h"
 #include "a11y.h" // [crispy] A11Y
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#endif
 
 int viewangleoffset;
 
@@ -688,12 +691,53 @@ void R_SetViewSize(int blocks, int detail)
 ==============
 */
 
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] Local multiplayer (lr_ravensplit.c): the view tables can be
+// those of a split screen view, the players' views taking turns at their
+// places on the screen (R_InitBufferAt).
+//
+boolean r_splitview = false;
+int r_viewindex = 0;
+
+// Weapon sprites: their scale (in columns, as pspritescale), its inverse,
+// and the row of the view that their ORIGHEIGHT/2 line is drawn at when
+// looking straight ahead.
+fixed_t pspr_scale;
+fixed_t pspr_iscale;
+int pspr_centery;
+
+// The step through the sky's rows in a split screen view.
+fixed_t r_skyiscale;
+
+// [crispy] free look: how far the view's center moves at a pitch.
+static int R_LookShift(int pitch)
+{
+    if (r_splitview)
+    {
+        // as far as in the full screen view, at the view's projection
+        return (pitch * (1 << crispy->hires)) * 11 / 10
+               * scaledviewwidth_nonwide / NONWIDEWIDTH;
+    }
+
+    return (pitch * (1 << crispy->hires)) *
+           (screenblocks < 11 ? screenblocks : 11) / 10;
+}
+
+static void R_SetViewTables(void);
+
+void R_ExecuteSetViewSize(void)
+{
+    setsizeneeded = false;
+    r_splitview = false;
+#else
 void R_ExecuteSetViewSize(void)
 {
     fixed_t cosadj, dy;
     int i, j, level, startmap;
 
     setsizeneeded = false;
+#endif
 
     if (setblocks == 11)
     {
@@ -721,6 +765,74 @@ void R_ExecuteSetViewSize(void)
 		scaledviewwidth = scaledviewwidth_nonwide;
 	}
     }
+
+#ifdef __LIBRETRO__
+    R_SetViewTables();
+}
+
+//
+// [AYCDoom] R_SetSplitViewSize
+// The view tables of a split screen view, width x height pixels, as in
+// DOOM (d_split.c): a view as wide as the screen has the projection of the
+// full screen view (only shorter); one as tall as the screen, narrower, is
+// seen at the original 90 degrees across; a quarter of the screen is the
+// full screen view made smaller. The weapon interpolation goes on (each
+// view keeps its own, pspr_interp_view[]).
+//
+void R_SetSplitViewSize(int width, int height)
+{
+    const boolean saved_pspr_interp = pspr_interp;
+    const int64_t area = (int64_t) SCREENWIDTH * SCREENHEIGHT;
+    const int64_t part = MAX((int64_t) width * SCREENHEIGHT,
+                             (int64_t) height * SCREENWIDTH);
+    fixed_t s_w, s_h, s_v, s_snap;
+    int nonwide;
+
+    setsizeneeded = false;
+    r_splitview = true;
+
+    nonwide = (int) ((NONWIDEWIDTH * part + area / 2) / area);
+    nonwide = MIN(width, (nonwide + 1) & ~1);
+
+    scaledviewwidth = width;
+    scaledviewwidth_nonwide = nonwide;
+    viewheight = height;
+
+    R_SetViewTables();
+
+    pspr_interp = saved_pspr_interp;
+
+    // Weapon sprites: as large as the view's width and height allow,
+    // standing on its bottom edge; a scale within 2% of a whole or half
+    // size is made that size, for clean pixels.
+    s_w = (fixed_t) ((int64_t) FRACUNIT * scaledviewwidth_nonwide / ORIGWIDTH);
+    s_h = (fixed_t) ((int64_t) FRACUNIT * viewheight / ORIGHEIGHT);
+    s_v = MIN(s_w, s_h);
+    s_snap = (s_v + FRACUNIT / 4) & ~(FRACUNIT / 2 - 1);
+
+    if (s_snap > 0 && abs(s_v - s_snap) < s_v / 50)
+    {
+        s_v = s_snap;
+    }
+
+    pspr_scale = s_v >> detailshift;
+    pspr_iscale = (fixed_t) (((int64_t) FRACUNIT << FRACBITS) / pspr_scale);
+    pspr_centery = viewheight - (int) (((int64_t) (ORIGHEIGHT / 2) * s_v) >> FRACBITS);
+
+    // The sky: at the scale of the view's world, but at least as tall as
+    // in a full screen view of the view's height, so that its top is not
+    // below the view's top.
+    r_skyiscale = MIN((fixed_t) ((int64_t) FRACUNIT * ORIGWIDTH / scaledviewwidth_nonwide),
+                      (fixed_t) ((int64_t) FRACUNIT * ORIGHEIGHT / viewheight));
+
+    R_InitBufferAt(0, 0, scaledviewwidth, viewheight);
+}
+
+static void R_SetViewTables(void)
+{
+    fixed_t cosadj, dy;
+    int i, j, level, startmap;
+#endif
 
     detailshift = setdetail;
     viewwidth = scaledviewwidth >> detailshift;
@@ -757,6 +869,11 @@ void R_ExecuteSetViewSize(void)
 //
     pspritescale = FRACUNIT * viewwidth_nonwide / ORIGWIDTH;
     pspriteiscale = FRACUNIT * ORIGWIDTH / viewwidth_nonwide;
+#ifdef __LIBRETRO__
+    pspr_scale = pspritescale;
+    pspr_iscale = pspriteiscale;
+    pspr_centery = viewheight / 2;
+#endif
 
 //
 // thing clipping
@@ -774,9 +891,14 @@ void R_ExecuteSetViewSize(void)
         const fixed_t num = (viewwidth_nonwide<<detailshift)/2*FRACUNIT;
         for (j = 0; j < LOOKDIRS; j++)
         {
+#ifdef __LIBRETRO__
+        dy = ((i - (viewheight / 2 + R_LookShift(j - LOOKDIRMIN))) << FRACBITS) +
+                FRACUNIT / 2;
+#else
         dy = ((i - (viewheight / 2 + ((j - LOOKDIRMIN) * (1 << crispy->hires)) *
                 (screenblocks < 11 ? screenblocks : 11) / 10)) << FRACBITS) +
                 FRACUNIT / 2;
+#endif
         dy = abs(dy);
         yslopes[j][i] = FixedDiv(num, dy);
         }
@@ -811,10 +933,18 @@ void R_ExecuteSetViewSize(void)
 //
 // draw the border
 //
+#ifdef __LIBRETRO__
+    // [AYCDoom] (a split screen view has none, nor a status bar)
+    if (!r_splitview)
+    {
+#endif
     R_DrawViewBorder();         // erase old menu stuff
 
     // [crispy] Redraw status bar needed for widescreen HUD
     SB_ForceRedraw();
+#ifdef __LIBRETRO__
+    }
+#endif
 
     pspr_interp = false; // [crispy]
 }
@@ -887,7 +1017,12 @@ static inline boolean CheckLocalView(const player_t *player)
     // Don't use localview if a demo is playing.
     !demoplayback &&
     // Don't use localview during a netgame (single-player only).
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local multiplayer game has player 1's mouse here
+    (!netgame || LOCALGAME)
+#else
     !netgame
+#endif
   );
 }
 
@@ -983,8 +1118,12 @@ void R_SetupFrame(player_t * player)
 
     // [crispy] apply new yslope[] whenever "lookdir", "detailshift" or
     // "screenblocks" change
+#ifdef __LIBRETRO__
+    tempCentery = viewheight / 2 + R_LookShift(pitch);
+#else
     tempCentery = viewheight / 2 + (pitch * (1 << crispy->hires)) *
                     (screenblocks < 11 ? screenblocks : 11) / 10;
+#endif
     if (centery != tempCentery)
     {
         centery = tempCentery;

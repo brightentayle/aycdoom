@@ -26,6 +26,7 @@
 #include "p_local.h"
 #ifdef __LIBRETRO__
 #include "lr_skins.h"
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
 #endif
 
 #include "sounds.h"
@@ -158,6 +159,24 @@ static mobj_t *GetSoundListener(void)
     }
 }
 
+#ifdef __LIBRETRO__
+// [AYCDoom] on a split screen, the player a sound comes from, or else the
+// closest player on the screen, hears it (D_SplitListener)
+static mobj_t *GetSoundListenerFor(const mobj_t *origin)
+{
+    mobj_t *const listener = D_SplitListener(origin);
+
+    return listener != NULL ? listener : GetSoundListener();
+}
+
+// The angle the listener faces: the view's, or a split screen player's.
+#define LISTENER_ANGLE(listener) \
+    (D_SplitActive() ? (listener)->angle : viewangle)
+#else
+#define GetSoundListenerFor(origin) GetSoundListener()
+#define LISTENER_ANGLE(listener) viewangle
+#endif
+
 void S_StartSound(void *_origin, int sound_id)
 {
     mobj_t *origin = _origin;
@@ -174,7 +193,7 @@ void S_StartSound(void *_origin, int sound_id)
     static int sndcount = 0;
     int chan;
 
-    listener = GetSoundListener();
+    listener = GetSoundListenerFor(origin);
 
     if (sound_id == 0 || snd_MaxVolume == 0 || (nodrawers && singletics))
         return;
@@ -314,7 +333,7 @@ void S_StartSound(void *_origin, int sound_id)
     {
         angle = R_PointToAngle2(listener->x, listener->y,
                                 origin->x, origin->y);
-        angle = (angle - viewangle) >> 24;
+        angle = (angle - LISTENER_ANGLE(listener)) >> 24;
         sep = angle * 2 - 128;
         if (sep < 64)
             sep = -sep;
@@ -371,7 +390,7 @@ void S_StartSoundAtVolume(void *_origin, int sound_id, int volume)
     mobj_t *listener;
     int i;
 
-    listener = GetSoundListener();
+    listener = GetSoundListenerFor(origin);
 
     if (sound_id == 0 || snd_MaxVolume == 0 || (nodrawers && singletics))
         return;
@@ -547,6 +566,12 @@ void S_UpdateSounds(mobj_t * listener)
                 AmbChan = -1;
             }
         }
+#ifdef __LIBRETRO__
+        if (channel[i].mo != NULL)
+        {
+            listener = GetSoundListenerFor(channel[i].mo);
+        }
+#endif
         if (channel[i].mo == NULL || channel[i].sound_id == 0
          || channel[i].mo == listener || listener == NULL)
         {
@@ -580,7 +605,7 @@ void S_UpdateSounds(mobj_t * listener)
             {
                 angle = R_PointToAngle2(listener->x, listener->y,
                                         channel[i].mo->x, channel[i].mo->y);
-                angle = (angle - viewangle) >> 24;
+                angle = (angle - LISTENER_ANGLE(listener)) >> 24;
                 sep = angle * 2 - 128;
                 if (sep < 64)
                     sep = -sep;

@@ -28,6 +28,9 @@
 #include "p_rejectpad.h"
 #include "s_sound.h"
 #include "p_mapformat.h"
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#endif
 
 void P_SpawnMapThing(mapthing_t * mthing);
 
@@ -64,6 +67,86 @@ byte *rejectmatrix;             // for fast sight rejection
 
 mapthing_t deathmatchstarts[10], *deathmatch_p;
 mapthing_t playerstarts[MAXPLAYERS];
+
+#ifdef __LIBRETRO__
+void P_SpawnPlayer(mapthing_t * mthing);
+
+// [AYCDoom] A spot where a player can stand (no wall or thing there).
+static boolean SpotFree(const mapthing_t *spot)
+{
+    const fixed_t x = spot->x << FRACBITS;
+    const fixed_t y = spot->y << FRACBITS;
+    mobj_t *const mo = P_SpawnMobj(x, y, ONFLOORZ, MT_PLAYER);
+    boolean free;
+
+    mo->flags2 &= ~MF2_PASSMOBJ;
+    free = P_CheckPosition(mo, x, y);
+    P_RemoveMobj(mo);
+
+    return free;
+}
+
+//
+// [AYCDoom] A local co-operative game on a level with fewer player starts
+// than players (a PWAD's): those without one start on a free deathmatch
+// start, or next to player 1, and respawn there (their start from then
+// on).
+//
+static void P_SpawnMissingPlayers(void)
+{
+    static const int offsets[][2] = {
+        { 48, 0 }, { -48, 0 }, { 0, 48 }, { 0, -48 },
+        { 48, 48 }, { -48, 48 }, { 48, -48 }, { -48, -48 },
+    };
+    int i;
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        mapthing_t spot;
+        mapthing_t *s;
+        boolean found = false;
+        unsigned int k;
+
+        if (!playeringame[i] || players[i].mo != NULL)
+        {
+            continue;
+        }
+
+        for (s = deathmatchstarts; s < deathmatch_p && !found; s++)
+        {
+            if (SpotFree(s))
+            {
+                spot = *s;
+                found = true;
+            }
+        }
+
+        if (!found && players[0].mo != NULL)
+        {
+            for (k = 0; k < arrlen(offsets) && !found; k++)
+            {
+                spot = playerstarts[0];
+                spot.x += offsets[k][0];
+                spot.y += offsets[k][1];
+                found = SpotFree(&spot);
+            }
+
+            if (!found)
+            {
+                spot = playerstarts[0];
+                found = true;
+            }
+        }
+
+        if (found)
+        {
+            spot.type = i + 1;
+            playerstarts[i] = spot;
+            P_SpawnPlayer(&spot);
+        }
+    }
+}
+#endif
 boolean playerstartsingame[MAXPLAYERS];
 
 // [crispy] recalculate seg offsets
@@ -906,8 +989,28 @@ void P_SetupLevel(int episode, int map, int playermask, skill_t skill)
     P_InitAmbientSound();
     P_InitMonsters();
     P_OpenWeapons();
+#ifdef __LIBRETRO__
+    // [AYCDoom] no player's body yet (those of the last level are gone):
+    // the players without a start on this level are those left without
+    // one (P_SpawnMissingPlayers)
+    if (LOCALGAME)
+    {
+        for (i = 0; i < MAXPLAYERS; i++)
+        {
+            players[i].mo = NULL;
+        }
+    }
+#endif
     P_LoadThings(lumpnum + ML_THINGS);
     P_CloseWeapons();
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] a level with fewer player starts than local players
+    if (!deathmatch && LOCALGAME)
+    {
+        P_SpawnMissingPlayers();
+    }
+#endif
 
 //
 // if deathmatch, randomly spawn the active players

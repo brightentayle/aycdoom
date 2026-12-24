@@ -23,6 +23,9 @@
 #include "m_random.h"
 #include "p_local.h"
 #include "s_sound.h"
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#endif
 
 void P_PlayerNextArtifact(player_t * player);
 
@@ -416,6 +419,16 @@ void P_DeathThink(player_t * player)
             newtorch = 0;
             newtorchdelta = 0;
         }
+#ifdef __LIBRETRO__
+        // [AYCDoom] the inventory cursor of a local player
+        else if (IS_SPLIT_PLAYER(player))
+        {
+            INV_PLAYER_BEGIN(player);
+            inv_ptr = 0;
+            curpos = 0;
+            INV_PLAYER_END();
+        }
+#endif
         player->playerstate = PST_REBORN;
         // Let the mobj know the player has entered the reborn state.  Some
         // mobjs need to know when it's ok to remove themselves.
@@ -857,8 +870,15 @@ void P_ArtiTele(player_t * player)
 
 void P_PlayerNextArtifact(player_t * player)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] and the inventory cursor of a local player
+    if (player == &players[consoleplayer] || IS_SPLIT_PLAYER(player))
+    {
+        INV_PLAYER_BEGIN(player);
+#else
     if (player == &players[consoleplayer])
     {
+#endif
         inv_ptr--;
         if (inv_ptr < CURPOS_MAX)
         {
@@ -881,6 +901,9 @@ void P_PlayerNextArtifact(player_t * player)
             }
         }
         player->readyArtifact = player->inventory[inv_ptr].type;
+#ifdef __LIBRETRO__
+        INV_PLAYER_END();
+#endif
     }
 }
 
@@ -903,8 +926,15 @@ void P_PlayerRemoveArtifact(player_t * player, int slot)
             player->inventory[i - 1] = player->inventory[i];
         }
         player->inventorySlotNum--;
+#ifdef __LIBRETRO__
+        // [AYCDoom] and the inventory cursor of a local player
+        if (player == &players[consoleplayer] || IS_SPLIT_PLAYER(player))
+        {
+            INV_PLAYER_BEGIN(player);
+#else
         if (player == &players[consoleplayer])
         {                       // Set position markers and get next readyArtifact
+#endif
             if (inv_ptr >= slot) // [crispy] preserve active artifact
             {
                 inv_ptr--;
@@ -926,6 +956,9 @@ void P_PlayerRemoveArtifact(player_t * player, int slot)
                 }
             }
             player->readyArtifact = player->inventory[inv_ptr].type;
+#ifdef __LIBRETRO__
+            INV_PLAYER_END();
+#endif
         }
     }
 }
@@ -952,6 +985,13 @@ void P_PlayerUseArtifact(player_t * player, artitype_t arti)
                     S_StartSound(NULL, sfx_artiuse);
                     ArtifactFlash = 4;
                 }
+#ifdef __LIBRETRO__
+                // [AYCDoom] a player on the split screen hears it too
+                else if (D_SplitPlayerShown(player - players))
+                {
+                    S_StartSound(NULL, sfx_artiuse);
+                }
+#endif
             }
             else
             {                   // Unable to use artifact, advance pointer

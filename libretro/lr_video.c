@@ -255,6 +255,39 @@ static void PaneFor(int palette, uint32_t *color, int *alpha)
             *color = I_MapRGB(0x00, 0xff, 0x00);
             *alpha = 0xff * 125 / 1000;
             break;
+        // Hexen's own panes (as Crispy Hexen's i_video.c): poison, frozen,
+        // the Wraithverge and the Bloodscourge
+        // https://doomwiki.org/wiki/PLAYPAL#Hexen
+        case 14: case 15: case 16: case 17:
+        case 18: case 19: case 20:
+            {
+                static const int alphas[] = { 0x33, 0x4c, 0x66, 0x7f,
+                                              0x99, 0xb2, 0xcc };
+
+                *color = I_MapRGB(0x2c, 0x5c, 0x24);
+                *alpha = alphas[palette - 14];
+            }
+            break;
+        case 21:
+            *color = I_MapRGB(0x00, 0x00, 0xe0);
+            *alpha = 0x80;
+            break;
+        case 22: case 23: case 24:
+            {
+                static const int alphas[] = { 0x7f, 0x6a, 0x34 };
+
+                *color = I_MapRGB(0x82, 0x82, 0x82);
+                *alpha = alphas[palette - 22];
+            }
+            break;
+        case 25: case 26: case 27:
+            {
+                static const int alphas[] = { 0x7f, 0x60, 0x48 };
+
+                *color = I_MapRGB(0x96, 0x6e, 0x00);
+                *alpha = alphas[palette - 25];
+            }
+            break;
         default:
             I_Error("Unknown palette: %d!\n", palette);
             break;
@@ -529,7 +562,8 @@ void I_SetViewPalettes(const i_viewpalette_t *views, int count)
         if (v.x + v.w > SCREENWIDTH) v.w = SCREENWIDTH - v.x;
         if (v.y + v.h > SCREENHEIGHT) v.h = SCREENHEIGHT - v.y;
 
-        if (v.w > 0 && v.h > 0 && v.palette > 0 && v.palette <= 13)
+        // (PLAYPAL's palettes: DOOM's 14, Heretic's 13, Hexen's 28)
+        if (v.w > 0 && v.h > 0 && v.palette > 0 && v.palette <= 27)
         {
             view_palettes[num_view_palettes++] = v;
         }

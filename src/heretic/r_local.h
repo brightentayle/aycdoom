@@ -601,6 +601,17 @@ void R_DrawSpan(void);
 void R_DrawSpanLow(void);
 
 void R_InitBuffer(int width, int height);
+#ifdef __LIBRETRO__
+// [AYCDoom] split screen views (lr_ravensplit.c)
+void R_InitBufferAt(int x, int y, int width, int height);
+void R_SetSplitViewSize(int width, int height);
+extern boolean r_splitview;
+extern int r_viewindex;
+extern fixed_t pspr_scale, pspr_iscale;
+extern int pspr_centery;
+extern fixed_t r_skyiscale;
+extern boolean pspr_interp_view[]; // (LR_MAXSPLITVIEWS)
+#endif
 void R_InitTranslationTables(void);
 
 extern void (*V_DrawSBPatch)(int x, int y, patch_t *patch); // [crispy] for conditional drawing of status bar elements

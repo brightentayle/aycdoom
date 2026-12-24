@@ -8,8 +8,8 @@ Heretic, Hexen and Strife: the WAD that is loaded picks the game (see
 straight to the title screen of the game, or into the game's setup program
 first (`crispy-doom-setup`, `crispy-heretic-setup`...: core option "Boot
 Into Setup"). Up to sixteen
-players can play DOOM on one screen (local multiplayer); network
-multiplayer is not implemented.
+players can play DOOM on one screen (local multiplayer), up to four
+Heretic and up to eight Hexen; network multiplayer is not implemented.
 
 The port lives in `libretro/` and `Makefile.libretro`. The changes it needs in
 the Crispy Doom sources are marked `__LIBRETRO__` and leave the regular Crispy
@@ -446,14 +446,19 @@ While **Shift** (L2) is held:
 | --- | --- |
 | D-Pad left/right | Move through the inventory (left / right) |
 | R2 | Use the selected item |
-| D-Pad up/down | Fly up / down (Heretic and Hexen, with the Wings of Wrath or Wings of Active Flight) |
-| L3 | Stop flying: back to the floor (Heretic and Hexen) |
+| D-Pad up/down | Fly up / down while flying (Heretic and Hexen, with the Wings of Wrath or Wings of Active Flight in use); look up / down otherwise |
+| L3 | Stop flying: back to the floor, the view centered (Heretic and Hexen); center the view when not flying |
 
 Strife has no flying: there, Shift + D-pad up/down and Shift + L3 do
 nothing. The sticks are not shifted: they move, turn and look as always.
 A button keeps what it did when it was pressed until it is let go, whether
 Shift is let go or pressed in between (R2 pressed without Shift keeps
 firing).
+
+In Heretic and Hexen, without mouse look (Input > Permanent Mouse Look
+off), a view looking up or down centers again by itself once the
+player has walked for about two seconds since looking (with the look keys,
+Shift + D-pad up/down or the right stick).
 
 Quick Menu > Controls lists L2 as Shift. Keyboard and mouse: the game's own
 bindings (Crispy Heretic's, Hexen's and Strife's defaults: `[` and `]` for
@@ -497,8 +502,9 @@ player's sprites and sounds in these games too, with Skins > Player 1 Skin:
 * Hexen's class screen shows player 1's skin walking for all three classes,
   unless the skin is Default, in the same place for all three (where the
   Mage's own graphics stand, three pixels to the left, in the middle of the
-  box), and in each class's colors there: the Fighter's gold, the Cleric's
-  and the Mage's blue.
+  box), and in the colors the class has there with the Default skin: the
+  Fighter's gold, the Cleric's red mantle and the Mage's red robe (their
+  player 2 colors, which the game's own graphics of that screen have).
 * The skin's sounds replace the player's pain, death, gibbing and landing
   ("oof") sounds, and in Hexen and Strife the failed-use sound
   (`dsnoway`).
@@ -543,15 +549,74 @@ Ratio Correction, Framerate Limit, Gamma Correction and the accessibility
 options that the game has (see Visuals: accessibility), the Audio options
 Sound Effects, Music and Sample Rate (and Pitch-Shifted Sounds in Heretic
 and Hexen), the Input options for the keyboard, mouse and gamepad sticks,
-Always Run (and Run Centers View in Strife), Player 1 Skin and Vanilla
-Savegame Limit. They apply immediately, as in DOOM. DOOM's Vanilla-Breaking
+Always Run (and Run Centers View in Strife), the Skins of the players
+(players 1 to 4 in Heretic, 1 to 8 in Hexen, player 1 in Strife),
+Multiplayer > 2P Screen Layout (Heretic and Hexen) and Vanilla Savegame
+Limit. They apply immediately, as in DOOM. DOOM's Vanilla-Breaking
 options, Walk Over/Under Monsters among them, are not shown: Heretic and
 Hexen already let the player walk over and under monsters, and so does
 Strife, where things have a height.
 
+### Local multiplayer in Heretic and Hexen
+
+Heretic (up to 4 players) and Hexen (up to 8; 4 in the Hexen demo, as in
+its network games) play local games split in views as DOOM does (see
+Local multiplayer), each player in the game's own player colors (Heretic:
+green, yellow, red, blue; Hexen: those of the class and the player's
+number), skins included. Strife has none (see below).
+
+* A local game starts from Setup's Level Warp (see Setup): Local players
+  and Game mode, **Co-operative** or **Deathmatch**, the network game types
+  of these games. In Hexen, Level Warp's Class is player 1's, and the
+  **Player classes** button opens the classes of players 2 to 8 (by
+  default Cleric, Mage, Fighter, Cleric, Mage, Fighter, Cleric), saved in
+  `crispy-hexen.cfg` as `local_class2` to `local_class8`.
+* The game goes on with its rules for network games: in Hexen a co-op
+  player killed comes back with their keys and weapons, the Wings of Wrath
+  last a while instead of the whole map, and moving to another map of the
+  hub (or the `visit` cheat) takes all the players along. What restarts or
+  skips a level keeps the players; New Game in the main menu starts a
+  single-player game and sets Local players and Game mode back to 1 and
+  Co-operative.
+* Player 1 plays with the keyboard, mouse and gamepad of port 1, players 2
+  to 8 with the gamepads of ports 2 to 8, all with the buttons of these
+  games (see Controls above): Shift (L2) moves through their own inventory,
+  uses their item and flies or looks, Select opens their own automap
+  (zoomed with their previous and next weapon buttons), L3 toggles always
+  run for them alone, Start opens the menu. Cheats typed on the keyboard
+  are player 1's; there is no chat.
+* Each view has its player's weapon and a HUD in its corners: health
+  (Hexen: red below 25) with armor above it (Hexen: the armor class) at the
+  bottom left; at the bottom right the item ready to use with, above it,
+  the ammo of the weapon in hand and the keys (Heretic) or the green and
+  blue mana (Hexen); the frags at the top right in deathmatch; the
+  inventory bar along the bottom while it is open. With five views or
+  more the numbers are the status bar's small ones. Each player has their
+  own messages (Hexen's yellow ones in yellow), crosshair and screen tints:
+  damage and pickups, and in Hexen poison, freezing and the flashes of the
+  Bloodscourge and the Wraithverge.
+* The screen layouts are DOOM's (2P Screen Layout for two players).
+  Sounds are heard from the player nearest to them.
+* Players start on the map's player starts (Hexen: those of the hub's
+  entrance they came by; players 5 to 8 on Hexen's starts 9100 to 9103).
+  On a map with fewer starts than players (a PWAD's), those without one
+  start on a free deathmatch start, or next to player 1, and come back
+  there. In deathmatch, players start and come back on the deathmatch
+  starts, as in the games' network games.
+* Savegames keep the players, in the games' own format. As in the original
+  games the game mode is not saved: a local savegame loads co-operative,
+  or deathmatch when loaded during a local deathmatch.
+* Demos of more than one player (the games' network game demos) play back
+  split the same way.
+
 ### Not supported yet in these games
 
-* Splitscreen (local multiplayer) and the skins of players 2 to 16.
+* Strife: local multiplayer (splitscreen). Strife has no co-operative
+  game of its own (its network games are deathmatch only).
+* Heretic and Hexen: local games of more players than the game's network
+  games had (4 in Heretic, 8 in Hexen, 4 in the Hexen demo), Deathmatch
+  2.0 and 3.0, and DOOM's short messages, waiting players and intermission
+  changes.
 * Recording demos (the games play their own demos on the title screen), and
   Setup's Record a demo, Replay a demo and Time limit.
 * Double-Tap for 180 Turn and Double-Tap Sensitivity, Arrow/D-Pad Turn
@@ -565,7 +630,9 @@ Strife, where things have a height.
 
 ## Local multiplayer (splitscreen)
 
-Up to sixteen players can play on one screen, split in views. Until the game's
+Up to sixteen players can play on one screen, split in views (Heretic and
+Hexen: see [Local multiplayer in Heretic and
+Hexen](#local-multiplayer-in-heretic-and-hexen)). Until the game's
 menus get items of their own for it, a local game is set up and started in
 Setup's Level Warp window (see Setup), with two items of its "Multiplayer"
 section:
@@ -739,8 +806,12 @@ with what still applies in RetroArch:
   In Heretic, Hexen and Strife the window has the game's skills (Hexen's
   are those of the class), its levels (E1M1... in Heretic, MAP01... in
   Hexen and Strife, Strife starting on MAP02 as its new games do) and the
-  monster options; Hexen's also has **Class** (Fighter, Cleric, Mage).
-  There is no Time limit nor Multiplayer section, and the skill starts at
+  monster options; Hexen's also has **Class** (Fighter, Cleric, Mage), the
+  class of player 1. Heretic's and Hexen's have the Multiplayer section
+  (see Local multiplayer in Heretic and Hexen): Local players (1 to 4 in
+  Heretic, 1 to 8 in Hexen), Game mode (Co-operative or Deathmatch) and,
+  in Hexen, **Player classes**, a window with the class of each of players
+  2 to 8. Strife's has none, and none has a Time limit. The skill starts at
   the third one. **Launch Heretic** (Hexen, STRIFE) starts the game at
   that level: Hexen at the map chosen itself (its `-warp` counts in the
   game's own warp numbers), Strife as a new game with nothing kept of the

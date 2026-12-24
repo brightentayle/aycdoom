@@ -232,7 +232,7 @@ static const int player_colors[] = { 225, 240, -1 };
 #elif defined(LR_ENGINE_HEXEN)
 // The Cleric's and the Mage's (blue for player 1), then the Fighter's
 // (gold for player 1). A skin has the Cleric's and Mage's colors in every
-// class (r_things.c), but in the Fighter's box of the class screen.
+// class (r_things.c), but on the class screen (R_SkinClassColors()).
 static const int player_colors[] = { 146, 163, 246, 254, -1 };
 static byte fighter_colors[256];
 #elif defined(LR_ENGINE_STRIFE)
@@ -706,7 +706,14 @@ spritedef_t *R_ThingSprites(const mobj_t *thing)
 #if defined(LR_ENGINE_HEXEN)
 byte *R_SkinClassColors(int pclass)
 {
-    return pclass == PCLASS_FIGHTER ? fighter_colors : NULL;
+    // The Fighter's gold; the Cleric's and the Mage's red, as their
+    // graphics have it there: the translation of their player 2
+    if (pclass == PCLASS_FIGHTER)
+    {
+        return fighter_colors;
+    }
+
+    return translationtables + pclass * (maxplayers - 1) * 256;
 }
 #endif
 

@@ -38,6 +38,9 @@
 #include "deh_main.h" // [crispy] for demo footer
 #include "memio.h"
 #include "p_extsaveg.h" // [crispy] for extended savegame information
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#endif
 
 // Macros
 
@@ -261,6 +264,37 @@ int G_CmdChecksum(ticcmd_t *cmd)
 }
 */
 
+#ifdef __LIBRETRO__
+// [AYCDoom] of any player (local multiplayer: G_BuildLocalTiccmd)
+static boolean WeaponSelectableFor(const player_t *player, weapontype_t weapon)
+{
+    if (weapon == wp_beak)
+    {
+        return false;
+    }
+
+    return player->weaponowned[weapon];
+}
+
+#define WeaponSelectable(weapon) WeaponSelectableFor(player, weapon)
+#define G_NextWeapon(direction) G_NextWeaponFor(&players[consoleplayer], direction)
+
+static int G_NextWeaponFor(const player_t *player, int direction)
+{
+    weapontype_t weapon;
+    int start_i, i;
+
+    // Find index in the table.
+
+    if (player->pendingweapon == wp_nochange)
+    {
+        weapon = player->readyweapon;
+    }
+    else
+    {
+        weapon = player->pendingweapon;
+    }
+#else
 static boolean WeaponSelectable(weapontype_t weapon)
 {
     if (weapon == wp_beak)
@@ -286,6 +320,7 @@ static int G_NextWeapon(int direction)
     {
         weapon = players[consoleplayer].pendingweapon;
     }
+#endif
 
     for (i=0; i<arrlen(weapon_order_table); ++i)
     {
@@ -398,6 +433,50 @@ static double CalcMouseVert(int mousey)
 */
 
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The gamepad's Shift (L2, lr_input.c) gives D-pad up and down
+// and L3 the fly buttons: they fly up, down and back to the floor while the
+// player flies; otherwise D-pad up and down look up and down, as the look
+// keys do (L3 centers the view, as flying back to the floor does).
+static boolean PadLooks(int playernum)
+{
+    return players[playernum].powers[pw_flight] == 0;
+}
+
+// [AYCDoom] Without mouse look, the view centers again once the player has
+// walked for about two seconds since looking up or down (with the look
+// keys, the gamepad's Shift + D-pad, the right stick): look is the look of
+// the ticcmd, moving whether it moves the player, mouselook whether the
+// player has mouse look (Permanent Mouse Look: for the local players after
+// player 1 too, who look with their right stick).
+#define LOOKSPRING_TICS (2 * TICRATE)
+
+static int LookSpring(int playernum, int look, boolean moving,
+                      boolean mouselook)
+{
+    static int walktics[MAXPLAYERS];
+    int *const tics = &walktics[playernum];
+
+    if (mouselook || look != 0 || demoplayback
+     || players[playernum].lookdir == 0 || players[playernum].centering)
+    {
+        *tics = 0;
+    }
+    else if (moving)
+    {
+        *tics += ticdup;
+
+        if (*tics >= LOOKSPRING_TICS)
+        {
+            *tics = 0;
+            return TOCENTER;
+        }
+    }
+
+    return look;
+}
+#endif
+
 void G_BuildTiccmd(ticcmd_t *cmd, int maketic)
 {
     int i;
@@ -408,6 +487,9 @@ void G_BuildTiccmd(ticcmd_t *cmd, int maketic)
     int forward, side;
     int look, arti;
     int flyheight;
+#ifdef __LIBRETRO__
+    boolean padlookup, padlookdown;
+#endif
 
     static unsigned int mbmlookctrl = 0; // [crispy]
     static unsigned int kbdlookctrl = 0; // [crispy]
@@ -452,7 +534,15 @@ void G_BuildTiccmd(ticcmd_t *cmd, int maketic)
     else
         tspeed = speed;
 
-    if (gamekeydown[key_lookdown] || gamekeydown[key_lookup])
+#ifdef __LIBRETRO__
+    padlookup = PadLooks(consoleplayer) && joybuttons[joybflyup];
+    padlookdown = PadLooks(consoleplayer) && joybuttons[joybflydown];
+#endif
+    if (gamekeydown[key_lookdown] || gamekeydown[key_lookup]
+#ifdef __LIBRETRO__
+     || padlookup || padlookdown
+#endif
+       )
     {
         lookheld += ticdup;
     }
@@ -605,12 +695,12 @@ void G_BuildTiccmd(ticcmd_t *cmd, int maketic)
     // [crispy] Keyboard lookspring
     if (crispy->freelook_hh == FREELOOK_HH_SPRING)
     {
-        if (gamekeydown[key_lookup])
+        if (gamekeydown[key_lookup] || padlookup)
         {
             look = lspeed;
             kbdlookctrl += ticdup;
         }
-        else if (gamekeydown[key_lookdown])
+        else if (gamekeydown[key_lookdown] || padlookdown)
         {
             look = -lspeed;
             kbdlookctrl += ticdup;
@@ -644,11 +734,11 @@ void G_BuildTiccmd(ticcmd_t *cmd, int maketic)
     }
     else
     {
-        if (gamekeydown[key_lookup])
+        if (gamekeydown[key_lookup] || padlookup)
         {
             look = lspeed;
         }
-        if (gamekeydown[key_lookdown])
+        if (gamekeydown[key_lookdown] || padlookdown)
         {
             look = -lspeed;
         }
@@ -680,11 +770,19 @@ void G_BuildTiccmd(ticcmd_t *cmd, int maketic)
     // haleyjd: removed externdriver crap
     
     // Fly up/down/drop keys
-    if (gamekeydown[key_flyup] || joybuttons[joybflyup])
+    if (gamekeydown[key_flyup] || (joybuttons[joybflyup]
+#ifdef __LIBRETRO__
+                                  && !PadLooks(consoleplayer)
+#endif
+                                 ))
     {
         flyheight = 5;          // note that the actual flyheight will be twice this
     }
-    if (gamekeydown[key_flydown] || joybuttons[joybflydown])
+    if (gamekeydown[key_flydown] || (joybuttons[joybflydown]
+#ifdef __LIBRETRO__
+                                  && !PadLooks(consoleplayer)
+#endif
+                                 ))
     {
         flyheight = -5;
     }
@@ -980,6 +1078,19 @@ void G_BuildTiccmd(ticcmd_t *cmd, int maketic)
     localview.rawangle = 0.0;
     prevcarry = carry;
 
+#ifdef __LIBRETRO__
+    if (cmd->lookdir == 0)
+    {
+        look = LookSpring(consoleplayer, look,
+                          cmd->forwardmove != 0 || cmd->sidemove != 0,
+                          crispy->mouselook);
+    }
+    else
+    {
+        LookSpring(consoleplayer, TOCENTER, false, crispy->mouselook);
+    }
+#endif
+
     if (players[consoleplayer].playerstate == PST_LIVE)
     {
         if (look < 0)
@@ -1043,6 +1154,493 @@ void G_BuildTiccmd(ticcmd_t *cmd, int maketic)
 }
 
 
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] Local multiplayer (lr_ravensplit.h)
+//
+
+int local_players = 1;
+int local_gamemode = 0;
+int localplayers = 1;
+
+// The game that starts next keeps the players of the game in progress
+// (restarting the level, the next level, the warp cheat), unless it is
+// started from the main menu (G_DeferedInitNewGame).
+static boolean newgame_keepplayers;
+
+// The inventory bar of each local player after player 1: open, and the
+// tics it stays open (as inventory and inventoryTics are player 1's).
+static boolean local_inventory[MAXPLAYERS];
+static int local_inventorytics[MAXPLAYERS];
+
+boolean G_InventoryOpen(int playernum)
+{
+    if (playernum == consoleplayer)
+    {
+        return inventory;
+    }
+
+    return playernum >= 0 && playernum < MAXPLAYERS
+        && local_inventory[playernum];
+}
+
+// The inventory cursor of a local player after player 1 moves (direction
+// -1: left, 1: right), as InventoryMoveLeft() and InventoryMoveRight()
+// move player 1's: the first press opens the bar.
+static void LocalInventoryMove(int playernum, int direction)
+{
+    player_t *const plr = &players[playernum];
+
+    local_inventorytics[playernum] = 5 * 35;
+
+    if (!local_inventory[playernum])
+    {
+        local_inventory[playernum] = true;
+        return;
+    }
+
+    INV_PLAYER_BEGIN(plr);
+
+    if (direction < 0)
+    {
+        inv_ptr--;
+        if (inv_ptr < 0)
+        {
+            inv_ptr = 0;
+        }
+        else
+        {
+            curpos--;
+            if (curpos < 0)
+            {
+                curpos = 0;
+            }
+        }
+    }
+    else
+    {
+        inv_ptr++;
+        if (inv_ptr >= plr->inventorySlotNum)
+        {
+            inv_ptr--;
+            if (inv_ptr < 0)
+            {
+                inv_ptr = 0;
+            }
+        }
+        else
+        {
+            curpos++;
+            if (curpos > CURPOS_MAX)
+            {
+                curpos = CURPOS_MAX;
+            }
+        }
+    }
+
+    INV_PLAYER_END();
+}
+
+// The inventory bars of the local players after player 1 close after a
+// while, as player 1's does (G_Ticker).
+static void LocalInventoryTicker(void)
+{
+    int i;
+
+    for (i = 1; i < localplayers && i < MAXPLAYERS; i++)
+    {
+        if (local_inventory[i] && !(--local_inventorytics[i]))
+        {
+            player_t *const plr = &players[i];
+
+            INV_PLAYER_BEGIN(plr);
+            plr->readyArtifact = plr->inventory[inv_ptr].type;
+            INV_PLAYER_END();
+            local_inventory[i] = false;
+        }
+    }
+}
+
+//
+// [AYCDoom] G_BuildLocalTiccmd
+// The ticcmd of a local player after player 1, from the gamepad of its
+// port: what G_BuildTiccmd() does with player 1's gamepad (analog moving,
+// turning and looking, always run, weapon cycling, the inventory, flying).
+//
+void G_BuildLocalTiccmd(ticcmd_t *cmd, int maketic, int playernum)
+{
+    static boolean autorun[MAXLOCALPLAYERS];
+    static boolean autorun_set[MAXLOCALPLAYERS];
+    static unsigned int lookctrl[MAXLOCALPLAYERS];
+    static int turnheld_local[MAXLOCALPLAYERS];
+    static int lookheld_local[MAXLOCALPLAYERS];
+    player_t *player;
+    localpad_t *pad;
+    unsigned int pressed;
+    boolean turnleft, turnright, lookup, lookdown, strafe;
+    int speed, tspeed, lspeed;
+    int angle = 0;
+    int forward = 0;
+    int side = 0;
+    int look = 0;
+    int flyheight = 0;
+    fixed_t value;
+
+    memset(cmd, 0, sizeof(*cmd));
+
+    if (playernum <= 0 || playernum >= MAXLOCALPLAYERS)
+    {
+        return;
+    }
+
+    player = &players[playernum];
+    pad = &localpads[playernum];
+    pressed = pad->pressed;
+    pad->pressed = 0;
+
+    // Not playing (single player, demos): an empty ticcmd.
+    if (playernum >= localplayers || !playeringame[playernum])
+    {
+        autorun_set[playernum] = false;
+        local_inventory[playernum] = false;
+        return;
+    }
+
+    cmd->consistancy = consistancy[playernum][maketic % BACKUPTICS];
+
+    // Always run: the setting of the game, then the player's own.
+    if (!autorun_set[playernum])
+    {
+        autorun[playernum] = key_speed >= NUMKEYS || joybspeed >= MAX_JOY_BUTTONS;
+        autorun_set[playernum] = true;
+    }
+
+    if (pressed & LP_AUTORUN)
+    {
+        autorun[playernum] = !autorun[playernum];
+        P_SetMessage(player, autorun[playernum] ? "ALWAYS RUN ON"
+                                                : "ALWAYS RUN OFF", false);
+        S_StartSound(NULL, sfx_switch);
+    }
+
+    if ((pressed & LP_AUTOMAP) && gamestate == GS_LEVEL && !MenuActive)
+    {
+        D_SplitToggleAutomap(playernum);
+    }
+
+    strafe = (pad->held & LP_STRAFE) != 0;
+    speed = autorun[playernum];
+    turnleft = (pad->held & LP_TURNLEFT) != 0;
+    turnright = (pad->held & LP_TURNRIGHT) != 0;
+
+    // Shift + D-pad up and down: flying up and down while the player
+    // flies, else looking up and down (PadLooks).
+    lookup = PadLooks(playernum) && (pad->held & LP_FLYUP);
+    lookdown = PadLooks(playernum) && (pad->held & LP_FLYDOWN);
+
+    // The D-pad turns as player 1's turn keys do: slowly at first.
+    if (turnleft || turnright)
+    {
+        turnheld_local[playernum] += ticdup;
+    }
+    else
+    {
+        turnheld_local[playernum] = 0;
+    }
+
+    tspeed = (turnheld_local[playernum] < SLOWTURNTICS) ? 2 : speed;
+
+    if (lookup || lookdown)
+    {
+        lookheld_local[playernum] += ticdup;
+    }
+    else
+    {
+        lookheld_local[playernum] = 0;
+    }
+
+    lspeed = (lookheld_local[playernum] < SLOWTURNTICS) ? 1 : 2;
+
+    // Turning (or strafing with the strafe button held).
+    value = pad->turn;
+
+    if (strafe)
+    {
+        if (turnright)
+        {
+            side += sidemove[speed];
+        }
+
+        if (turnleft)
+        {
+            side -= sidemove[speed];
+        }
+
+        if (value)
+        {
+            value = value * joystick_move_sensitivity / 10;
+            value = BETWEEN(-FRACUNIT, FRACUNIT, value);
+            side += FixedMul(sidemove[speed], value);
+        }
+    }
+    else
+    {
+        if (turnright)
+        {
+            angle -= angleturn[tspeed];
+        }
+
+        if (turnleft)
+        {
+            angle += angleturn[tspeed];
+        }
+
+        if (value)
+        {
+            // Cubic response curve, as for player 1.
+            value = FixedMul(FixedMul(value, value), value);
+            value = value * joystick_turn_sensitivity / 10;
+            angle -= FixedMul(angleturn[1], value);
+        }
+    }
+
+    // Moving and strafing.
+    value = pad->move;
+
+    if (value)
+    {
+        value = value * joystick_move_sensitivity / 10;
+        value = BETWEEN(-FRACUNIT, FRACUNIT, value);
+        forward -= FixedMul(forwardmove[speed], value);
+    }
+
+    value = pad->strafe;
+
+    if (value)
+    {
+        value = value * joystick_move_sensitivity / 10;
+        value = BETWEEN(-FRACUNIT, FRACUNIT, value);
+        side += FixedMul(sidemove[speed], value);
+    }
+
+    // Looking up and down (Shift + D-pad, the right stick), centering the
+    // view; with Free Look on Spring, the view centers when they are let go.
+    value = pad->look;
+
+    if (lookup)
+    {
+        look = lspeed;
+    }
+    else if (lookdown)
+    {
+        look = -lspeed;
+    }
+    else if (value && joystick_look_sensitivity)
+    {
+        value = value * joystick_look_sensitivity / 10;
+        value = BETWEEN(-FRACUNIT, FRACUNIT, value);
+        look = -FixedMul(2, value);
+    }
+
+    if (crispy->freelook_hh == FREELOOK_HH_SPRING)
+    {
+        if (look)
+        {
+            lookctrl[playernum] += ticdup;
+        }
+        else if (lookctrl[playernum])
+        {
+            look = TOCENTER;
+            lookctrl[playernum] = 0;
+        }
+    }
+
+    // Flying up and down, back to the floor (Shift + L3, which centers the
+    // view too).
+    if (!PadLooks(playernum))
+    {
+        if (pad->held & LP_FLYUP)
+        {
+            flyheight = 5;
+        }
+
+        if (pad->held & LP_FLYDOWN)
+        {
+            flyheight = -5;
+        }
+    }
+
+    if (pad->held & LP_FLYCENTER)
+    {
+        flyheight = TOCENTER;
+        look = TOCENTER;
+    }
+
+    // The inventory: Shift + D-pad left and right move through it, Shift
+    // + R2 uses the item (or chooses it, with the bar open).
+    if (pressed & LP_INVLEFT)
+    {
+        LocalInventoryMove(playernum, -1);
+    }
+
+    if (pressed & LP_INVRIGHT)
+    {
+        LocalInventoryMove(playernum, 1);
+    }
+
+    if (pressed & LP_USEARTIFACT)
+    {
+        INV_PLAYER_BEGIN(player);
+
+        if (local_inventory[playernum])
+        {
+            player->readyArtifact = player->inventory[inv_ptr].type;
+            local_inventory[playernum] = false;
+            cmd->arti = 0;
+        }
+        else
+        {
+            cmd->arti = player->inventory[inv_ptr].type;
+        }
+
+        INV_PLAYER_END();
+    }
+
+    if (pad->held & LP_FIRE)
+    {
+        cmd->buttons |= BT_ATTACK;
+    }
+
+    if (pad->held & LP_USE)
+    {
+        cmd->buttons |= BT_USE;
+    }
+
+    // Weapon cycling (not as a chicken); with the player's automap open,
+    // the same buttons zoom it out and in while held.
+    if (D_SplitAutomapOpen(playernum))
+    {
+        AM_SplitZoom(playernum, (pad->held & LP_NEXTWEAPON) ? 1
+                              : (pad->held & LP_PREVWEAPON) ? -1 : 0);
+    }
+    else if (gamestate == GS_LEVEL && player->mo != NULL
+          && player->chickenTics == 0
+          && (pressed & (LP_PREVWEAPON | LP_NEXTWEAPON)))
+    {
+        const int direction = (pressed & LP_NEXTWEAPON) ? 1 : -1;
+
+        cmd->buttons |= BT_CHANGE;
+        cmd->buttons |= G_NextWeaponFor(player, direction) << BT_WEAPONSHIFT;
+    }
+
+    forward = BETWEEN(-MAXPLMOVE, MAXPLMOVE, forward);
+    side = BETWEEN(-MAXPLMOVE, MAXPLMOVE, side);
+
+    cmd->forwardmove += forward;
+    cmd->sidemove += side;
+    cmd->angleturn = angle;
+
+    // Without mouse look, the view centers again after a walk.
+    look = LookSpring(playernum, look, forward != 0 || side != 0,
+                      crispy->mouselook);
+
+    // The look and fly deltas, in the lower and upper 4 bits of lookfly.
+    if (player->playerstate == PST_LIVE)
+    {
+        if (look < 0)
+        {
+            look += 16;
+        }
+        cmd->lookfly = look;
+    }
+
+    if (flyheight < 0)
+    {
+        flyheight += 16;
+    }
+
+    cmd->lookfly |= flyheight << 4;
+
+    if (lowres_turn)
+    {
+        cmd->angleturn = shortticfix ? (cmd->angleturn + 128) & 0xff00
+                                     : cmd->angleturn & 0xff00;
+    }
+}
+
+//
+// [AYCDoom] G_SetLocalPlayers
+// The players of a new game: one, or a local multiplayer game with the
+// given game mode (the deathmatch value).
+//
+static void G_PrintLocalPlayers(void)
+{
+    if (LOCALGAME)
+    {
+        printf("Local game: %d players, %s\n", localplayers,
+               deathmatch ? "deathmatch" : "co-operative");
+    }
+}
+
+static void G_ClearLocalPlayers(void)
+{
+    memset(local_inventory, 0, sizeof(local_inventory));
+    memset(inv_ptrs, 0, sizeof(inv_ptrs));
+    memset(curposes, 0, sizeof(curposes));
+}
+
+void G_SetLocalPlayers(int numplayers, int gamemode)
+{
+    int i;
+
+    localplayers = BETWEEN(1, MAXLOCALPLAYERS, numplayers);
+    netgame = LOCALGAME;
+    deathmatch = netgame ? BETWEEN(0, 1, gamemode) : 0;
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        playeringame[i] = i < localplayers;
+    }
+
+    consoleplayer = displayplayer = 0;
+    G_ClearLocalPlayers();
+    G_PrintLocalPlayers();
+}
+
+// The players of a loaded game: those of the savegame.
+static void G_SetLocalPlayersFromSave(void)
+{
+    int numplayers = 1;
+
+    while (numplayers < MAXLOCALPLAYERS && playeringame[numplayers])
+    {
+        numplayers++;
+    }
+
+    localplayers = numplayers;
+    netgame = LOCALGAME;
+
+    if (!netgame)
+    {
+        deathmatch = 0;
+    }
+
+    consoleplayer = displayplayer = 0;
+    G_ClearLocalPlayers();
+    G_PrintLocalPlayers();
+}
+
+// A new game started from the main menu: single player, and Setup's
+// Local players and Game mode go back to 1 and Co-operative.
+void G_DeferedInitNewGame(skill_t skill, int episode, int map)
+{
+    G_DeferedInitNew(skill, episode, map);
+    newgame_keepplayers = false;
+    local_players = 1;
+    local_gamemode = 0;
+}
+#endif
+
 /*
 ==============
 =
@@ -1081,7 +1679,15 @@ void G_DoLoadLevel(void)
     {
         if (crispy->singleplayer)
         {
+#ifdef __LIBRETRO__
+            // [AYCDoom] each player of a local multiplayer game
+            for (i = 0; i < localplayers; i++)
+            {
+                G_PlayerReborn(i);
+            }
+#else
             G_PlayerReborn(0);
+#endif
         }
         else if (demoplayback && !singledemo)
         {
@@ -1100,6 +1706,9 @@ void G_DoLoadLevel(void)
     P_SetupLevel(gameepisode, gamemap, 0, gameskill);
     displayplayer = consoleplayer;      // view the guy you are playing
     gameaction = ga_nothing;
+#ifdef __LIBRETRO__
+    D_SplitStart(); // [AYCDoom] the palettes of the local players
+#endif
     Z_CheckHeap();
 
 //
@@ -1496,7 +2105,12 @@ void G_Ticker(void)
     while (gameaction != ga_nothing)
     {
         // [crispy] check if we are in the demo reel
+#ifdef __LIBRETRO__
+        // [AYCDoom] a local multiplayer game has no network to keep in sync
+        CheckCrispySingleplayer(!demorecording && gameaction != ga_playdemo && (!netgame || LOCALGAME));
+#else
         CheckCrispySingleplayer(!demorecording && gameaction != ga_playdemo && !netgame);
+#endif
         switch (gameaction)
         {
             case ga_loadlevel:
@@ -1574,6 +2188,9 @@ void G_Ticker(void)
             if (netgame && !netdemo && !(gametic % ticdup))
             {
                 if (gametic > BACKUPTICS
+#ifdef __LIBRETRO__
+                    && !LOCALGAME
+#endif
                     && consistancy[i][buf] != cmd->consistancy)
                 {
                     I_Error("consistency failure (%i should be %i)",
@@ -1640,6 +2257,13 @@ void G_Ticker(void)
         inventory = false;
         cmd->arti = 0;
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] and those of the other local players
+    if (gamestate == GS_LEVEL && !paused)
+    {
+        LocalInventoryTicker();
+    }
+#endif
 
     oldleveltime = leveltime; // [crispy] Track if game is running
 
@@ -1656,6 +2280,9 @@ void G_Ticker(void)
             SB_Ticker();
             AM_Ticker();
             CT_Ticker();
+#ifdef __LIBRETRO__
+            D_SplitTicker(); // [AYCDoom] the palettes of the local players
+#endif
             break;
         case GS_INTERMISSION:
             IN_Ticker();
@@ -1813,6 +2440,17 @@ void G_PlayerReborn(int player)
         inv_ptr = 0;            // reset the inventory pointer
         curpos = 0;
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] the inventory cursor of a local player
+    else if (IS_SPLIT_PLAYER(p))
+    {
+        INV_PLAYER_BEGIN(p);
+        inv_ptr = 0;
+        curpos = 0;
+        INV_PLAYER_END();
+        local_inventory[player] = false;
+    }
+#endif
 }
 
 /*
@@ -2184,6 +2822,10 @@ void G_DoLoadGame(void)
     {
         playeringame[i] = SV_ReadByte();
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local multiplayer game goes on with its players
+    G_SetLocalPlayersFromSave();
+#endif
     // Load a base level
     G_InitNew(gameskill, gameepisode, gamemap);
 
@@ -2201,6 +2843,12 @@ void G_DoLoadGame(void)
     P_RestoreTargets();
 
     // [crispy] point to active artifact after load
+#ifdef __LIBRETRO__
+    // [AYCDoom] of each local player
+    for (p = players; p < players + localplayers; p++)
+    {
+    INV_PLAYER_BEGIN(p);
+#endif
     for (i = 0; i < p->inventorySlotNum; i++)
     {
         if (p->inventory[i].type == p->readyArtifact)
@@ -2210,6 +2858,10 @@ void G_DoLoadGame(void)
             break;
         }
     }
+#ifdef __LIBRETRO__
+    INV_PLAYER_END();
+    }
+#endif
 
     if (SV_ReadByte() != SAVE_GAME_TERMINATOR)
     {                           // Missing savegame termination marker
@@ -2242,6 +2894,9 @@ void G_DeferedInitNew(skill_t skill, int episode, int map)
     d_episode = episode;
     d_map = map;
     gameaction = ga_newgame;
+#ifdef __LIBRETRO__
+    newgame_keepplayers = true;
+#endif
 
     // [crispy] if a new game is started during demo recording, start a new demo
     if (demorecording)
@@ -2254,6 +2909,18 @@ void G_DeferedInitNew(skill_t skill, int episode, int map)
 
 void G_DoNewGame(void)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] restarting the level, the next level and the warp cheat
+    // keep the players of the game in progress; any other new game is
+    // single player (a local multiplayer game starts from Setup's Level
+    // Warp)
+    if (!(newgame_keepplayers && usergame && !demoplayback))
+    {
+        G_SetLocalPlayers(1, 0);
+    }
+
+    newgame_keepplayers = false;
+#endif
     G_InitNew(d_skill, d_episode, d_map);
     gameaction = ga_nothing;
 }
@@ -2642,6 +3309,11 @@ void G_DoPlayDemo(void)
     }
     CheckCrispySingleplayer(false);
     crispy->fast = false;
+    // [AYCDoom] no local multiplayer game: the demo's players (a network
+    // game if it has more than one), no deathmatch (demos do not say)
+    localplayers = 1;
+    netgame = false;
+    deathmatch = 0;
     respawnparm = false;
     nomonsters = false;
     longtics = false;

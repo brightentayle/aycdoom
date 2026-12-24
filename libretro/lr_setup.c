@@ -106,14 +106,27 @@ void SetPlayerNameDefault(void)
 //
 // [AYCDoom] Local multiplayer (Level Warp): the players sharing the screen
 // and the game mode of a game started there, setup's copies of the game's
-// local_players and local_gamemode (see src/doom/d_split.h). A new game
-// started from the game's main menu sets them back to 1 and Co-operative.
+// local_players and local_gamemode (see src/doom/d_split.h and
+// libretro/lr_ravensplit.h). A new game started from the game's main menu
+// sets them back to 1 and Co-operative. DOOM has up to 16 players and four
+// game modes; Heretic 4 and Hexen 8 players, co-operative or deathmatch.
 //
 
-#define SETUP_MAX_LOCAL_PLAYERS 16
+#define SETUP_MAX_LOCAL_PLAYERS \
+    (gamemission == heretic ? 4 : gamemission == hexen ? 8 : 16)
+#define SETUP_LOCAL_GAMEMODES \
+    (gamemission == doom ? (int) arrlen(local_gamemodes) : 2)
 
 static int setup_local_players = 1;
 static int setup_local_gamemode = 0;
+
+// Hexen: the classes of players 2 to 8 (setup's copies of the game's
+// local_class2 to local_class8; player 1's is the Class item), by default
+// Cleric, Mage, Fighter, Cleric... after player 1's Fighter.
+#define SETUP_HEXEN_PLAYERS 8
+static int setup_local_classes[SETUP_HEXEN_PLAYERS - 1] = { 1, 2, 0, 1, 2, 0, 1 };
+
+static const char *character_classes[] = { "Fighter", "Cleric", "Mage" };
 
 // The game modes of a network game (multiplayer.c).
 static const char *local_gamemodes[] =
@@ -121,8 +134,38 @@ static const char *local_gamemodes[] =
     "Co-operative", "Deathmatch", "Deathmatch 2.0", "Deathmatch 3.0",
 };
 
+// Hexen's "Player classes" window: a class for each of players 2 to 8.
+static void PlayerClassesWindow(TXT_UNCAST_ARG(widget), void *user_data)
+{
+    txt_window_t *window;
+    char label[16];
+    int i;
+
+    window = TXT_NewWindow("Player Classes");
+    TXT_SetTableColumns(window, 2);
+    TXT_SetColumnWidths(window, 10, 8);
+
+    for (i = 0; i < SETUP_HEXEN_PLAYERS - 1; i++)
+    {
+        if (setup_local_classes[i] < 0
+         || setup_local_classes[i] >= (int) arrlen(character_classes))
+        {
+            setup_local_classes[i] = 0;
+        }
+
+        M_snprintf(label, sizeof(label), "Player %d", i + 2);
+        TXT_AddWidgets(window,
+                       TXT_NewLabel(label),
+                       TXT_NewDropdownList(&setup_local_classes[i],
+                                           character_classes,
+                                           arrlen(character_classes)),
+                       NULL);
+    }
+}
+
 // The "Local players" (a number field, a spin control) and
-// "Game mode" items of the Level Warp window.
+// "Game mode" items of the Level Warp window (Hexen: and the classes of
+// players 2 to 8).
 static void AddLocalMultiplayer(txt_window_t *window)
 {
     if (setup_local_players < 1 || setup_local_players > SETUP_MAX_LOCAL_PLAYERS)
@@ -131,7 +174,7 @@ static void AddLocalMultiplayer(txt_window_t *window)
     }
 
     if (setup_local_gamemode < 0
-     || setup_local_gamemode >= (int) arrlen(local_gamemodes))
+     || setup_local_gamemode >= SETUP_LOCAL_GAMEMODES)
     {
         setup_local_gamemode = 0;
     }
@@ -146,8 +189,17 @@ static void AddLocalMultiplayer(txt_window_t *window)
                                    NULL),
                    TXT_NewLabel("Game mode"),
                    TXT_NewDropdownList(&setup_local_gamemode, local_gamemodes,
-                                       arrlen(local_gamemodes)),
+                                       SETUP_LOCAL_GAMEMODES),
                    NULL);
+
+    if (gamemission == hexen)
+    {
+        TXT_AddWidgets(window,
+                       TXT_NewButton2("Player classes", PlayerClassesWindow,
+                                      NULL),
+                       TXT_TABLE_OVERFLOW_RIGHT,
+                       NULL);
+    }
 }
 
 void BindMultiplayerVariables(void)
@@ -158,6 +210,16 @@ void BindMultiplayerVariables(void)
     M_BindStringVariable("player_name", &net_player_name);
     M_BindIntVariable("local_players", &setup_local_players);
     M_BindIntVariable("local_gamemode", &setup_local_gamemode);
+
+    // (Hexen's alone: saved in its own configuration file only)
+    if (gamemission == hexen)
+    {
+        for (i = 0; i < SETUP_HEXEN_PLAYERS - 1; i++)
+        {
+            M_snprintf(buf, sizeof(buf), "local_class%i", i + 2);
+            M_BindIntVariable(buf, &setup_local_classes[i]);
+        }
+    }
 
     for (i = 0; i < 10; ++i)
     {
@@ -215,8 +277,6 @@ static const char *strife_skills[] =
 {
     "Training", "Rookie", "Veteran", "Elite", "Bloodbath"
 };
-
-static const char *character_classes[] = { "Fighter", "Cleric", "Mage" };
 
 static char content_game[16] = "doom";
 static char *content_iwad, *content_pwad;
@@ -686,7 +746,9 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
 
     AddMonsterOptions(window);
 
-    if (gamemission == doom)
+    // Local multiplayer: DOOM's, Heretic's and Hexen's (Strife has no
+    // co-operative game).
+    if (gamemission == doom || gamemission == heretic || gamemission == hexen)
     {
         AddLocalMultiplayer(window);
     }

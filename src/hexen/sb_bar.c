@@ -30,6 +30,9 @@
 #include "am_map.h"
 #include "a11y.h" // [crispy] A11Y
 #include "v_trans.h" // [crispy] dp_translation
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#endif
 
 
 // TYPES -------------------------------------------------------------------
@@ -100,8 +103,14 @@ static byte *R_CrosshairColor(void);
 
 boolean DebugSound;             // Debug flag for displaying sound info
 boolean inventory;
+#ifdef __LIBRETRO__
+int inv_ptrs[MAXPLAYERS];
+int curposes[MAXPLAYERS];
+int inv_player = -1;
+#else
 int curpos;
 int inv_ptr;
+#endif
 int ArtifactFlash;
 
 // [crispy] for widescreen status bar background
@@ -1106,6 +1115,13 @@ void SB_PaletteFlash(boolean forceChange)
         {
             palette = 0;
         }
+#ifdef __LIBRETRO__
+        // [AYCDoom] split screen: each view has its own (D_SplitDrawer)
+        else if (D_SplitActive())
+        {
+            palette = 0;
+        }
+#endif
         else if (CPlayer->poisoncount)
         {
             palette = 0;
@@ -1964,7 +1980,12 @@ static boolean HandleCheats(byte key)
     {                           // Can't cheat in nightmare mode
         return (false);
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local multiplayer game has the cheats of a single player game
+    else if (netgame && !LOCALGAME)
+#else
     else if (netgame)
+#endif
     {                           // change CD track is the only cheat available in deathmatch
         eat = false;
         if (cdmusic)
@@ -2514,3 +2535,314 @@ static void HU_DrawCrosshair (void)
             patch);
     dp_translation = NULL;
 }
+
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] Local multiplayer (lr_ravensplit.c): the palette and the HUD
+// of each player's split screen view.
+//
+
+// The palette the Bloodscourge or the Wraithverge gives each player's view
+// while it fires (p_pspr.c), until another palette takes over.
+static int weaponpalette[MAXPLAYERS];
+
+void SB_SetWeaponPalette(const player_t *player, int palette)
+{
+    const int playernum = player - players;
+
+    if (playernum >= 0 && playernum < MAXPLAYERS)
+    {
+        weaponpalette[playernum] = palette;
+    }
+}
+
+// The palette of a player's view (poison, damage, item pickups, ice, the
+// weapons'), as SB_PaletteFlash works it out for player 1.
+int SB_PlayerPalette(const player_t *player)
+{
+    const int playernum = player - players;
+    int palette;
+
+    if (!a11y_palette_changes)
+    {
+        palette = 0;
+    }
+    else if (player->poisoncount)
+    {
+        palette = (player->poisoncount + 7) >> 3;
+        if (palette >= NUMPOISONPALS)
+        {
+            palette = NUMPOISONPALS - 1;
+        }
+        palette += STARTPOISONPALS;
+    }
+    else if (player->damagecount)
+    {
+        palette = (player->damagecount + 7) >> 3;
+        if (palette >= NUMREDPALS)
+        {
+            palette = NUMREDPALS - 1;
+        }
+        palette += STARTREDPALS;
+    }
+    else if (player->bonuscount)
+    {
+        palette = (player->bonuscount + 7) >> 3;
+        if (palette >= NUMBONUSPALS)
+        {
+            palette = NUMBONUSPALS - 1;
+        }
+        palette += STARTBONUSPALS;
+    }
+    else if (player->mo != NULL && (player->mo->flags2 & MF2_ICEDAMAGE))
+    {                           // Frozen player
+        palette = STARTICEPAL;
+    }
+    else
+    {
+        palette = 0;
+    }
+
+    if (playernum < 0 || playernum >= MAXPLAYERS)
+    {
+        return palette;
+    }
+
+    // The weapon's palette stays on until another one shows.
+    if (palette != 0)
+    {
+        weaponpalette[playernum] = 0;
+        return palette;
+    }
+
+    return weaponpalette[playernum];
+}
+
+// A number, its last digit ending at xright (digits step pixels apart, as
+// in the status bar), a minus before it when below 0. Returns its left
+// edge.
+static int SplitNumber(int val, int xright, int y, patch_t **digits, int step)
+{
+    const boolean negative = val < 0;
+    int x = xright - step;
+
+    if (negative)
+    {
+        val = -val;
+    }
+
+    val = MIN(val, 999);
+
+    do
+    {
+        V_DrawPatch(x, y, digits[val % 10]);
+        val /= 10;
+        x -= step;
+    } while (val > 0);
+
+    if (negative)
+    {
+        V_DrawPatch(x, y, PatchNEGATIVE);
+        x -= step;
+    }
+
+    return x + step;
+}
+
+// The count of an item in an artifact box at x, y (none for one item).
+static void SplitItemCount(int count, int x, int y)
+{
+    if (count > 1)
+    {
+        SplitNumber(count, x + 28, y + 22, PatchSmNumbers, 4);
+    }
+}
+
+// An item in an artifact box at x, y (as the status bar draws them).
+static void SplitArtifactBox(const player_t *player, int slot, int x, int y)
+{
+    // (translucent with the game's tint table, as the status bar's)
+    V_DrawTLPatch(x, y, W_CacheLumpName("ARTIBOX", PU_CACHE));
+
+    if (slot >= 0 && slot < player->inventorySlotNum
+     && player->inventory[slot].type != arti_none)
+    {
+        V_DrawPatch(x - 2, y - 1, W_CacheLumpName(
+            patcharti[player->inventory[slot].type], PU_CACHE));
+        SplitItemCount(player->inventory[slot].count, x, y);
+    }
+}
+
+// The crosshair of a player, in the middle of its view at cx, cy.
+static void SplitCrosshair(const player_t *player, int cx, int cy)
+{
+    const crosshairpatch_t *const ch = &crosshairpatch[crispy->crosshairtype];
+    const int atkstate = WeaponInfo[player->readyweapon][player->class].atkstate;
+
+    if (!crispy->crosshair
+     || atkstate == S_PUNCHATK1_1 || atkstate == S_CMACEATK_1
+     || atkstate == S_SNOUTATK1 || atkstate == S_FAXEATK_1
+     || player->playerstate != PST_LIVE
+     || (automapactive && !crispy->automapoverlay)
+     || MenuActive || paused)
+    {
+        return;
+    }
+
+    // (translucent as the game's own crosshair, HU_DrawCrosshair)
+    dp_translation = R_CrosshairColor();
+    (crispy->crosshair == CROSSHAIR_HE_TRANSLUCENT ? V_DrawAltTLPatch
+                                                   : V_DrawPatch)
+        (cx - ch->w + ch->loffset, cy - ch->h + ch->toffset,
+         W_CacheLumpNum(ch->l, PU_CACHE));
+    dp_translation = NULL;
+}
+
+// The inventory bar of a player, as many boxes as fit in the view (at
+// most 7), at the bottom of it.
+static void SplitInventoryBar(const player_t *player, int vx, int vy, int vw,
+                              int vh, int ptr, int pos)
+{
+    const int boxes = BETWEEN(1, 7, (vw - 4 - 2 * 12) / 31);
+    const int sel = MIN(pos, boxes - 1);
+    const int first = ptr - sel;
+    const int x0 = vx + (vw - boxes * 31) / 2;
+    const int y0 = vy + vh - 2 - 30;
+    int i;
+
+    for (i = 0; i < boxes; i++)
+    {
+        SplitArtifactBox(player, first + i, x0 + i * 31, y0);
+    }
+
+    V_DrawPatch(x0 + sel * 31 - 2, y0 - 1, PatchSELECTBOX);
+
+    if (first > 0)
+    {
+        V_DrawPatch(x0 - 10, y0 - 1, !(leveltime & 4) ? PatchINVLFGEM1
+                                                     : PatchINVLFGEM2);
+    }
+
+    if (player->inventorySlotNum - first > boxes)
+    {
+        V_DrawPatch(x0 + boxes * 31 + 1, y0 - 1, !(leveltime & 4)
+                    ? PatchINVRTGEM1 : PatchINVRTGEM2);
+    }
+}
+
+// The mana of a kind (0 blue, 1 green) with its icon before it, ending at
+// right, its bottom at y: bright when the weapon in hand uses it and there
+// is some left. Returns the top of what it draws.
+static int SplitMana(const player_t *player, int kind, int right, int y,
+                     patch_t **digits, int step, int numh)
+{
+    const int mana = player->mana[kind];
+    const boolean used = player->readyweapon == WP_FOURTH
+                      || player->readyweapon == (kind == 0 ? WP_SECOND
+                                                           : WP_THIRD);
+    patch_t *const icon = (mana > 0 && used)
+                        ? (kind == 0 ? PatchMANABRIGHT1 : PatchMANABRIGHT2)
+                        : (kind == 0 ? PatchMANADIM1 : PatchMANADIM2);
+    const int iconh = SHORT(icon->height);
+    const int h = MAX(numh, iconh);
+    const int left = SplitNumber(mana, right, y - h + (h - numh) / 2,
+                                 digits, step);
+
+    V_DrawPatch(left - SHORT(icon->width) - 2, y - h + (h - iconh) / 2,
+                icon);
+
+    return y - h;
+}
+
+// The HUD of a player's view at vx, vy, vw x vh (320x200 coordinates, vx
+// without WIDESCREENDELTA): health and armor class bottom left, the item
+// ready to use bottom right with the mana above it, frags top right; the
+// inventory bar along the bottom while it is open. small: the status
+// bar's small numbers. Returns the left edge of what is drawn on the top
+// line (the messages end before it).
+int SB_DrawSplitHUD(int playernum, int vx, int vy, int vw, int vh,
+                    boolean small)
+{
+    const player_t *const player = &players[playernum];
+    patch_t *rednumbers[10];
+    patch_t **digits = small ? PatchSmNumbers : PatchINumbers;
+    const int step = small ? 4 : 8;
+    const int numh = SHORT(digits[0]->height);
+    const int bottom = vy + vh - 2 - numh;
+    const int health = MAX(0, player->mo->health);
+    int topright = vx + vw - 2;
+    int right = vx + vw - 2;
+    int y = vy + vh - 2;
+    int armor, i;
+
+    INV_PLAYER_BEGIN(player);
+
+    SplitCrosshair(player, vx + vw / 2, vy + vh / 2);
+
+    // Frags, top right.
+    if (deathmatch)
+    {
+        int frags = 0;
+
+        for (i = 0; i < maxplayers; i++)
+        {
+            if (playeringame[i])
+            {
+                frags += player->frags[i];
+            }
+        }
+
+        topright = SplitNumber(frags, vx + vw - 2, vy + 2, digits, step) - 4;
+    }
+
+    if (G_InventoryOpen(playernum))
+    {
+        SplitInventoryBar(player, vx, vy, vw, vh, inv_ptr, curpos);
+        INV_PLAYER_END();
+        return topright;
+    }
+
+    // Health (in red below 25, as in the full screen HUD) and armor class.
+    if (!small && health < 25)
+    {
+        const int red = W_GetNumForName("inred0");
+
+        for (i = 0; i < 10; i++)
+        {
+            rednumbers[i] = W_CacheLumpNum(red + i, PU_CACHE);
+        }
+
+        SplitNumber(health, vx + 2 + 3 * step, bottom, rednumbers, step);
+    }
+    else
+    {
+        SplitNumber(health, vx + 2 + 3 * step, bottom, digits, step);
+    }
+
+    armor = AutoArmorSave[player->class]
+          + player->armorpoints[ARMOR_ARMOR]
+          + player->armorpoints[ARMOR_SHIELD]
+          + player->armorpoints[ARMOR_HELMET]
+          + player->armorpoints[ARMOR_AMULET];
+    SplitNumber(FixedDiv(armor, 5 * FRACUNIT) >> FRACBITS, vx + 2 + 3 * step,
+                bottom - numh - 2, digits, step);
+
+    // The item ready to use.
+    if (player->readyArtifact > 0)
+    {
+        const int bx = right - 31;
+        const int by = y - 30;
+
+        SplitArtifactBox(player, inv_ptr, bx, by);
+        y = by - 3;
+    }
+
+    // The mana, green below blue.
+    y = SplitMana(player, 1, right, y, digits, step, numh) - 2;
+    SplitMana(player, 0, right, y, digits, step, numh);
+
+    INV_PLAYER_END();
+
+    return topright;
+}
+#endif

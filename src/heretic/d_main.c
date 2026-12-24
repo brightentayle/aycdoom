@@ -54,6 +54,7 @@
 #ifdef __LIBRETRO__
 #include "lr_private.h" // [AYCDoom]
 #include "lr_skins.h" // [AYCDoom]
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
 #endif
 
 #define CT_KEY_GREEN    'g'
@@ -264,6 +265,20 @@ static boolean menu_drawn;
 
 void D_Display(void)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] local multiplayer, a multiplayer demo: the players' views
+    // (D_SplitDrawer)
+    static boolean was_split;
+    const boolean split = gamestate == GS_LEVEL && gametic && D_SplitActive();
+
+    if (was_split && !split)
+    {
+        D_SplitLeave();
+    }
+
+    was_split = split;
+#endif
+
     if (crispy->uncapped)
     {
         I_UpdateFracTic();
@@ -292,6 +307,13 @@ void D_Display(void)
         case GS_LEVEL:
             if (!gametic)
                 break;
+#ifdef __LIBRETRO__
+            if (split)
+            {
+                D_SplitDrawer();
+                break;
+            }
+#endif
             if (automapactive && !crispy->automapoverlay)
             {
                 // [crispy] update automap while playing
@@ -360,11 +382,19 @@ void D_Display(void)
     // [crispy] check for translucent HUD
     SB_Translucent(TRANSLUCENT_HUD && (!automapactive || crispy->automapoverlay));
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] (each view of the split screen has its own)
+    if (!split)
+    {
+#endif
     // Handle player messages
     DrawMessage();
 
     // [crispy] Handle centered player messages
     DrawCenterMessage();
+#ifdef __LIBRETRO__
+    }
+#endif
 
     SB_Translucent(false);
 
@@ -410,7 +440,11 @@ void D_RunFrame(void);
 void D_DoomLoop(void)
 {
     // [crispy] update the "singleplayer" variable
+#ifdef __LIBRETRO__
+    CheckCrispySingleplayer(!demorecording && gameaction != ga_playdemo && (!netgame || LOCALGAME));
+#else
     CheckCrispySingleplayer(!demorecording && gameaction != ga_playdemo && !netgame);
+#endif
 
     if (!crispy->singleplayer)
     {
@@ -673,6 +707,10 @@ void D_DoAdvanceDemo(void)
 
 void D_StartTitle(void)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] the game in progress, if any, is over
+    G_SetLocalPlayers(1, 0);
+#endif
     gameaction = ga_nothing;
     demosequence = -1;
     D_AdvanceDemo();
@@ -969,6 +1007,11 @@ void D_BindVariables(void)
     NET_BindVariables();
 
     M_BindIntVariable("mouse_sensitivity",      &mouseSensitivity);
+#ifdef __LIBRETRO__
+    // [AYCDoom] Setup's local multiplayer choices (Level Warp)
+    M_BindIntVariable("local_players",          &local_players);
+    M_BindIntVariable("local_gamemode",         &local_gamemode);
+#endif
     M_BindIntVariable("mouse_sensitivity_x2",   &mouseSensitivity_x2);
     M_BindIntVariable("mouse_sensitivity_y",    &mouseSensitivity_y);
     M_BindIntVariable("sfx_volume",             &snd_MaxVolume);

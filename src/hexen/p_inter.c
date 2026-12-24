@@ -21,6 +21,9 @@
 #include "i_system.h"
 #include "p_local.h"
 #include "s_sound.h"
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#endif
 
 #define BONUSADD 6
 
@@ -288,7 +291,12 @@ static void TryPickupWeapon(player_t * player, pclass_t weaponClass,
     }
 
     player->bonuscount += BONUSADD;
+#ifdef __LIBRETRO__
+    // [AYCDoom] as a player on the split screen hears it
+    if (player == &players[consoleplayer] || D_SplitPlayerShown(player - players))
+#else
     if (player == &players[consoleplayer])
+#endif
     {
         S_StartSound(NULL, SFX_PICKUP_WEAPON);
     }
@@ -340,7 +348,12 @@ boolean P_GiveWeapon(player_t *player, pclass_t class, weapontype_t weapon)
 			P_GiveMana(player, MANA_2, 25);
 		}
 		player->pendingweapon = weapon;
+#ifdef __LIBRETRO__
+		// [AYCDoom] as a player on the split screen hears it
+		if(player == &players[consoleplayer] || D_SplitPlayerShown(player - players))
+#else
 		if(player == &players[consoleplayer])
+#endif
 		{
 			S_StartSound(NULL, SFX_PICKUP_WEAPON);
 		}
@@ -514,7 +527,12 @@ static void TryPickupWeaponPiece(player_t * player, pclass_t matchClass,
     else
     {
         P_SetMessage(player, weaponPieceText[matchClass], false);
+#ifdef __LIBRETRO__
+        // [AYCDoom] as a player on the split screen hears it
+        if (player == &players[consoleplayer] || D_SplitPlayerShown(player - players))
+#else
         if (player == &players[consoleplayer])
+#endif
         {
             S_StartSound(NULL, SFX_PICKUP_WEAPON);
         }
@@ -836,6 +854,24 @@ boolean P_GiveArtifact(player_t * player, artitype_t arti, mobj_t * mo)
     {
         player->readyArtifact = arti;
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] and the inventory cursor of a local player
+    else if ((player == &players[consoleplayer] || IS_SPLIT_PLAYER(player))
+             && slidePointer)
+    {
+        INV_PLAYER_BEGIN(player);
+        if (i <= inv_ptr)
+        {
+            inv_ptr++;
+            curpos++;
+            if (curpos > CURPOS_MAX)
+            {
+                curpos = CURPOS_MAX;
+            }
+        }
+        INV_PLAYER_END();
+    }
+#else
     else if (player == &players[consoleplayer] && slidePointer
              && i <= inv_ptr)
     {
@@ -846,6 +882,7 @@ boolean P_GiveArtifact(player_t * player, artitype_t arti, mobj_t * mo)
             curpos = CURPOS_MAX;
         }
     }
+#endif
     player->artifactCount++;
     return (true);
 }
@@ -1023,7 +1060,12 @@ void P_TouchSpecialThing(mobj_t * special, mobj_t * toucher)
                 break;
             }
             player->bonuscount += BONUSADD;
+#ifdef __LIBRETRO__
+            // [AYCDoom] as a player on the split screen hears it
+            if (player == &players[consoleplayer] || D_SplitPlayerShown(player - players))
+#else
             if (player == &players[consoleplayer])
+#endif
             {
                 S_StartSound(NULL, sound);
             }
@@ -1236,7 +1278,12 @@ void P_TouchSpecialThing(mobj_t * special, mobj_t * toucher)
         P_RemoveMobj(special);
     }
     player->bonuscount += BONUSADD;
+#ifdef __LIBRETRO__
+    // [AYCDoom] as a player on the split screen hears it
+    if (player == &players[consoleplayer] || D_SplitPlayerShown(player - players))
+#else
     if (player == &players[consoleplayer])
+#endif
     {
         S_StartSound(NULL, sound);
     }

@@ -427,7 +427,12 @@ void R_DrawPlanes(void)
     int skyTexture2;
     int scrollOffset;
     int frac;
+#ifdef __LIBRETRO__
+    // [AYCDoom] a split screen view's sky: at the view's scale
+    int fracstep = r_splitview ? r_skyiscale : FRACUNIT >> crispy->hires;
+#else
     int fracstep = FRACUNIT >> crispy->hires;
+#endif
     static int interpfactor; // [crispy]
     int heightmask; // [crispy]
     static int prev_skyTexture, prev_skyTexture2, skyheight; // [crispy]

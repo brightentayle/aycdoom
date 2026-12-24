@@ -25,6 +25,9 @@
 #include "m_misc.h"
 #include "p_local.h"
 #include "v_video.h"
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#endif
 
 #define NUMKEYS 256
 
@@ -154,7 +157,12 @@ boolean CT_Responder(event_t * ev)
 
     int sendto;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] no chat in a local multiplayer game
+    if (!netgame || LOCALGAME)
+#else
     if (!netgame)
+#endif
     {
         return false;
     }

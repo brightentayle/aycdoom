@@ -23,6 +23,9 @@
 #include "m_random.h"
 #include "p_local.h"
 #include "s_sound.h"
+#ifdef __LIBRETRO__
+#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#endif
 #include "am_map.h"
 
 
@@ -268,7 +271,12 @@ boolean P_GiveWeapon(player_t * player, weapontype_t weapon)
         // [crispy] show weapon pickup messages in multiplayer games
         P_SetMessage(player, DEH_String(WeaponPickupMessages[weapon]), false);
 
+#ifdef __LIBRETRO__
+        // [AYCDoom] as a player on the split screen hears it
+        if (player == &players[consoleplayer] || D_SplitPlayerShown(player - players))
+#else
         if (player == &players[consoleplayer])
+#endif
         {
             S_StartSound(NULL, sfx_wpnup);
         }
@@ -912,7 +920,12 @@ void P_TouchSpecialThing(mobj_t * special, mobj_t * toucher)
         P_RemoveMobj(special);
     }
     player->bonuscount += BONUSADD;
+#ifdef __LIBRETRO__
+    // [AYCDoom] as a player on the split screen hears it
+    if (player == &players[consoleplayer] || D_SplitPlayerShown(player - players))
+#else
     if (player == &players[consoleplayer])
+#endif
     {
         S_StartSound(NULL, sound);
     }
@@ -945,7 +958,13 @@ void P_KillMobj(mobj_t * source, mobj_t * target)
             else
             {
                 source->player->frags[target->player - players]++;
+#ifdef __LIBRETRO__
+                // [AYCDoom] as a player on the split screen hears it
+                if (source->player == &players[consoleplayer]
+                 || D_SplitPlayerShown(source->player - players))
+#else
                 if (source->player == &players[consoleplayer])
+#endif
                 {
                     S_StartSound(NULL, sfx_gfrag);
                 }
