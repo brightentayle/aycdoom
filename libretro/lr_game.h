@@ -47,7 +47,6 @@ typedef enum
     LR_MENU_LAYOUT_DOOM2,    // the same without Read This!
     LR_MENU_LAYOUT_RAVEN,    // Heretic and Hexen: New Game, Options, Game
                              // Files (Load Game, Save Game), Info, Quit Game
-    LR_MENU_LAYOUT_STRIFE,   // Strife: the items of DOOM's
 } lr_menu_layout_t;
 
 // Core option Multiplayer > 2P Screen Layout.
@@ -69,6 +68,8 @@ typedef struct
     lr_menu_layout_t menu_layout;
     boolean black_borders;
     boolean fix_intermission_delay;
+    boolean overunder;              // Walk Over/Under Monsters (Strife;
+                                    // DOOM's is a Crispness option)
     char skin[LR_MAXLOCALPLAYERS][LR_SKIN_NAME_LEN];
     boolean skin_doompal;           // Preserve Original PLAYPAL
     lr_split_layout_t split2p;

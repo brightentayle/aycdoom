@@ -68,7 +68,6 @@ typedef lr_menu_layout_t menu_layout_t;
 #define MENU_LAYOUT_DOOM    LR_MENU_LAYOUT_DOOM
 #define MENU_LAYOUT_DOOM2   LR_MENU_LAYOUT_DOOM2
 #define MENU_LAYOUT_RAVEN   LR_MENU_LAYOUT_RAVEN
-#define MENU_LAYOUT_STRIFE  LR_MENU_LAYOUT_STRIFE
 
 void M_SetMainMenuLayout (menu_layout_t layout);
 #endif

@@ -243,6 +243,9 @@ extern fixed_t bottomslope;
 boolean P_CheckPosition (mobj_t *thing, fixed_t x, fixed_t y);
 boolean P_TryMove (mobj_t* thing, fixed_t x, fixed_t y);
 boolean P_CheckPositionZ(mobj_t* thing, fixed_t z);   // villsa [STRIFE]
+#ifdef __LIBRETRO__
+boolean P_WalkOverUnder (void);  // [AYCDoom] Walk Over/Under Monsters
+#endif
 boolean P_TeleportMove (mobj_t* thing, fixed_t x, fixed_t y);
 void	P_SlideMove (mobj_t* mo);
 boolean P_CheckSight (mobj_t* t1, mobj_t* t2);

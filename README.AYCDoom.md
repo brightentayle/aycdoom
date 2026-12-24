@@ -168,6 +168,42 @@ needs a fresh start of the core, as Crispy Doom keeps its state in global
 variables: RetroArch reloads the core when it loads other content, and a
 frontend that does not gets a message asking for a restart.
 
+## Title screen demos
+
+The title screen plays the demos of the WADs that are loaded (a PWAD's own
+`DEMO1`, `DEMO2`... in place of the IWAD's), as the original games do, and
+goes on past the original's last demo:
+
+* **DOOM** plays `DEMO1` to `DEMO3` between its title and credit screens,
+  as the original does, then `DEMO4` (as The Ultimate DOOM does), `DEMO5`,
+  `DEMO6`... each one right after the one before, with no title or credit
+  screen between them. The first number the WADs do not have goes back to
+  the title screen.
+* **Heretic** and **Hexen** likewise, after `DEMO3`.
+* **Strife** plays `DEMO1` after its intro, then `DEMO2`, `DEMO3`... each
+  one right after the one before, and then its credits.
+
+A demo lump that is empty (0 bytes), as some mods leave one to remove a
+demo, is not played: the title screen goes on to what comes next, as in
+PrBoom+ (Chocolate Doom, and Crispy Heretic, Hexen and Strife, read past
+its end, which can crash the game). So is one too short to hold a demo's
+header, a missing `DEMO1`, `DEMO2` or `DEMO3` (which the original games
+quit on with an error), and, in Strife, a demo of another version of the
+game (which Strife quits on; the log names its version). A demo that stops
+without its end marker ends at the end of its lump.
+
+Every demo plays as it was recorded, whatever the game before it:
+
+* The Vanilla-Breaking options are off while a demo plays (on the title
+  screen, or from Setup's "Replay a demo"), as is Level Warp's Time limit.
+* Level Warp's Respawn, No Monsters and Fast Monsters do not carry over to
+  a demo: DOOM's and Strife's demos say in their header whether they were
+  recorded with them, and the demos of Heretic and Hexen are played without
+  them (unless the header of one recorded by Crispy Heretic or Hexen says
+  otherwise). As with the original DOOM's `-respawn`, `-nomonsters` and `-fast`,
+  the games started from the menu after a demo has played do not have them
+  either.
+
 ## Skins
 
 The core plays Doom Legacy skins: WAD files with an `S_SKIN` lump, a
@@ -460,8 +496,11 @@ each with its own logo and lettering:
 * **DOOM II**: the same without Read This! (Info).
 * **Heretic/Hexen**: Game Files (which opens Load Game and Save Game) in
   place of Load Game and Save Game.
-* **Strife**: DOOM's items, spaced wider, as in Strife. In Heretic and
-  Hexen it is the same as DOOM; in Strife, Default is the same as Strife.
+
+Strife's own menu has DOOM's items, so Default is the same as DOOM there.
+Strife keeps its wider spacing between the items with every layout (and in
+Game Files); five items sit half a line lower than six, as DOOM II's do in
+DOOM.
 
 Each game keeps its own **Crispness** menu (Options > Crispness), as the
 core options of DOOM's Crispness do not apply to these games. Its first
@@ -479,10 +518,19 @@ options that the game has (see Visuals: accessibility), the Audio options
 Sound Effects, Music and Sample Rate (and Pitch-Shifted Sounds in Heretic
 and Hexen), the Input options for the keyboard, mouse and gamepad sticks,
 Always Run (and Run Centers View in Strife), Player 1 Skin and Vanilla
-Savegame Limit. They apply immediately, as in DOOM. DOOM's Vanilla-Breaking
-options, Walk Over/Under Monsters among them, are not shown: Heretic and
-Hexen already let the player walk over and under monsters, and Strife's
-engine has no such option.
+Savegame Limit, and in Strife Vanilla-Breaking > Walk Over/Under Monsters.
+They apply immediately, as in DOOM. The other Vanilla-Breaking options are
+not shown, and Heretic and Hexen do not need Walk Over/Under Monsters: they
+already let the player walk over and under monsters.
+
+In Strife, the player and the monsters already pass over and under each
+other when they do not meet, as things have a height there. **Walk
+Over/Under Monsters** adds what it does in DOOM: the player can stand on top
+of a monster (or another thing that can be shot), step up onto one whose top
+is at most 16 units above their feet (as onto a step; not in the air), walk
+under one, or under a solid thing hanging from the ceiling, without rising
+into it, and get free when stuck in one; a monster cannot hit the player in
+melee from above or below them. It is off while a demo plays or records.
 
 ### Not supported yet in these games
 
@@ -492,8 +540,8 @@ engine has no such option.
 * Double-Tap for 180 Turn and Double-Tap Sensitivity, Arrow/D-Pad Turn
   Sensitivity, Shorttic Turning and the SR50 modifier.
 * DOOM's Crispness core options (the game's own Crispness menu has them),
-  Preserve Original PLAYPAL, Default Difficulty, the Vanilla-Breaking and
-  Demos options.
+  Preserve Original PLAYPAL, Default Difficulty, the Vanilla-Breaking
+  options (but Walk Over/Under Monsters in Strife) and the Demos options.
 * DOOM's automap additions: zooming with Previous/Next Weapon, Fire for
   follow mode, panning with the stick.
 * Skins drawn in the games' own palettes (only DOOM skins, recolored).
@@ -808,7 +856,7 @@ apply immediately.
 | | Show Level Time | Never, In Automap, Always |
 | | Report Revealed Secrets | OFF, ON, Count |
 | | Default Difficulty | Hurt Me Plenty, the other four skills |
-| | Main Menu Layout | Default (the game's own: "Read This!" in DOOM and The Ultimate DOOM, none in DOOM II and Final DOOM), DOOM (always "Read This!"), DOOM II (never), Heretic/Hexen (Game Files instead of Load Game and Save Game), Strife (DOOM's items, spaced wider) |
+| | Main Menu Layout | Default (the game's own: "Read This!" in DOOM and The Ultimate DOOM, none in DOOM II and Final DOOM), DOOM (always "Read This!"), DOOM II (never), Heretic/Hexen (Game Files instead of Load Game and Save Game) |
 | | Black HUD Borders | OFF, ON |
 | Automap | Extended Automap Colors | ON, OFF |
 | | Smooth Automap Lines | OFF, ON |
@@ -881,7 +929,7 @@ VSync" (Settings > Video > Synchronization) and "Smooth Pixel Scaling"
 (Settings > Video > Scaling, or a shader). The Vanilla-Breaking options
 change how the game plays compared with the original, so they only act in
 single player and local multiplayer games, not while a demo records or
-plays, as in Crispy Doom.
+plays, as in Crispy Doom (see [Title screen demos](#title-screen-demos)).
 
 Vanilla-Breaking > **Projectile Self-Damage** lets a projectile (rocket,
 plasma, fireball, BFG ball...) hit whoever launched it, player or monster,

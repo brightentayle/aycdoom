@@ -133,6 +133,13 @@ void D_LibretroLeaveSetup(const lr_warp_t *warp);  // warp, or NULL: title
 // Shown when a Crispness menu item is owned by the core options.
 void LR_CoreOptionHint(const char *option);
 
+// The demo lumps of the WADs that are loaded, for the demo sequence of the
+// title screen: the name of demo n (DEMO1 to DEMO9999, else NULL; in a
+// buffer that the next call reuses), and the length of the lump of that
+// name: -1 if the WADs do not have it (or for NULL), 0 if it is empty.
+const char *LR_DemoName(int n);
+int LR_DemoLength(const char *name);
+
 // ---------------------------------------------------------------------
 // lr_crispness.c - the Crispness menu settings, as core options
 // ---------------------------------------------------------------------
@@ -177,6 +184,7 @@ boolean LR_ResolveContent(const char *path, const char *search_dir,
                           lr_content_t *content,
                           char *error, size_t error_len);
 void LR_FreeContent(lr_content_t *content);
+
 
 // ---------------------------------------------------------------------
 // lr_timer.c - virtual clock advanced once per retro_run()

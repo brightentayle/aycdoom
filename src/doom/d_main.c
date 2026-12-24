@@ -792,6 +792,27 @@ void D_AdvanceDemo (void)
 }
 
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The demo of a step of the demo sequence: DEMO1 to DEMO3 at
+// steps 1, 3 and 5, between the title and credit screens; then DEMO4 (as
+// in The Ultimate DOOM), DEMO5 and on at steps 6, 7..., each one right
+// after the one before. NULL for a screen.
+static const char *D_SequenceDemo (int step)
+{
+    switch (step)
+    {
+        case 1:
+            return DEH_String("demo1");
+        case 3:
+            return DEH_String("demo2");
+        case 5:
+            return DEH_String("demo3");
+        default:
+            return step >= 6 ? LR_DemoName(step - 2) : NULL;
+    }
+}
+#endif
+
 //
 // This cycles through the demo sequences.
 // FIXME - version dependend demo numbers?
@@ -820,10 +841,34 @@ void D_DoAdvanceDemo (void)
     /*
     if (gameversion == exe_ultimate || gameversion == exe_final)
     */
+#ifdef __LIBRETRO__
+    // [AYCDoom] DEMO4, DEMO5... as long as the WADs have them, then the
+    // title screen again. A demo lump that is missing or empty (0 bytes)
+    // is not played: on to the next step at once.
+    for (;;)
+    {
+        const char *demo;
+
+        demosequence++;
+        demo = D_SequenceDemo(demosequence);
+
+        if (demosequence >= 6 && LR_DemoLength(demo) < 0)
+        {
+            demosequence = 0;
+            break;
+        }
+
+        if (demo == NULL || LR_DemoLength(demo) > 0)
+        {
+            break;
+        }
+    }
+#else
     if (W_CheckNumForName(DEH_String("demo4")) >= 0)
       demosequence = (demosequence+1)%7;
     else
       demosequence = (demosequence+1)%6;
+#endif
     
     switch (demosequence)
     {
@@ -875,6 +920,11 @@ void D_DoAdvanceDemo (void)
       case 6:
 	G_DeferedPlayDemo(DEH_String("demo4"));
 	break;
+#ifdef __LIBRETRO__
+      default:
+	G_DeferedPlayDemo(D_SequenceDemo(demosequence));
+	break;
+#endif
     }
 
     // The Doom 3: BFG Edition version of doom2.wad does not have a

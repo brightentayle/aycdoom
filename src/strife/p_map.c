@@ -102,6 +102,25 @@ line_t     *blockingline;
 line_t*		spechit[MAXSPECIALCROSS];
 int		numspechit;
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Walk Over/Under Monsters (core option), as in Crispy Doom: a
+// player stands on monsters and other shootable things, steps up onto
+// them as onto a stair, walks under them, and a monster below or above
+// does not reach them with a melee attack (P_CheckMeleeRange). Strife
+// already lets things pass over and under each other; this adds the floor
+// and the ceiling that they make. Only in single player games: "critical"
+// is the crispy struct then (CheckCrispySingleplayer), and never while a
+// demo plays or records, which is checked here again.
+boolean P_WalkOverUnder (void)
+{
+    return critical->overunder && !demoplayback && !demorecording
+        && !netgame;
+}
+
+// P_CheckPositionZ checks the things of a vertical move, in Strife's way.
+static boolean tmcheckz;
+#endif
+
 
 
 //
@@ -311,6 +330,9 @@ boolean PIT_CheckThing (mobj_t* thing)
     fixed_t             blockdist;
     boolean             solid;
     int                 damage;
+#ifdef __LIBRETRO__
+    boolean             unblocking = false;
+#endif
 
     if (!(thing->flags & (MF_SOLID|MF_SPECIAL|MF_SHOOTABLE) ))
         return true;
@@ -327,6 +349,65 @@ boolean PIT_CheckThing (mobj_t* thing)
         // didn't hit it
         return true;	
     }
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Walk Over/Under Monsters (Crispy Doom's p_map.c)
+    if (!tmcheckz && P_WalkOverUnder()
+        && !(tmthing->flags & MF_MISSILE) && !(thing->flags & MF_SPECIAL))
+    {
+        // a solid hanging thing lets small enough things under it
+        if ((thing->flags & MF_SOLID) && (thing->flags & MF_SPAWNCEILING)
+            && tmthing->z + tmthing->height <= thing->z)
+        {
+            tmceilingz = MIN(thing->z, tmceilingz);
+            return true;
+        }
+
+        if (tmthing->player && (thing->flags & MF_SHOOTABLE))
+        {
+            // the player's usual step up (16 units in Strife), onto a
+            // monster's head too, but not in the air (jumping, falling)
+            const fixed_t step_up =
+                tmthing->z > tmthing->floorz ? 0 : 16*FRACUNIT;
+
+            if (tmthing->z + step_up >= thing->z + thing->height)
+            {
+                // player walks over object
+                tmfloorz = MAX(thing->z + thing->height, tmfloorz);
+                thing->ceilingz = MIN(tmthing->z, thing->ceilingz);
+                return true;
+            }
+            else if (tmthing->z + tmthing->height <= thing->z)
+            {
+                // player walks underneath object
+                tmceilingz = MIN(thing->z, tmceilingz);
+                thing->floorz = MAX(tmthing->z + tmthing->height,
+                                    thing->floorz);
+                return true;
+            }
+
+            // things that are stuck in each other may move further apart
+            if (tmx == tmthing->x && tmy == tmthing->y)
+            {
+                unblocking = true;
+            }
+            else
+            {
+                const fixed_t newdist =
+                    P_AproxDistance(thing->x - tmx, thing->y - tmy);
+                const fixed_t olddist =
+                    P_AproxDistance(thing->x - tmthing->x,
+                                    thing->y - tmthing->y);
+
+                if (newdist > olddist)
+                {
+                    unblocking = (tmthing->z < thing->z + thing->height
+                               && tmthing->z + tmthing->height > thing->z);
+                }
+            }
+        }
+    }
+#endif
 
     // villsa [STRIFE] see if it went over / under
     if(thing->height + thing->z < tmthing->z)
@@ -397,7 +478,11 @@ boolean PIT_CheckThing (mobj_t* thing)
         return !solid;
     }
 
+#ifdef __LIBRETRO__
+    return !(thing->flags & MF_SOLID) || unblocking;
+#else
     return !(thing->flags & MF_SOLID);
+#endif
 }
 
 
@@ -647,6 +732,9 @@ boolean P_CheckPositionZ(mobj_t* thing, fixed_t height)
     yl = (tmbbox[BOXBOTTOM] - bmaporgy - MAXRADIUS)>>MAPBLOCKSHIFT;
     yh = (tmbbox[BOXTOP] - bmaporgy + MAXRADIUS)>>MAPBLOCKSHIFT;
 
+#ifdef __LIBRETRO__
+    tmcheckz = true;
+#endif
     for(bx = xl; bx <= xh; bx++)
     {
         for(by = yl; by <= yh; by++)
@@ -654,10 +742,16 @@ boolean P_CheckPositionZ(mobj_t* thing, fixed_t height)
             if(!P_BlockThingsIterator(bx, by, PIT_CheckThing))
             {
                 tmthing->z = z;
+#ifdef __LIBRETRO__
+                tmcheckz = false;
+#endif
                 return false;
             }
         }
     }
+#ifdef __LIBRETRO__
+    tmcheckz = false;
+#endif
 
     return true;
 }

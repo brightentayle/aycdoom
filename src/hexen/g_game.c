@@ -108,6 +108,11 @@ boolean demoplayback;
 boolean demoextend;
 boolean netdemo;
 byte *demobuffer, *demo_p, *demoend;
+#ifdef __LIBRETRO__
+// [AYCDoom] The end of the demo that plays: one that stops short of its
+// end marker ends there (G_ReadDemoTiccmd), rather than reading on past it.
+static byte *demo_play_end;
+#endif
 boolean singledemo;             // quit after playing a demo from cmdline
 
 boolean precache = true;        // if true, load all graphics at start
@@ -998,6 +1003,18 @@ void G_DoLoadLevel(void)
 {
     int i;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Failsafe: the next level of a demo that plays (its first
+    // one: G_DoPlayDemo) spawns its things with no Vanilla-Breaking
+    // settings ("critical"): the check of the demo reel (G_Ticker) turns
+    // them on for its level changes, and fast monsters would take it out
+    // of sync.
+    if (demoplayback)
+    {
+        CheckCrispySingleplayer(false);
+    }
+#endif
+
     levelstarttic = gametic;    // for time calculation 
     gamestate = GS_LEVEL;
     for (i = 0; i < maxplayers; i++)
@@ -1463,6 +1480,16 @@ void G_Ticker(void)
         }
     }
 
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Failsafe: whichever way the demo started, the
+    // Vanilla-Breaking settings ("critical") never act while it plays or
+    // records.
+    if ((demoplayback || demorecording) && crispy->singleplayer)
+    {
+        CheckCrispySingleplayer(false);
+    }
+#endif
 
 //
 // get commands, check consistancy, and build new consistancy check
@@ -2321,7 +2348,13 @@ void G_InitNew(skill_t skill, int episode, int map)
 
 void G_ReadDemoTiccmd(ticcmd_t * cmd)
 {
+#ifdef __LIBRETRO__
+    if ((demo_play_end != NULL
+         && demo_play_end - demo_p < (longtics ? 7 : 6))
+        || *demo_p == DEMOMARKER)
+#else
     if (*demo_p == DEMOMARKER)
+#endif
     {                           // end of demo data stream
         G_CheckDemoStatus();
         return;
@@ -2569,9 +2602,34 @@ void G_DoPlayDemo(void)
     int i, lumpnum, episode, map;
 
     gameaction = ga_nothing;
+#ifdef __LIBRETRO__
+    // [AYCDoom] A demo lump that is missing, or too short to hold its
+    // header (an empty one, 0 bytes), is not played: on to what follows
+    // it. One that plays starts as it was recorded, with no fast monsters,
+    // respawning monsters or missing monsters of the game that came before
+    // it (Level Warp's, or -fast...: as DOOM's demos set their own, and
+    // games after them have none), no Vanilla-Breaking settings
+    // ("critical"), and the tic size its own header says (not that of a
+    // longtics demo before it).
+    lumpnum = W_CheckNumForName(defdemoname);
+    if (lumpnum < 0 || W_LumpLength(lumpnum) < 3 + 2 * maxplayers)
+    {
+        H2_AdvanceDemo();
+        return;
+    }
+    CheckCrispySingleplayer(false);
+    crispy->fast = false;
+    respawnparm = false;
+    nomonsters = false;
+    longtics = false;
+#else
     lumpnum = W_GetNumForName(defdemoname);
+#endif
     demobuffer = W_CacheLumpNum(lumpnum, PU_STATIC);
     demo_p = demobuffer;
+#ifdef __LIBRETRO__
+    demo_play_end = demobuffer + W_LumpLength(lumpnum);
+#endif
     skill = *demo_p++;
     episode = *demo_p++;
     map = *demo_p++;
@@ -2639,6 +2697,9 @@ void G_TimeDemo(char *name)
     int episode, map, i;
 
     demobuffer = demo_p = W_CacheLumpName(name, PU_STATIC);
+#ifdef __LIBRETRO__
+    demo_play_end = NULL;
+#endif
     skill = *demo_p++;
     episode = *demo_p++;
     map = *demo_p++;

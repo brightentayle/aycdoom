@@ -347,7 +347,7 @@ static menu_t FilesDef =
 static const menuitem_t gamefiles_item = {1,"",M_GameFiles,'g'};
 
 // The line spacing of the main menu and of Game Files: that of the
-// layout's game (DOOM 16, Heretic and Hexen 20, Strife 19).
+// layout's game (DOOM 16, Heretic and Hexen 20).
 static int main_lineheight = LINEHEIGHT;
 #endif
 
@@ -3732,11 +3732,6 @@ static void M_ApplyMainMenuLayout (void)
     {
         case MENU_LAYOUT_RAVEN:
             main_lineheight = 20;
-            MainDef.y = 64;
-            break;
-
-        case MENU_LAYOUT_STRIFE:
-            main_lineheight = 19;
             MainDef.y = 64;
             break;
 

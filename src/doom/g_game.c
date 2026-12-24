@@ -200,6 +200,10 @@ static boolean  demo_to_setup;
 static boolean  demo_limit_reached;     // "Vanilla Demo Limit" ended it
 static int      demo_max_size;          // the original's demo buffer
 
+// The end of the demo that plays: one that stops short of its end marker
+// ends there (G_ReadDemoTiccmd), rather than reading on past it.
+static byte    *demo_play_end;
+
 // What the original could not play back of the demo being recorded: a
 // toast for each, once per demo (G_NotVanillaInDemo).
 #define MAX_DEMO_WARNINGS 16
@@ -2342,6 +2346,16 @@ void G_Ticker (void)
 	    break; 
 	} 
     }
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Failsafe: whichever way the demo started, the
+    // Vanilla-Breaking settings ("critical") never act while it plays
+    // (while it records, G_CheckVanillaRecording sees to it).
+    if (demoplayback && crispy->singleplayer)
+    {
+        CheckCrispySingleplayer(false);
+    }
+#endif
     
     // [crispy] demo sync of revenant tracers and RNG (from prboom-plus)
 #ifdef __LIBRETRO__
@@ -4134,7 +4148,11 @@ static const char *defdemoname;
 
 void G_ReadDemoTiccmd (ticcmd_t* cmd) 
 { 
+#ifdef __LIBRETRO__
+    if (demo_play_end - demo_p < (longtics ? 5 : 4) || *demo_p == DEMOMARKER)
+#else
     if (*demo_p == DEMOMARKER) 
+#endif
     {
 	last_cmd = cmd; // [crispy] remember last cmd to track joins
 
@@ -4563,6 +4581,11 @@ void G_DoPlayDemo (void)
     lumplength = W_LumpLength(lumpnum);
     }
     demo_p = demobuffer;
+    demo_play_end = demobuffer + lumplength;
+
+    // no demo has Level Warp's time limit (p_spec.c), whatever game came
+    // before it
+    timelimit = 0;
 
     // [crispy] ignore empty demo lumps
     if (lumplength < 0xd)
@@ -4739,7 +4762,11 @@ void G_DoPlayDemo (void)
 
 	deftotaldemotics = defdemotics = 0;
 
+#ifdef __LIBRETRO__
+	while ((demo_ptr - demobuffer) < lumplength && *demo_ptr != DEMOMARKER)
+#else
 	while (*demo_ptr != DEMOMARKER && (demo_ptr - demobuffer) < lumplength)
+#endif
 	{
 	    demo_ptr += numplayersingame * (longtics ? 5 : 4);
 	    deftotaldemotics++;
@@ -4784,7 +4811,10 @@ void G_LibretroPlayDemo (const char *path)
     {
         char toast[256];
 
-        M_snprintf(toast, sizeof(toast), "The demo could not be read: %s",
+        // an empty file (0 bytes) is not played
+        M_snprintf(toast, sizeof(toast),
+                   length == 0 ? "This demo has nothing in it: %s"
+                               : "The demo could not be read: %s",
                    M_BaseName(path));
         LR_ShowMessage(toast, 300);
         demo_to_setup = true;

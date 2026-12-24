@@ -1403,6 +1403,27 @@ void H2_AdvanceDemo(void)
 //
 //==========================================================================
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The demo of a step of the demo sequence: DEMO1 to DEMO3 at
+// steps 2, 4 and 6, between the title and credit screens; then DEMO4,
+// DEMO5 and on at steps 7, 8..., each one right after the one before.
+// NULL for a screen.
+static const char *D_SequenceDemo(int step)
+{
+    switch (step)
+    {
+        case 2:
+            return "demo1";
+        case 4:
+            return "demo2";
+        case 6:
+            return "demo3";
+        default:
+            return step > 6 ? LR_DemoName(step - 3) : NULL;
+    }
+}
+#endif
+
 void H2_DoAdvanceDemo(void)
 {
     players[consoleplayer].playerstate = PST_LIVE;      // don't reborn
@@ -1411,7 +1432,31 @@ void H2_DoAdvanceDemo(void)
     paused = false;
     demoextend = false; // [crispy] at this point demos should no longer be extended (demo-reel)
     gameaction = ga_nothing;
+#ifdef __LIBRETRO__
+    // [AYCDoom] After DEMO3, DEMO4, DEMO5... as long as the WADs have them,
+    // then the title screen again. A demo lump that is missing or empty
+    // (0 bytes) is not played: on to the next step at once.
+    for (;;)
+    {
+        const char *demo;
+
+        demosequence++;
+        demo = D_SequenceDemo(demosequence);
+
+        if (demosequence > 6 && LR_DemoLength(demo) < 0)
+        {
+            demosequence = 0;
+            break;
+        }
+
+        if (demo == NULL || LR_DemoLength(demo) > 0)
+        {
+            break;
+        }
+    }
+#else
     demosequence = (demosequence + 1) % 7;
+#endif
     switch (demosequence)
     {
         case 0:
@@ -1450,6 +1495,13 @@ void H2_DoAdvanceDemo(void)
             UpdateState |= I_FULLSCRN;
             G_DeferedPlayDemo("demo3");
             break;
+#ifdef __LIBRETRO__
+        default:
+            BorderNeedRefresh = true;
+            UpdateState |= I_FULLSCRN;
+            G_DeferedPlayDemo(D_SequenceDemo(demosequence));
+            break;
+#endif
     }
 }
 

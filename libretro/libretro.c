@@ -31,6 +31,7 @@
 #include "config.h"
 #include "a11y.h"
 #include "crispy.h"
+#include "deh_str.h"
 #include "doomtype.h"
 #include "i_endoom.h"
 #include "i_input.h"
@@ -43,6 +44,7 @@
 #include "m_config.h"
 #include "m_controls.h"
 #include "m_misc.h"
+#include "w_wad.h"
 
 #include "lr_game.h"
 #include "lr_private.h"
@@ -285,6 +287,7 @@ typedef struct
     lr_menu_layout_t menu_layout;
     boolean black_borders;
     boolean fix_intermission_delay;
+    boolean overunder;
     int run_centers_view;
     int arrow_turn_speed;
     int arrow_turn_speed_run;
@@ -544,13 +547,12 @@ static void ReadCoreOptions(core_options_t *o)
         o->menu_layout = LR_MENU_LAYOUT_DOOM2;
     else if (!strcmp(value, "raven"))
         o->menu_layout = LR_MENU_LAYOUT_RAVEN;
-    else if (!strcmp(value, "strife"))
-        o->menu_layout = LR_MENU_LAYOUT_STRIFE;
     else
         o->menu_layout = LR_MENU_LAYOUT_DEFAULT;
 
     o->black_borders = OptionEnabled("aycdoom_black_borders");
     o->fix_intermission_delay = OptionEnabled("aycdoom_fix_intermission");
+    o->overunder = OptionEnabled("aycdoom_overunder");
 
     // Compatibility
     o->vanilla_savegame_limit = OptionEnabled("aycdoom_vanilla_savegame_limit");
@@ -592,6 +594,7 @@ static void ApplyGameOptions(const core_options_t *o)
     g.menu_layout = o->menu_layout;
     g.black_borders = o->black_borders;
     g.fix_intermission_delay = o->fix_intermission_delay;
+    g.overunder = o->overunder;
     for (i = 0; i < LR_MAXLOCALPLAYERS; i++)
     {
         M_StringCopy(g.skin[i], o->skin[i], sizeof(g.skin[i]));
@@ -1020,8 +1023,8 @@ static void AddSkinValue(const char *value, const char *label, void *data)
 }
 
 // The core options of the other games: the rest are DOOM's alone (its
-// Crispness options, splitscreen, Walk Over/Under Monsters...), hidden
-// while another game runs. Heretic, Hexen and Strife have their own
+// Crispness options, splitscreen, Projectile Self-Damage...), hidden while
+// another game runs. Heretic, Hexen and Strife have their own
 // Crispness menu.
 #define IN_DOOM    (1u << LR_GAME_DOOM)
 #define IN_HERETIC (1u << LR_GAME_HERETIC)
@@ -1057,6 +1060,7 @@ static const struct
     { "aycdoom_kbm",                    IN_ALL },
     { "aycdoom_always_run",             IN_ALL },
     { "aycdoom_run_centers_view",       IN_DOOM | IN_STRIFE },
+    { "aycdoom_overunder",              IN_DOOM | IN_STRIFE },
     { "aycdoom_pad_deadzone",           IN_ALL },
     { "aycdoom_pad_move_speed",         IN_ALL },
     { "aycdoom_pad_turn_speed",         IN_ALL },
@@ -2056,4 +2060,26 @@ size_t retro_get_memory_size(unsigned id)
 {
     (void) id;
     return 0;
+}
+
+// The demo lumps (lr_private.h).
+const char *LR_DemoName(int n)
+{
+    static char name[9];
+
+    // a lump name has eight letters at most: DEMO9999 is the last
+    if (n < 1 || n > 9999)
+    {
+        return NULL;
+    }
+
+    M_snprintf(name, sizeof(name), "demo%d", n);
+    return DEH_String(name);
+}
+
+int LR_DemoLength(const char *name)
+{
+    const lumpindex_t lump = name != NULL ? W_CheckNumForName(name) : -1;
+
+    return lump < 0 ? -1 : W_LumpLength(lump);
 }

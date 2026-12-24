@@ -414,9 +414,10 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Ultimate DOOM have \"Read This!\", DOOM II and Final DOOM have "
         "not). DOOM: New Game, Options, Load Game, Save Game, Read This!, "
         "Quit Game. DOOM II: no Read This!. Heretic/Hexen: Game Files, "
-        "which opens Load Game and Save Game. Strife: DOOM's items, spaced "
-        "wider. Each game keeps its own logo and lettering. F1 shows the "
-        "help screens either way.",
+        "which opens Load Game and Save Game. Strife has DOOM's items "
+        "(Default), and keeps its own wider spacing with every layout. "
+        "Each game keeps its own logo and lettering. F1 shows the help "
+        "screens either way.",
         NULL,
         "hud",
         {
@@ -424,7 +425,6 @@ static struct retro_core_option_v2_definition option_defs_us[] =
             { "doom",    "DOOM" },
             { "doom2",   "DOOM II" },
             { "raven",   "Heretic/Hexen" },
-            { "strife",  "Strife" },
             { NULL, NULL },
         },
         "default"
@@ -1229,7 +1229,9 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Walk Over/Under Monsters",
         "The player can walk over and under monsters and other things "
         "instead of being blocked as if they reached from floor to "
-        "ceiling.",
+        "ceiling. In Strife, where things already have a height, the "
+        "player stands on them and steps up onto them. Off while a demo "
+        "plays or records.",
         NULL,
         "vanilla",
         OPT_OFF_ON,

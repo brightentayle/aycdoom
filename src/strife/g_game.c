@@ -140,6 +140,11 @@ boolean		netdemo;
 byte*		demobuffer;
 byte*		demo_p;
 byte*		demoend; 
+#ifdef __LIBRETRO__
+// [AYCDoom] The end of the demo that plays: one that stops short of its
+// end marker ends there (G_ReadDemoTiccmd), rather than reading on past it.
+static byte    *demo_play_end;
+#endif
 boolean         singledemo;             // quit after playing a demo from cmdline 
  
 boolean         precache = true;        // if true, load all graphics at start 
@@ -1347,6 +1352,16 @@ void G_Ticker (void)
             break; 
         } 
     }
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Failsafe: whichever way the demo started, the
+    // Vanilla-Breaking settings ("critical") never act while it plays or
+    // records.
+    if ((demoplayback || demorecording) && crispy->singleplayer)
+    {
+        CheckCrispySingleplayer(false);
+    }
+#endif
     
     // get commands, check consistancy,
     // and build new consistancy check
@@ -2521,7 +2536,11 @@ G_InitNew
 //
 void G_ReadDemoTiccmd (ticcmd_t* cmd) 
 { 
+#ifdef __LIBRETRO__
+    if (demo_play_end - demo_p < 6 || *demo_p == DEMOMARKER)
+#else
     if (*demo_p == DEMOMARKER) 
+#endif
     {
         // end of demo data stream 
         G_CheckDemoStatus (); 
@@ -2760,7 +2779,25 @@ void G_DoPlayDemo (void)
     int     demoversion;
 
     gameaction = ga_nothing; 
+#ifdef __LIBRETRO__
+    // [AYCDoom] A demo lump that is missing, or too short to hold its
+    // header (version, skill, map, the options and the eight players; an
+    // empty one, 0 bytes), is not played: on to what follows it.
+    {
+        const int lumpnum = W_CheckNumForName(defdemoname);
+
+        if (lumpnum < 0 || W_LumpLength(lumpnum) < 8 + MAXPLAYERS)
+        {
+            D_AdvanceDemo();
+            return;
+        }
+
+        demobuffer = demo_p = W_CacheLumpNum(lumpnum, PU_STATIC);
+        demo_play_end = demobuffer + W_LumpLength(lumpnum);
+    }
+#else
     demobuffer = demo_p = W_CacheLumpName (defdemoname, PU_STATIC); 
+#endif
 
     demoversion = *demo_p++;
 
@@ -2786,8 +2823,18 @@ void G_DoPlayDemo (void)
                                         "/info/patches.php\n"
                               "    This appears to be %s.";
 
+#ifdef __LIBRETRO__
+        // [AYCDoom] not fatal (as in Crispy Doom): the demo is skipped
+        fprintf(stderr, message, demoversion, STRIFE_VERSION,
+                         DemoVersionDescription(demoversion));
+        fprintf(stderr, "\n");
+        W_ReleaseLumpName(defdemoname);
+        D_AdvanceDemo();
+        return;
+#else
         I_Error(message, demoversion, STRIFE_VERSION,
                          DemoVersionDescription(demoversion));
+#endif
     }
     
     skill = *demo_p++; 

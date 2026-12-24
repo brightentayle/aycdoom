@@ -2919,7 +2919,6 @@ void MN_SetMainMenuLayout(lr_menu_layout_t layout)
     switch (layout)
     {
         case LR_MENU_LAYOUT_DOOM:
-        case LR_MENU_LAYOUT_STRIFE:
             MainMenu.items = DoomMainItems;
             MainMenu.itemCount = arrlen(DoomMainItems);
             break;

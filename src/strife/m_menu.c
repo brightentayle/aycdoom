@@ -322,8 +322,8 @@ static menu_t FilesDef =
 
 static const menuitem_t gamefiles_item = {1,"",M_GameFiles,'g'};
 
-// The line spacing of the main menu and of Game Files: that of the
-// layout's game (DOOM 16, Heretic and Hexen 20, Strife 19).
+// The line spacing of the main menu and of Game Files: Strife's, with
+// every layout.
 static int main_lineheight = LINEHEIGHT;
 #endif
 
@@ -1489,9 +1489,10 @@ void M_SetMainMenuLayout(lr_menu_layout_t layout)
         main_items_saved = true;
     }
 
+    // Strife's own items are DOOM's
     if (layout == LR_MENU_LAYOUT_DEFAULT)
     {
-        layout = LR_MENU_LAYOUT_STRIFE;
+        layout = LR_MENU_LAYOUT_DOOM;
     }
 
     // the cursor stays on its item
@@ -1528,30 +1529,10 @@ void M_SetMainMenuLayout(lr_menu_layout_t layout)
 
     MainDef.numitems = n;
 
-    // Under Strife's logo; DOOM II's five items half a line lower than
-    // DOOM's six, as in DOOM.
-    switch (layout)
-    {
-        case LR_MENU_LAYOUT_DOOM:
-            main_lineheight = 16;
-            MainDef.y = 45;
-            break;
-
-        case LR_MENU_LAYOUT_DOOM2:
-            main_lineheight = 16;
-            MainDef.y = 53;
-            break;
-
-        case LR_MENU_LAYOUT_RAVEN:
-            main_lineheight = 20;
-            MainDef.y = 45;
-            break;
-
-        default:
-            main_lineheight = LINEHEIGHT;
-            MainDef.y = 45;
-            break;
-    }
+    // Strife's spacing whatever the layout, under Strife's logo; five
+    // items half a line lower than six, as DOOM II's are in DOOM.
+    main_lineheight = LINEHEIGHT;
+    MainDef.y = n < main_end ? 45 + LINEHEIGHT / 2 : 45;
 
     FilesDef.x = MainDef.x;
     FilesDef.y = MainDef.y;

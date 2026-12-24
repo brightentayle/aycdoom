@@ -791,6 +791,37 @@ void D_AdvanceDemo (void)
 //
 // [STRIFE] Modified for the opening slideshow and the exit screen
 //
+#ifdef __LIBRETRO__
+// [AYCDoom] Strife plays DEMO1 after its intro: DEMO2, DEMO3... follow it,
+// each one right after the one before, as long as the WADs have them,
+// before the credits. A demo lump that is empty (0 bytes) is not played.
+static int lastdemo;    // the last demo number of them looked at (0: none)
+
+// The next of these demos that has something in it, playing; false if
+// there are no more.
+static boolean D_PlayNextDemo (void)
+{
+    const char *demo;
+    int length;
+
+    while ((length = LR_DemoLength(demo = LR_DemoName(lastdemo + 1))) >= 0)
+    {
+        lastdemo++;
+
+        if (length > 0)
+        {
+            ClearTmp();
+            pagetic = 9*TICRATE;
+            G_DeferedPlayDemo(demo);
+            return true;
+        }
+    }
+
+    lastdemo = 0;
+    return false;
+}
+#endif
+
 void D_DoAdvanceDemo (void)
 {
     players[consoleplayer].playerstate = PST_LIVE;  // not reborn
@@ -801,6 +832,15 @@ void D_DoAdvanceDemo (void)
     
     // [crispy] update the "singleplayer" variable
     CheckCrispySingleplayer(!demorecording && !demoplayback && !netgame);
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the demo after the one that has ended, if any; then the
+    // credits (demosequence 10)
+    if (lastdemo > 0 && D_PlayNextDemo())
+    {
+        return;
+    }
+#endif
 
     // villsa 09/12/10: [STRIFE] converted pagetics to ticrate
     switch (demosequence)
@@ -889,10 +929,22 @@ void D_DoAdvanceDemo (void)
         wipegamestate = -1;
         break;
     case 8: // demo
+#ifdef __LIBRETRO__
+        // DEMO1, or the first demo after it with something in it; with
+        // none, the credits at once
+        lastdemo = 0;
+        demosequence = 10;
+        if (!D_PlayNextDemo())
+        {
+            D_DoAdvanceDemo();
+        }
+        return;
+#else
         ClearTmp();
         pagetic = 9*TICRATE;
         G_DeferedPlayDemo(DEH_String("demo1"));
         break;
+#endif
     case 9: // velocity logo? - unused...
         pagetic = 6*TICRATE;
         gamestate = GS_DEMOSCREEN;
@@ -931,6 +983,9 @@ void D_StartTitle (void)
     gameaction = ga_nothing;
     automapactive = false; // [crispy]
     demosequence = -2;
+#ifdef __LIBRETRO__
+    lastdemo = 0;
+#endif
     D_AdvanceDemo ();
 }
 
