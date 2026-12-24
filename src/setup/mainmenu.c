@@ -261,7 +261,7 @@ void MainMenu(void)
     // settings are left here.
     //
     // Level Warp is a menu item rather than F2, so that a gamepad reaches
-    // it. Demos are recorded and replayed in DOOM only.
+    // it, as are the demos of each game.
     TXT_AddWidgets(window,
         TXT_NewButton2("Configure Keyboard",
                        (TxtWidgetSignalFunc) ConfigKeyboard, NULL),
@@ -272,17 +272,11 @@ void MainMenu(void)
         TXT_NewStrut(0, 1),
         TXT_NewButton2("Warp to level",
                        (TxtWidgetSignalFunc) WarpMenu, NULL),
+        TXT_NewButton2("Record a demo",
+                       (TxtWidgetSignalFunc) RecordDemoMenu, NULL),
+        TXT_NewButton2("Replay a demo",
+                       (TxtWidgetSignalFunc) ReplayDemoMenu, NULL),
         NULL);
-
-    if (gamemission == doom)
-    {
-        TXT_AddWidgets(window,
-            TXT_NewButton2("Record a demo",
-                           (TxtWidgetSignalFunc) RecordDemoMenu, NULL),
-            TXT_NewButton2("Replay a demo",
-                           (TxtWidgetSignalFunc) ReplayDemoMenu, NULL),
-            NULL);
-    }
 
     quit_action = TXT_NewWindowAction(KEY_ESCAPE, "Quit");
     TXT_SignalConnect(quit_action, "pressed", QuitConfirm, NULL);

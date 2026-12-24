@@ -2967,8 +2967,10 @@ void G_DeathMatchSpawnPlayer (int playernum)
     // tries takes the first free one in turn from the start of its turn
     // (the players take turns over the starts: with four starts, player 5
     // has start 1), else waits there for room (see G_WaitingPlayerSpawns)
-    // (while a demo records, only where vanilla DOOM stops with an error)
-    if (LOCALGAME && (!demorecording || selections < 4))
+    // (while a demo records, only where vanilla DOOM stops with an error;
+    // so the demo of one plays back)
+    if ((LOCALGAME && (!demorecording || selections < 4))
+     || (netdemo && selections < 4))
     {
         mapthing_t spots[MAX_DM_STARTS + MAXPLAYERS];
         const int numspots = G_DeathMatchSpots (spots);
@@ -4247,7 +4249,8 @@ static const char *defdemoname;
 void G_ReadDemoTiccmd (ticcmd_t* cmd) 
 { 
 #ifdef __LIBRETRO__
-    if (demo_play_end - demo_p < (longtics ? 5 : 4) || *demo_p == DEMOMARKER)
+    if ((demo_play_end != NULL && demo_play_end - demo_p < (longtics ? 5 : 4))
+     || *demo_p == DEMOMARKER)
 #else
     if (*demo_p == DEMOMARKER) 
 #endif
@@ -4469,6 +4472,9 @@ void G_RecordDemo (const char *name)
     demoend = demobuffer + maxsize;
 #ifdef __LIBRETRO__
     demo_max_size = maxsize;
+    // [AYCDoom] (no end of a demo that played: the demo being recorded is
+    // read back as it is written, G_ReadDemoTiccmd)
+    demo_play_end = NULL;
 #endif
 	
     demorecording = true; 

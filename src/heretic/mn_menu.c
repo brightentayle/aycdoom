@@ -1254,6 +1254,18 @@ static void DrawOptions2Menu(void)
 
 static boolean SCNetCheck(int option)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] a new or loaded game would not be in the demo being
+    // recorded
+    if (demorecording && (option == 1 || option == 2))
+    {
+        P_SetMessage(&players[consoleplayer], option == 1
+                     ? "YOU CAN'T START A NEW GAME WHILE RECORDING!"
+                     : "YOU CAN'T LOAD A GAME WHILE RECORDING!", true);
+        MenuActive = false;
+        return false;
+    }
+#endif
     if (!netgame)
     {                           // okay to go into the menu
         return true;
@@ -1301,7 +1313,12 @@ static boolean SCQuitGame(int option)
 
 static boolean SCEndGame(int option)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] and the demo of Setup's "Replay a demo" (back to setup)
+    if (!singledemo && (demoplayback || netgame))
+#else
     if (demoplayback || netgame)
+#endif
     {
         return false;
     }
@@ -2317,6 +2334,20 @@ boolean MN_Responder(event_t * event)
 #else
                     I_SetPalette(0);
 #endif
+#ifdef __LIBRETRO__
+                    // [AYCDoom] the demo of Setup's "Record a demo" or
+                    // "Replay a demo" is saved or over: the core goes back
+                    // to setup instead
+                    if (demorecording || singledemo)
+                    {
+                        G_CheckDemoStatus();
+                    }
+
+                    if (G_LibretroDemoEnded())
+                    {
+                        break;
+                    }
+#endif
                     D_StartTitle();     // go to intro/demo mode.
                     break;
 
@@ -2492,7 +2523,11 @@ boolean MN_Responder(event_t * event)
         }
         else if (key == key_menu_endgame)         // F7 (end game)
         {
+#ifdef __LIBRETRO__
+            if (gamestate == GS_LEVEL && (!demoplayback || singledemo))
+#else
             if (gamestate == GS_LEVEL && !demoplayback)
+#endif
             {
                 S_StartSound(NULL, sfx_chat);
                 SCEndGame(0);
@@ -2506,6 +2541,14 @@ boolean MN_Responder(event_t * event)
         }
         else if (key == key_menu_qload)           // F9 (quickload)
         {
+#ifdef __LIBRETRO__
+            // [AYCDoom] (SCNetCheck)
+            if (demorecording)
+            {
+                SCNetCheck(2);
+                return true;
+            }
+#endif
             if (!quickload || quickload == -1)
             {
                 MenuActive = true;

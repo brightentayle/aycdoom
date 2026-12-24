@@ -544,9 +544,9 @@ boolean ST_Responder(event_t* ev)
 
     // [STRIFE] Cheats below are not allowed in netgames or demos
 #ifdef __LIBRETRO__
-    // [AYCDoom] allowed in a local multiplayer game not recording a demo
-    // (for player 1), as in DOOM
-    if((netgame && !(LOCALGAME && !demorecording)) || !usergame)
+    // [AYCDoom] allowed in a local multiplayer game (for player 1), as in
+    // DOOM; not while a demo records (it would play back without them)
+    if((netgame && !LOCALGAME) || demorecording || !usergame)
 #else
     if(netgame || !usergame)
 #endif

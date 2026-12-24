@@ -280,7 +280,9 @@ into folders named after the core, that folder is used as it is.
 The autoload, skin and demo folders are in RetroArch's "system" folder
 instead: `<system>/aycdoom/autoload/`, `<system>/aycdoom/skins/doom-all/`
 (see above) and `<system>/aycdoom/demos/`, where Setup's "Record a demo"
-saves demos and "Replay a demo" finds them (see Setup).
+saves DOOM's demos and "Replay a demo" finds them (see Setup); those of
+Heretic, Hexen and Strife are in `<system>/aycdoom/demos/heretic/`,
+`demos/hexen/` and `demos/strife/`.
 
 The core options override the matching settings of the configuration files.
 The game's own screenshot key, if you bind one, saves PCX files in
@@ -702,8 +704,6 @@ games, with the game types of crispy-strife-setup.
   games had (4 in Heretic, 8 in Hexen, 4 in the Hexen demo), Deathmatch
   2.0 and 3.0; in these games and Strife, DOOM's short messages, waiting
   players and intermission changes.
-* Recording demos (the games play their own demos on the title screen), and
-  Setup's Record a demo and Replay a demo.
 * Double-Tap for 180 Turn and Double-Tap Sensitivity, Arrow/D-Pad Turn
   Sensitivity, Shorttic Turning and the SR50 modifier.
 * DOOM's Crispness core options (the game's own Crispness menu has them),
@@ -862,8 +862,9 @@ players, whatever Setup says.
   with columns too narrow for two digits each, every other column of frags
   is in gold.
 * **Demos** of more than one player (co-operative or deathmatch demos, as
-  recorded by Doom's network games or by Setup's "Record a demo"; up to
-  four players) play back split
+  recorded by the games' network games or by Setup's "Record a demo"; up
+  to four players in DOOM and Heretic, eight in Hexen and Strife) play back
+  split
   the same way, with a view, a HUD, messages and screen tints for each
   player. When such a demo ends, the screen wipe to what comes next starts
   from the demo's last split frame. Single-player demos play as before.
@@ -918,17 +919,23 @@ with what still applies in RetroArch:
   that level: Hexen at the map chosen itself (its `-warp` counts in the
   game's own warp numbers), Strife as a new game with nothing kept of the
   last one's maps.
-* **Record a demo**: records a demo that the original DOOM plays (see
+* **Record a demo**: records a demo that the original game plays (see
   Recording and replaying demos). Pick the skill, the level, the monster
-  options and, under Multiplayer, **Players** (1 to 4, a number field as
-  Local players) and **Game mode**
-  (Co-operative, Deathmatch or Deathmatch 2.0), then **Start recording**.
-* **Replay a demo**: the list of the demos in `<system>/aycdoom/demos/`
-  (files ending in `.lmp`); select one to play it.
+  options and, under Multiplayer, **Players** (a number field as Local
+  players) and **Game mode**, then **Start recording**:
+  * DOOM: 1 to 4 players; Co-operative, Deathmatch or Deathmatch 2.0.
+  * Heretic: 1 to 4 players; Co-operative or Deathmatch. No Fast monsters
+    (the original has none).
+  * Hexen: **Class** (player 1's) above the skill, 1 to 8 players (4 in
+    the Hexen demo), Co-operative or Deathmatch, and **Player classes**
+    (players 2 to 8). No Fast monsters (the original has none).
+  * Strife: 1 to 8 players; Normal deathmatch or Items respawn.
+* **Replay a demo**: the list of the game's demos in
+  `<system>/aycdoom/demos/` (DOOM's) or its `heretic/`, `hexen/` or
+  `strife/` folder (files ending in `.lmp`); select one to play it.
 
-Record a demo and Replay a demo are DOOM's alone. The Accessibility window
-is gone: its options are core options (Visuals: accessibility, under Core
-options).
+The Accessibility window is gone: its options are core options (Visuals:
+accessibility, under Core options).
 
 Esc > Quit closes the content (asking whether to save). Setup has no help
 pages (F1 in Crispy Doom, which opens a web page). The display and
@@ -951,31 +958,49 @@ there, with what was changed in Setup, and Esc > Quit closes the content.
 
 ### Recording and replaying demos
 
-"Record a demo" saves the demo in `<system>/aycdoom/demos/` (made if
+"Record a demo" saves the demo in `<system>/aycdoom/demos/` (DOOM's) or
+`<system>/aycdoom/demos/heretic/`, `hexen/` or `strife/` (made if
 missing) as `<WAD>-<date>_<time>-<N>P.lmp`: the PWAD's name (the IWAD's
 without one), the date and time it started, and the number of players, as
 in `freedoom2-20261223_185816-1P.lmp` (a demo started in the same second as
 another one gets `-00000`, `-00001`... after it). A "Recording demo" message
 shows its name. With more than one player, it is a local game of that many
-players (see Local multiplayer), recorded as Doom's network games record
-theirs.
+players (see Local multiplayer, and Local multiplayer in Heretic and Hexen
+or Local deathmatch in Strife), recorded as the game's network games
+record theirs.
 
 The demo is recorded by the rules of the original game, whatever the core
-options say, so that DOOM v1.9 (and Chocolate Doom, Crispy Doom, PrBoom+ in
-its vanilla mode...) plays it back the same:
+options say, so that the original plays it back the same: DOOM v1.9 (and
+Chocolate Doom, Crispy Doom, PrBoom+ in its vanilla mode...), Heretic v1.3,
+Hexen v1.1 or Strife v1.2 and later (and Chocolate and Crispy Heretic,
+Hexen and Strife):
 
 * Turning is in the original's coarse demo steps (Input > Shorttic Turning
   on), and the Doom v1.91 format of fine turning (`-longtics`) is not used.
 * The Vanilla-Breaking options are off: no vertical aiming, jumping,
   walking over or under monsters, projectile self-damage or longer
   intermission, and things are infinitely tall.
-* Cheats that change the game are refused ("Cheater!"), as Crispy Doom does
-  while it records. In a single-player demo the few left (IDCLEV, IDMUS,
-  IDBEHOLD A and L...) work as in the original; in a demo of more than one
-  player none do, as in the original's network games.
-* No time limit or frag limit, none of the Multiplayer options Spawn With
-  Shotgun, Keep Keys on Death and Keep Weapons on Death, and the
-  intermission screens last as long as in the original.
+* Cheats that change the game are refused ("Cheater!" in DOOM), as Crispy
+  Doom does while it records. In a single-player demo the few left work
+  as in the original: in DOOM IDCLEV, IDMUS, IDBEHOLD A and L...; in
+  Heretic ENGAGE, NOISE and TICKER; in Hexen the music cheats; in Strife
+  SPIN, DOTS and SHOWFPS. In a demo of more than one player none do, as
+  in the original's network games (Hexen's music cheats still do).
+* No time limit or frag limit (nor Strife's Exit lock), none of the
+  Multiplayer options Spawn With Shotgun, Keep Keys on Death and Keep
+  Weapons on Death, and the intermission screens last as long as in the
+  original.
+* Heretic's and Hexen's demos do not say whether they are a deathmatch: the
+  original plays a deathmatch demo as one only with `-deathmatch` on its
+  command line. The core writes the command line that plays the demo
+  (`-deathmatch` included) in a footer after the demo's end, as Crispy
+  Doom does for its own demos, and reads it back from there. Respawning
+  monsters and No monsters are kept only in flags of the demo header that
+  vvHeretic and Crispy Heretic and Hexen read, not the original ("Not
+  vanilla").
+* A Strife deathmatch recorded keeps the original's hub: a level gone back
+  to is as it was left (a local deathmatch otherwise starts each level
+  afresh).
 * With Compatibility > **Vanilla Demo Limit** enabled (the default),
   recording stops when the demo reaches the size of the original's demo
   buffer (128 KiB: about 15 minutes for one player, 7 for two, 4 for four),
@@ -985,11 +1010,14 @@ its vanilla mode...) plays it back the same:
 
 If one of these comes back on while the demo records, a "Not vanilla: ..."
 message says what it was, and the core turns it off again where it can. The
-same message appears if a demo somehow gets more than four players, or if
-a level lacks a player start or (with fewer than four of them) deathmatch
-starts, which the original stops on with an error. Loading a savegame is
-refused while a demo records ("you can't load a game while recording a
-demo!"), as the original would make that a different demo.
+same message appears if a DOOM demo somehow gets more than four players, or
+if a level lacks a player start (DOOM and Hexen) or has fewer than four
+deathmatch starts (DOOM and Strife; most of Strife's levels do), which the
+original stops or crashes on; the core's own replay plays such a demo as
+it was recorded. Loading a savegame is refused while a demo records ("you
+can't load a game while recording a demo!"), as the original would make
+that a different demo, and so is New Game in the menu (a message in
+Heretic, Hexen and Strife; DOOM's does nothing, as in Crispy Doom).
 
 Recording stops, and the demo is saved, when:
 
@@ -1002,21 +1030,26 @@ Recording stops, and the demo is saved, when:
 * The demo reaches the vanilla limit: back to Setup.
 
 A "Demo saved" message shows its name each time. What restarts the game or
-the level while recording (New Game in the menu, the IDCLEV cheat, Crispy
-Doom's "restart level" and "next level" keys) ends the demo there and starts
-a new one, as in Crispy Doom: the new file is named in a new "Recording
-demo" message.
+the level while recording (DOOM's IDCLEV and Heretic's ENGAGE cheats, the
+"restart level" key, Crispy Doom's "next level" key) ends the demo there
+and starts a new one, as in Crispy Doom: the new file is named in a new
+"Recording demo" message.
 
 "Replay a demo" plays the demos of DOOM v1.9, as Crispy Doom does: those
 of the original and of ports that record in its format, and those of the
 Doom v1.91 format of fine turning (`-longtics`). It says so instead if the
 file is too short to be a demo, is from an older version of DOOM (v1.0 to
 v1.8) or in another format (Boom, MBF, PrBoom+ complevels...), or is of a
-level the game lacks. Pause pauses the playback.
+level the game lacks. In the other games it plays the demos of Heretic
+v1.3, Hexen v1.1 and Strife v1.2 and later (and those of Chocolate and
+Crispy Heretic, Hexen and Strife, with their header flags and footer),
+and says so instead if the file is too short or not a demo of the game,
+is from Strife v1.0, or is of a level the game lacks. Pause pauses the
+playback.
 When the demo ends, or on End Game in the game's menu, the game goes back
-to Setup. Pressing Q while a demo plays takes over from there, as in Crispy
-Doom: the game goes on with the controls in your hands, recorded as a new
-demo in `<system>/aycdoom/demos/` (single-player demos only).
+to Setup. In DOOM, pressing Q while a demo plays takes over from there, as
+in Crispy Doom: the game goes on with the controls in your hands, recorded
+as a new demo in `<system>/aycdoom/demos/` (single-player demos only).
 
 ## Core options
 

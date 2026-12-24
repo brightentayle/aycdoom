@@ -140,6 +140,9 @@ static boolean SpotTaken(int group, const mapthing_t *spot)
 // player 1, and respawn there (their start from then on). Those of the
 // level's start are spawned.
 //
+extern boolean netdemo;
+void G_NotVanillaInDemo(const char *what);
+
 static void P_SpawnMissingPlayers(void)
 {
     static const int offsets[][2] = {
@@ -194,6 +197,12 @@ static void P_SpawnMissingPlayers(void)
 
             spot.type = i + 1;
             playerstarts[group][i] = spot;
+
+            if (group == 0)
+            {
+                G_NotVanillaInDemo("a player start is missing "
+                                   "(vanilla Hexen crashes)");
+            }
 
             if (group == 0 && players[i].mo == NULL)
             {
@@ -1034,8 +1043,9 @@ void P_SetupLevel(int episode, int map, int playermask, skill_t skill)
 #ifdef __LIBRETRO__
     // [AYCDoom] the starts of this level only, and no player's body yet
     // (those of the last level are gone): the players without a start on
-    // this level are those left without one (P_SpawnMissingPlayers)
-    if (LOCALGAME)
+    // this level are those left without one (P_SpawnMissingPlayers); so
+    // in the demo of a local game
+    if (LOCALGAME || netdemo)
     {
         memset(playerstarts, 0, sizeof(playerstarts));
 
@@ -1050,7 +1060,7 @@ void P_SetupLevel(int episode, int map, int playermask, skill_t skill)
 #ifdef __LIBRETRO__
     // [AYCDoom] a level with fewer player starts than local players (once
     // the polyobjs are in place, for the spots' checks)
-    if (!deathmatch && LOCALGAME)
+    if (!deathmatch && (LOCALGAME || netdemo))
     {
         P_SpawnMissingPlayers();
     }

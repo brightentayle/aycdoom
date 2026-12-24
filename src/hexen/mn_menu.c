@@ -1371,7 +1371,12 @@ static void SCQuitGame(int option)
 
 static void SCEndGame(int option)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] and the demo of Setup's "Replay a demo" (back to setup)
+    if (demoplayback && !singledemo)
+#else
     if (demoplayback)
+#endif
     {
         return;
     }
@@ -1415,6 +1420,24 @@ static void SCMessages(int option)
 
 static boolean SCNetCheck(int option)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] a new or loaded game would not be in the demo being
+    // recorded; the demo of Setup's "Replay a demo" ends (back to setup)
+    if (demorecording && (option == 1 || option == 2))
+    {
+        P_SetMessage(&players[consoleplayer], option == 1
+                     ? "YOU CAN'T START A NEW GAME WHILE RECORDING!"
+                     : "YOU CAN'T LOAD A GAME WHILE RECORDING!", true);
+        MenuActive = false;
+        S_StartSound(NULL, SFX_CHAT);
+        return false;
+    }
+
+    if (singledemo && option == 3)
+    {
+        return true;
+    }
+#endif
     if (!netgame)
     {
         return true;
@@ -2433,6 +2456,20 @@ boolean MN_Responder(event_t * event)
 #else
                     I_SetPalette(0);
 #endif
+#ifdef __LIBRETRO__
+                    // [AYCDoom] the demo of Setup's "Record a demo" or
+                    // "Replay a demo" is saved or over: the core goes back
+                    // to setup instead
+                    if (demorecording || singledemo)
+                    {
+                        G_CheckDemoStatus();
+                    }
+
+                    if (G_LibretroDemoEnded())
+                    {
+                        return false;
+                    }
+#endif
                     H2_StartTitle();    // go to intro/demo mode.
                     // [crispy] re-init startepisode for correct demo reel
                     if (crispy->havedeathkings && gameepisode != startepisode)
@@ -2613,7 +2650,11 @@ boolean MN_Responder(event_t * event)
         {
             if (SCNetCheck(3))
             {
+#ifdef __LIBRETRO__
+                if (gamestate == GS_LEVEL && (!demoplayback || singledemo))
+#else
                 if (gamestate == GS_LEVEL && !demoplayback)
+#endif
                 {
                     S_StartSound(NULL, SFX_CHAT);
                     SCEndGame(0);

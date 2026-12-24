@@ -1384,9 +1384,12 @@ static boolean HandleCheats(byte key)
 //--------------------------------------------------------------------------
 
 #ifdef __LIBRETRO__
-// [AYCDoom] a local multiplayer game has the cheats of a single player game
-#define NIGHTMARE_NETGAME_CHECK if((netgame&&!LOCALGAME)||gameskill==sk_nightmare){return;}
-#define NETGAME_CHECK if(netgame&&!LOCALGAME){return;}
+// [AYCDoom] a local multiplayer game has the cheats of a single player
+// game; while a demo records, those that change the game are off (it would
+// play back without them), and in a demo of more than one player all of
+// them, as in a network game
+#define NIGHTMARE_NETGAME_CHECK if((netgame&&!LOCALGAME)||demorecording||gameskill==sk_nightmare){return;}
+#define NETGAME_CHECK if(netgame&&!(LOCALGAME&&!demorecording)){return;}
 #else
 #define NIGHTMARE_NETGAME_CHECK if(netgame||gameskill==sk_nightmare){return;}
 #define NETGAME_CHECK if(netgame){return;}

@@ -103,6 +103,18 @@ void G_DeferedInitNewGame(skill_t skill, int map);
 void G_DeferedInitNewGame(skill_t skill, int episode, int map);
 #endif
 
+// Setup's "Record a demo" and "Replay a demo": a new game recorded as
+// the original game records it (with its local players; Hexen: player 1's
+// class as PlayerClass[0] is, the others' as Setup's), a demo file played;
+// true once the demo of either is over and the core goes back to setup,
+// and clearing that; a demo being recorded saved (as the content closes).
+void G_LibretroRecordDemo(int skill, int episode, int map, int numplayers,
+                          int gamemode);
+void G_LibretroPlayDemo(const char *path);
+boolean G_LibretroDemoEnded(void);
+void G_LibretroClearDemoEnd(void);
+void G_LibretroSaveDemo(void);
+
 // The inventory bar of a player is open (the player chooses an item;
 // Strife: the bar shows for a while after the player moves through it).
 boolean G_InventoryOpen(int playernum);

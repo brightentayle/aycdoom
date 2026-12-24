@@ -120,6 +120,17 @@ typedef struct
 const char *LR_GetDemosDir(void);
 char *LR_NewDemoName(int numplayers);
 
+// Heretic, Hexen and Strife (libretro.c): a demo file read whole into the
+// zone (NULL: unreadable, *length -1, or empty, 0); whether the footer
+// after a demo's end marker has a parameter in its CMDLINE lump; a toast
+// for what the original would not play back the same, once per demo.
+byte *LR_ReadDemoFile(const char *path, int *length);
+boolean LR_DemoFooterHasParm(const byte *footer, int length,
+                             const char *parm);
+void LR_DemoWarningsReset(void);
+void LR_DemoNotVanilla(const char *demoname, const char *what);
+void LR_DemoRecordingToast(const char *demoname);
+
 // Setup's demos (g_game.c).
 void G_LibretroRecordDemo(int skill, int episode, int map, int numplayers,
                           int gamemode);

@@ -826,8 +826,8 @@ void P_LoadThings (int lump)
 #ifdef __LIBRETRO__
                 // [AYCDoom] next to another player, or on a free
                 // deathmatch start; else waiting for room, at player 1's
-                // start
-                if (LOCALGAME && i > 0 && player1start)
+                // start (and so in the demo of a local game)
+                if ((LOCALGAME || netdemo) && i > 0 && player1start)
                 {
                     mapthing_t spot;
 

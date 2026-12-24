@@ -511,6 +511,10 @@ void D_DoomMain(void)
     int p;
 
     I_AtExit(D_HexenQuitMessage, false);
+#ifdef __LIBRETRO__
+    // [AYCDoom] a demo being recorded is saved as the content closes
+    I_AtExit(G_LibretroSaveDemo, true);
+#endif
     startepisode = 1;
     gameepisode = prev_episode = startepisode; // [crispy] init gameepisode
     autostart = false;

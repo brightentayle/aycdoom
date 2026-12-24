@@ -1016,6 +1016,15 @@ void M_LoadSelect(int choice)
 //
 void M_LoadGame (int choice)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] a loaded game would not be in the demo
+    if (demorecording)
+    {
+        M_StartMessage(DEH_String(LOADDEMO), NULL, false);
+        return;
+    }
+#endif
+
     if (netgame)
     {
         M_StartMessage(DEH_String(LOADNET), NULL, false);
@@ -1262,6 +1271,15 @@ void M_QuickLoadResponse(int key)
 //
 void M_QuickLoad(void)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] a loaded game would not be in the demo
+    if (demorecording)
+    {
+        M_StartMessage(DEH_String(LOADDEMO), NULL, false);
+        return;
+    }
+#endif
+
     if (netgame)
     {
         M_StartMessage(DEH_String(QLOADNET),NULL,false);
@@ -1575,6 +1593,15 @@ void M_DrawNewGame(void)
 
 void M_NewGame(int choice)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] a new game would not be in the demo (as in Crispy Doom)
+    if (demorecording)
+    {
+        M_StartMessage(DEH_String(NEWDEMO), NULL, false);
+        return;
+    }
+#endif
+
     if (netgame && !demoplayback)
     {
         M_StartMessage(DEH_String(NEWGAME),NULL,false);
@@ -1969,21 +1996,41 @@ void M_EndGameResponse(int key)
     if (key != key_menu_confirm && key != key_menu_forward)
         return;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] the demo of Setup's "Record a demo" or "Replay a demo" is
+    // saved or over: the core goes back to setup instead
+    if (demorecording || singledemo)
+        G_CheckDemoStatus();
+#endif
+
     currentMenu->lastOn = itemOn;
     M_ClearMenus (0);
+#ifdef __LIBRETRO__
+    if (G_LibretroDemoEnded())
+        return;
+#endif
     D_StartTitle ();
 }
 
 void M_EndGame(int choice)
 {
     choice = 0;
+#ifdef __LIBRETRO__
+    // [AYCDoom] and the demo of Setup's "Replay a demo" (back to setup)
+    if (!usergame && !singledemo)
+#else
     if (!usergame)
+#endif
     {
         S_StartSound(NULL,sfx_oof);
         return;
     }
 
+#ifdef __LIBRETRO__
+    if (netgame && !singledemo)
+#else
     if (netgame)
+#endif
     {
         M_StartMessage(DEH_String(NETEND),NULL,false);
         return;

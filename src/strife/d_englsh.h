@@ -38,6 +38,11 @@
 #define QUITMSG	"are you sure you want to\nquit this great game?"
 // [STRIFE] modified:
 #define LOADNET 	"you can't load while in a net game!\n\n"PRESSKEY
+#ifdef __LIBRETRO__
+// [AYCDoom]
+#define LOADDEMO	"you can't load a game\nwhile recording a demo!\n\n"PRESSKEY
+#define NEWDEMO	"you can't start a new game\nwhile recording a demo!\n\n"PRESSKEY
+#endif
 #define QLOADNET	"you can't quickload during a netgame!\n\n"PRESSKEY
 // [STRIFE] modified:
 #define QSAVESPOT	"you haven't picked a\nquicksave slot yet!\n\n"PRESSKEY

@@ -111,10 +111,13 @@ static void SetVideoMode(int hires, int widescreen, int aspect)
 // comes next.
 static void StopGame(void)
 {
-    if (demorecording)
+    // (the demo of Setup's "Replay a demo" is over too)
+    if (demorecording || singledemo)
     {
         G_CheckDemoStatus();
     }
+
+    G_LibretroClearDemoEnd();
 
     if (paused)
     {
@@ -154,7 +157,7 @@ static void ReloadConfig(void)
 }
 
 // Back from setup: its Level Warp choice (as -warp and the monster
-// options do at startup), or the title screen.
+// options do at startup), a demo to record or replay, or the title screen.
 static void LeaveSetup(const lr_warp_t *warp)
 {
     ReloadConfig();
@@ -162,12 +165,21 @@ static void LeaveSetup(const lr_warp_t *warp)
     advancedemo = false;
     demoplayback = false;
     gameaction = ga_nothing;
+    level_timelimit = 0;
+    fraglimit = 0;
 
-    if (warp == NULL || warp->mode != LR_WARP_LEVEL)
+    if (warp == NULL || warp->mode == LR_WARP_REPLAY)
     {
         nomonsters = false;
         respawnparm = false;
         crispy->fast = false;
+
+        if (warp != NULL)
+        {
+            G_LibretroPlayDemo(warp->demo);
+            return;
+        }
+
         D_StartTitle();
         return;
     }
@@ -176,6 +188,16 @@ static void LeaveSetup(const lr_warp_t *warp)
     nomonsters = warp->nomonsters;
     respawnparm = warp->respawn;
     crispy->fast = warp->fast;
+
+    // Record a demo: its players and game mode (single player, or a local
+    // game of that many players)
+    if (warp->mode == LR_WARP_RECORD)
+    {
+        G_LibretroRecordDemo(warp->skill, warp->episode, warp->map,
+                             warp->players, warp->gamemode);
+        return;
+    }
+
     // (the players of Level Warp's Local players and Game mode, its time
     // and frag limits)
     G_SetLocalPlayers(local_players, local_gamemode);
@@ -244,7 +266,7 @@ const lr_game_t lr_game_heretic =
     EnterSetup,
     LeaveSetup,
     ReloadConfig,
-    NULL,               // no setup demos
+    G_LibretroDemoEnded,
 
     StartFrame,
 

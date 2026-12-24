@@ -1133,6 +1133,10 @@ void D_DoomMain(void)
     I_PrintBanner(PACKAGE_STRING);
 
     I_AtExit(D_Endoom, false);
+#ifdef __LIBRETRO__
+    // [AYCDoom] a demo being recorded is saved as the content closes
+    I_AtExit(G_LibretroSaveDemo, true);
+#endif
 
     //!
     // @category game

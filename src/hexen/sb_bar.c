@@ -1981,8 +1981,10 @@ static boolean HandleCheats(byte key)
         return (false);
     }
 #ifdef __LIBRETRO__
-    // [AYCDoom] a local multiplayer game has the cheats of a single player game
-    else if (netgame && !LOCALGAME)
+    // [AYCDoom] a local multiplayer game has the cheats of a single player
+    // game; while a demo records, only the music cheats work (it would play
+    // back without the others), as in a network game
+    else if ((netgame && !LOCALGAME) || demorecording)
 #else
     else if (netgame)
 #endif

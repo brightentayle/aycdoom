@@ -323,10 +323,14 @@ static int timelimit_minutes = 0;
 static int fraglimit_frags = 0;
 static int exitlock_minutes = 0;
 
-// "Record a demo": as many players as a vanilla demo has, and the game
-// modes of vanilla DOOM (no Deathmatch 3.0).
-#define RECORD_MAX_PLAYERS 4
-#define RECORD_GAMEMODES 3
+// "Record a demo": as many players as a vanilla demo has (DOOM and
+// Heretic 4, Hexen and Strife 8), and the game modes of the original's
+// network games (DOOM: no Deathmatch 3.0; Heretic and Hexen:
+// Co-operative or Deathmatch; Strife: Normal deathmatch or Items respawn,
+// a single player's demo is single player).
+#define RECORD_MAX_PLAYERS \
+    (gamemission == doom || gamemission == heretic ? 4 : 8)
+#define RECORD_GAMEMODES (gamemission == doom ? 3 : 2)
 
 static int record_players = 1;
 static int record_gamemode = 0;
@@ -707,17 +711,34 @@ static txt_window_t *NewGameWindow(const char *title, const char *level_label)
     return window;
 }
 
-static void AddMonsterOptions(txt_window_t *window)
+// The monster options (with_fast: and "Fast monsters", which Heretic's
+// and Hexen's demos leave out: the originals have no such option).
+static void AddMonsterOptions(txt_window_t *window, boolean with_fast)
 {
     TXT_AddWidgets(window,
                    TXT_NewSeparator("Monster options"),
                    TXT_NewInvertedCheckBox("Monsters enabled", &nomonsters),
                    TXT_TABLE_OVERFLOW_RIGHT,
-                   TXT_NewCheckBox("Fast monsters", &fast),
-                   TXT_TABLE_OVERFLOW_RIGHT,
+                   NULL);
+
+    if (with_fast)
+    {
+        TXT_AddWidgets(window,
+                       TXT_NewCheckBox("Fast monsters", &fast),
+                       TXT_TABLE_OVERFLOW_RIGHT,
+                       NULL);
+    }
+
+    TXT_AddWidgets(window,
                    TXT_NewCheckBox("Respawning monsters", &respawn),
                    TXT_TABLE_OVERFLOW_RIGHT,
                    NULL);
+}
+
+// The original records Fast monsters in its demos (DOOM, Strife).
+static boolean DemosHaveFastMonsters(void)
+{
+    return gamemission != heretic && gamemission != hexen;
 }
 
 // The Level Warp window's button that starts the game.
@@ -783,7 +804,7 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
                        NULL);
     }
 
-    AddMonsterOptions(window);
+    AddMonsterOptions(window, true);
 
     // Local multiplayer (Strife: deathmatch).
     AddLocalMultiplayer(window);
@@ -836,7 +857,7 @@ void RecordDemoMenu(TXT_UNCAST_ARG(widget), void *user_data)
         record_gamemode = 0;
     }
 
-    AddMonsterOptions(window);
+    AddMonsterOptions(window, DemosHaveFastMonsters());
 
     TXT_AddWidgets(window,
                    TXT_NewSeparator("Multiplayer"),
@@ -846,8 +867,23 @@ void RecordDemoMenu(TXT_UNCAST_ARG(widget), void *user_data)
                                    TXT_NewLabel(""),
                                    NULL),
                    TXT_NewLabel("Game mode"),
-                   TXT_NewDropdownList(&record_gamemode, local_gamemodes,
+                   TXT_NewDropdownList(&record_gamemode,
+                                       gamemission == strife ? strife_gamemodes
+                                                             : local_gamemodes,
                                        RECORD_GAMEMODES),
+                   NULL);
+
+    // Hexen: the classes of players 2 to 8, as Level Warp's.
+    if (gamemission == hexen)
+    {
+        TXT_AddWidgets(window,
+                       TXT_NewButton2("Player classes", PlayerClassesWindow,
+                                      NULL),
+                       TXT_TABLE_OVERFLOW_RIGHT,
+                       NULL);
+    }
+
+    TXT_AddWidgets(window,
                    TXT_NewSeparator(NULL),
                    TXT_NewButton2("Start recording", StartRecording, NULL),
                    TXT_TABLE_OVERFLOW_RIGHT,
@@ -860,12 +896,106 @@ void RecordDemoMenu(TXT_UNCAST_ARG(widget), void *user_data)
 // [AYCDoom] "Replay a demo": the demo files of <system>/aycdoom/demos.
 //
 
+// The level of a demo is in the game; else the problem, in problem.
+static const char *DemoLevelProblem(char *problem, size_t size,
+                                    int episode, int map)
+{
+    if (HaveLevel(episode, map))
+    {
+        return NULL;
+    }
+
+    if (episode_maps)
+    {
+        M_snprintf(problem, size,
+                   "The level of this demo, E%dM%d, is not in the game.",
+                   episode, map);
+    }
+    else
+    {
+        M_snprintf(problem, size,
+                   "The level of this demo, MAP%02d, is not in the game.",
+                   map);
+    }
+
+    return problem;
+}
+
+// Heretic, Hexen and Strife: what keeps a demo file of the game from
+// playing, read from its header (length bytes of it read). Heretic's and
+// Hexen's demos have no version: the skill, episode and level, then the
+// players (Hexen: and their classes). Strife's start with its version,
+// 101 for v1.1 and later.
+static const char *RavenStrifeDemoProblem(char *problem, size_t size,
+                                          const unsigned char *header,
+                                          size_t length)
+{
+    switch (gamemission)
+    {
+        case heretic:
+            // skill, episode, map, players 1 to 4
+            if (length < 7)
+            {
+                return "This file is too short to be a demo.";
+            }
+
+            if (header[0] > 4 || header[3] == 0)
+            {
+                return "This is not a demo of Heretic.";
+            }
+
+            return DemoLevelProblem(problem, size, header[1], header[2]);
+
+        case hexen:
+            // skill, episode, map, then each player and their class (4
+            // players in the Hexen demo, 8 in the full game)
+            if (length < 3 + 2 * 4)
+            {
+                return "This file is too short to be a demo.";
+            }
+
+            if (header[0] > 4 || header[3] == 0 || header[4] > 2)
+            {
+                return "This is not a demo of Hexen.";
+            }
+
+            return DemoLevelProblem(problem, size, 1, header[2]);
+
+        default:
+            // version, skill, map, deathmatch, the monster options, the
+            // player recording it, players 1 to 8
+            if (length < 1 + 7 + 8)
+            {
+                return "This file is too short to be a demo.";
+            }
+
+            if (header[0] != 101)
+            {
+                M_snprintf(problem, size,
+                           header[0] == 100
+                           ? "This demo is from Strife v1.0, the game\n"
+                             "plays those of v1.1 and later."
+                           : "This is not a demo of Strife v1.1 or later\n"
+                             "(version %d), which the game plays.",
+                           header[0]);
+                return problem;
+            }
+
+            if (header[1] > 4)
+            {
+                return "This is not a demo of Strife.";
+            }
+
+            return DemoLevelProblem(problem, size, 1, header[2]);
+    }
+}
+
 // What keeps a demo file from playing, read from its header; NULL if it
 // may play (the game checks its version again).
 static const char *DemoFileProblem(const char *path)
 {
     static char problem[128];
-    unsigned char header[13];
+    unsigned char header[1 + 7 + 8];
     size_t length;
     int version, episode, map;
     FILE *f = fopen(path, "rb");
@@ -878,7 +1008,13 @@ static const char *DemoFileProblem(const char *path)
     length = fread(header, 1, sizeof(header), f);
     fclose(f);
 
-    if (length < sizeof(header))
+    if (gamemission != doom)
+    {
+        return RavenStrifeDemoProblem(problem, sizeof(problem),
+                                      header, length);
+    }
+
+    if (length < 13)
     {
         return "This file is too short to be a demo.";
     }
@@ -912,25 +1048,7 @@ static const char *DemoFileProblem(const char *path)
         return problem;
     }
 
-    if (!HaveLevel(episode, map))
-    {
-        if (episode_maps)
-        {
-            M_snprintf(problem, sizeof(problem),
-                       "The level of this demo, E%dM%d, is not in the game.",
-                       episode, map);
-        }
-        else
-        {
-            M_snprintf(problem, sizeof(problem),
-                       "The level of this demo, MAP%02d, is not in the game.",
-                       map);
-        }
-
-        return problem;
-    }
-
-    return NULL;
+    return DemoLevelProblem(problem, sizeof(problem), episode, map);
 }
 
 static void StartReplay(TXT_UNCAST_ARG(widget), void *user_data)
@@ -1009,8 +1127,16 @@ void ReplayDemoMenu(TXT_UNCAST_ARG(widget), void *user_data)
 
     if (num_demo_files == 0)
     {
-        TXT_MessageBox(NULL, "No demos were found in the demos folder,\n"
-                             "system/aycdoom/demos.");
+        if (gamemission == doom)
+        {
+            TXT_MessageBox(NULL, "No demos were found in the demos folder,\n"
+                                 "system/aycdoom/demos.");
+        }
+        else
+        {
+            TXT_MessageBox(NULL, "No demos were found in the demos folder,\n"
+                                 "system/aycdoom/demos/%s.", content_game);
+        }
         return;
     }
 
@@ -1144,7 +1270,8 @@ boolean LR_SetupGetWarp(lr_warp_t *warp)
     warp->map = warpmap;
     warp->player_class = character_class;
     warp->nomonsters = nomonsters != 0;
-    warp->fast = fast != 0;
+    warp->fast = fast != 0
+              && (warp_mode != LR_WARP_RECORD || DemosHaveFastMonsters());
     warp->respawn = respawn != 0;
     warp->timelimit = timelimit_minutes;
     warp->fraglimit = fraglimit_frags;

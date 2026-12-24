@@ -45,6 +45,7 @@
 #include "m_controls.h"
 #include "m_misc.h"
 #include "w_wad.h"
+#include "z_zone.h"
 
 #include "lr_game.h"
 #include "lr_private.h"
@@ -959,17 +960,24 @@ static char *GetAutoloadRoot(void)
 // ---------------------------------------------------------------------
 
 // <system>/aycdoom/demos: the demos of Setup's "Record a demo" and
-// "Replay a demo". NULL without a system directory.
+// "Replay a demo", DOOM's; those of Heretic, Hexen and Strife each in a
+// folder of their own in it (demos/heretic, demos/hexen, demos/strife),
+// as a game plays only its own demos and their files do not always say
+// which game they are of. NULL without a system directory.
 const char *LR_GetDemosDir(void)
 {
     static char *demos_dir = NULL;
+    static const lr_game_t *demos_game = NULL;
     const char *dir = NULL;
     char *base;
 
-    if (demos_dir != NULL)
+    if (demos_dir != NULL && demos_game == lr_game)
     {
         return demos_dir;
     }
+
+    free(demos_dir);
+    demos_dir = NULL;
 
     if (!lr_environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &dir)
      || dir == NULL || dir[0] == '\0')
@@ -978,8 +986,20 @@ const char *LR_GetDemosDir(void)
     }
 
     base = StripTrailingSeparators(dir);
-    demos_dir = M_StringJoin(base, DIR_SEPARATOR_S, "aycdoom",
-                             DIR_SEPARATOR_S, "demos", NULL);
+
+    if (lr_game == &lr_game_doom)
+    {
+        demos_dir = M_StringJoin(base, DIR_SEPARATOR_S, "aycdoom",
+                                 DIR_SEPARATOR_S, "demos", NULL);
+    }
+    else
+    {
+        demos_dir = M_StringJoin(base, DIR_SEPARATOR_S, "aycdoom",
+                                 DIR_SEPARATOR_S, "demos",
+                                 DIR_SEPARATOR_S, lr_game->name, NULL);
+    }
+
+    demos_game = lr_game;
     free(base);
 
     return demos_dir;
@@ -1004,8 +1024,18 @@ char *LR_NewDemoName(int numplayers)
         return NULL;
     }
 
-    // <system>/aycdoom/demos, made if needed.
+    // <system>/aycdoom/demos (and the game's folder in it), made if
+    // needed.
     aycdoom = M_DirName(demos);
+
+    if (lr_game != &lr_game_doom)
+    {
+        char *top = M_DirName(aycdoom);
+
+        M_MakeDirectory(top);
+        free(top);
+    }
+
     M_MakeDirectory(aycdoom);
     M_MakeDirectory(demos);
     free(aycdoom);
@@ -1029,6 +1059,186 @@ char *LR_NewDemoName(int numplayers)
     free(wadname);
 
     return result;
+}
+
+// A demo file of Setup's "Replay a demo", read whole into the zone
+// (PU_STATIC); NULL if it cannot be read (*length -1) or is empty (0).
+byte *LR_ReadDemoFile(const char *path, int *length)
+{
+    FILE *f = M_fopen(path, "rb");
+    long size = -1;
+    byte *data = NULL;
+
+    if (f != NULL && fseek(f, 0, SEEK_END) == 0)
+    {
+        size = ftell(f);
+    }
+
+    if (size > 0 && size < 0x40000000 && fseek(f, 0, SEEK_SET) == 0)
+    {
+        data = Z_Malloc(size, PU_STATIC, NULL);
+
+        if (fread(data, 1, size, f) != (size_t) size)
+        {
+            Z_Free(data);
+            data = NULL;
+            size = -1;
+        }
+    }
+    else if (size != 0)
+    {
+        size = -1;
+    }
+
+    if (f != NULL)
+    {
+        fclose(f);
+    }
+
+    *length = (int) size;
+    return data;
+}
+
+static unsigned int ReadLE32(const byte *p)
+{
+    return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned int) p[3] << 24);
+}
+
+// Whether a command line (the CMDLINE lump of a demo footer) has the
+// parameter parm: words apart, a quoted one (a file name) is one word.
+static boolean CmdlineHasParm(const char *cmdline, int length,
+                              const char *parm)
+{
+    const size_t parmlen = strlen(parm);
+    int i = 0;
+
+    while (i < length)
+    {
+        int start, end;
+
+        if (cmdline[i] == ' ' || cmdline[i] == '\t' || cmdline[i] == '\n')
+        {
+            i++;
+            continue;
+        }
+
+        if (cmdline[i] == '"')
+        {
+            for (i++; i < length && cmdline[i] != '"'; i++);
+            i++;
+            continue;
+        }
+
+        start = i;
+
+        while (i < length && cmdline[i] != ' ' && cmdline[i] != '\t'
+            && cmdline[i] != '\n')
+        {
+            i++;
+        }
+
+        end = i;
+
+        if ((size_t) (end - start) == parmlen
+         && !strncasecmp(cmdline + start, parm, parmlen))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// The footer that Crispy Doom's games and the core write after a demo's
+// end marker: a small WAD with a PORTNAME and a CMDLINE lump, the
+// command line that plays the demo back. Whether that has parm (as
+// "-deathmatch", which Heretic's and Hexen's demo headers do not say).
+boolean LR_DemoFooterHasParm(const byte *footer, int length,
+                             const char *parm)
+{
+    unsigned int numlumps, dirofs, i;
+
+    if (footer == NULL || length < 12 || memcmp(footer, "PWAD", 4))
+    {
+        return false;
+    }
+
+    numlumps = ReadLE32(footer + 4);
+    dirofs = ReadLE32(footer + 8);
+
+    for (i = 0; i < numlumps && dirofs <= (unsigned int) length
+             && (unsigned int) length - dirofs >= 16 * (i + 1); i++)
+    {
+        const byte *entry = footer + dirofs + 16 * i;
+        const unsigned int pos = ReadLE32(entry);
+        const unsigned int size = ReadLE32(entry + 4);
+
+        if (memcmp(entry + 8, "CMDLINE", 8))
+        {
+            continue;
+        }
+
+        if (pos > (unsigned int) length || size > (unsigned int) length - pos)
+        {
+            return false;
+        }
+
+        return CmdlineHasParm((const char *) footer + pos, (int) size, parm);
+    }
+
+    return false;
+}
+
+// Heretic, Hexen and Strife: something the original could not play back
+// the same is in the demo being recorded (what: a string constant): a
+// toast, once per demo (LR_DemoWarningsReset: a new one).
+#define MAX_DEMO_WARNINGS 16
+static const char *demo_warnings[MAX_DEMO_WARNINGS];
+static int num_demo_warnings;
+
+void LR_DemoWarningsReset(void)
+{
+    num_demo_warnings = 0;
+}
+
+void LR_DemoNotVanilla(const char *demoname, const char *what)
+{
+    char msg[200];
+    int i;
+
+    for (i = 0; i < num_demo_warnings; i++)
+    {
+        if (demo_warnings[i] == what)
+        {
+            return;
+        }
+    }
+
+    if (num_demo_warnings < MAX_DEMO_WARNINGS)
+    {
+        demo_warnings[num_demo_warnings++] = what;
+    }
+
+    M_snprintf(msg, sizeof(msg), "Not vanilla: %s", what);
+    fprintf(stderr, "Demo %s: %s\n", demoname != NULL ? demoname : "", msg);
+    LR_ShowMessage(msg, 360);
+}
+
+// The toast of a demo that starts recording; a warning of its first level
+// (as it loaded) again after it, as the toast would hide it.
+void LR_DemoRecordingToast(const char *demoname)
+{
+    char msg[256];
+
+    M_snprintf(msg, sizeof(msg), "Recording demo: %s", M_BaseName(demoname));
+    LR_ShowMessage(msg, 240);
+
+    if (num_demo_warnings > 0)
+    {
+        M_snprintf(msg, sizeof(msg), "Not vanilla: %s",
+                   demo_warnings[num_demo_warnings - 1]);
+        LR_ShowMessage(msg, 360);
+    }
 }
 
 // ---------------------------------------------------------------------
