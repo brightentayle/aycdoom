@@ -32,6 +32,7 @@
 #include "lr_private.h"
 #include "lr_skins.h"
 #include "lr_skinwad.h"
+#include "lr_split.h"
 
 // The functions of the Strife sources that only they declare.
 void D_DoomMain(void);
@@ -178,6 +179,10 @@ static void LeaveSetup(const lr_warp_t *warp)
     nomonsters = warp->nomonsters;
     respawnparm = warp->respawn;
     fastparm = warp->fast;
+    // (the players of Level Warp's Local players and Game mode, a
+    // deathmatch's time limit)
+    timelimit = warp->timelimit;
+    G_SetLocalPlayers(local_players, local_gamemode);
 
     ClearTmp();
     G_InitNew(warp->skill, warp->map);
@@ -197,6 +202,7 @@ static void ApplyOptions(const lr_game_options_t *o)
     }
 
     M_SetMainMenuLayout(o->menu_layout);
+    split_layout_2p = o->split2p;
 }
 
 // Gamma Correction: as the gamma key (m_menu.c), the tints kept.
@@ -219,7 +225,7 @@ static boolean MenuActiveNow(void)
 
 static int LocalPlayers(void)
 {
-    return 1;
+    return localplayers;
 }
 
 const lr_game_t lr_game_strife =

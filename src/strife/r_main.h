@@ -204,5 +204,20 @@ void R_SetViewSize (int blocks, int detail);
 
 void R_ExecuteSetViewSize(void);
 
+#ifdef __LIBRETRO__
+// [AYCDoom] split screen views (lr_split.c): the view tables of a view of
+// width x height pixels (R_ExecuteSetViewSize brings back the full
+// screen's), the view drawn (its weapon interpolation, pspr_interp_view[]
+// of LR_MAXSPLITVIEWS), the scale and place of its weapon sprites, the
+// step through its sky's rows.
+void R_SetSplitViewSize (int width, int height);
+extern boolean r_splitview;
+extern int r_viewindex;
+extern fixed_t pspr_scale, pspr_iscale;
+extern int pspr_centery;
+extern fixed_t r_skyiscale;
+extern boolean pspr_interp_view[];
+#endif
+
 
 #endif

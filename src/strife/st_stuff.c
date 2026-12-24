@@ -66,6 +66,9 @@
 #include "m_controls.h"
 #include "hu_lib.h"     // [STRIFE]
 #include "hu_stuff.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] local multiplayer
+#endif
 
 //
 // STATUS BAR DATA
@@ -540,7 +543,13 @@ boolean ST_Responder(event_t* ev)
     }
 
     // [STRIFE] Cheats below are not allowed in netgames or demos
+#ifdef __LIBRETRO__
+    // [AYCDoom] allowed in a local multiplayer game not recording a demo
+    // (for player 1), as in DOOM
+    if((netgame && !(LOCALGAME && !demorecording)) || !usergame)
+#else
     if(netgame || !usergame)
+#endif
         return eat; // [crispy]
 
     if (cht_CheckCheat(&cheat_god, ev->data2))
@@ -955,6 +964,13 @@ static void ST_doPaletteStuff(void)
     {
         palette = 0;
     }
+#ifdef __LIBRETRO__
+    // [AYCDoom] split screen: each view has its own (D_SplitDrawer)
+    else if (D_SplitActive())
+    {
+        palette = 0;
+    }
+#endif
 
     if (palette != st_palette)
     {
@@ -1873,3 +1889,279 @@ void ST_Init (void)
     st_backing_screen = (pixel_t *) Z_Malloc(MAXWIDTH * (ST_HEIGHT << 1) * sizeof(*st_backing_screen), PU_STATIC, 0);
 }
 
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] Local multiplayer (lr_split.c): the palette and the HUD of
+// each player's split screen view.
+//
+
+// The palette of a player's view (damage and the fading berserk, item
+// pickups, nukage), as ST_doPaletteStuff works it out for player 1.
+int SB_PlayerPalette(const player_t *player)
+{
+    int palette;
+    int cnt = player->damagecount;
+
+    if (!a11y_palette_changes)
+    {
+        return 0;
+    }
+
+    if (player->powers[pw_strength])
+    {
+        const int bzc = 12 - (player->powers[pw_strength] >> 6);
+
+        if (bzc > cnt)
+        {
+            cnt = bzc;
+        }
+    }
+
+    if (cnt)
+    {
+        palette = (cnt + 7) >> 3;
+
+        if (palette >= NUMREDPALS)
+        {
+            palette = NUMREDPALS - 1;
+        }
+
+        palette += STARTREDPALS;
+    }
+    else if (player->bonuscount)
+    {
+        palette = (player->bonuscount + 7) >> 3;
+
+        if (palette >= NUMBONUSPALS)
+        {
+            palette = NUMBONUSPALS - 1;
+        }
+
+        palette += STARTBONUSPALS;
+    }
+    else if (player->nukagecount > 16 * TICRATE || (player->nukagecount & 8))
+    {
+        palette = RADIATIONPAL;
+    }
+    else
+    {
+        palette = 0;
+    }
+
+    return palette;
+}
+
+// A number in the HUD's yellow or green digits, its last digit at x (as
+// ST_drawNumFontY draws them), a minus (the HUD font's) before it when
+// below 0. Returns its left edge.
+static int SplitNumber(int val, int x, int y, patch_t **digits)
+{
+    const int step = SHORT(digits[0]->width) + 1;
+    const boolean negative = val < 0;
+
+    if (negative)
+    {
+        val = -val;
+    }
+
+    val = MIN(val, 999);
+
+    do
+    {
+        V_DrawPatch(x, y, digits[val % 10]);
+        val /= 10;
+        x -= step;
+    } while (val > 0);
+
+    x += step;
+
+    if (negative)
+    {
+        patch_t *const minus = hu_font['-' - HU_FONTSTART];
+
+        x -= SHORT(minus->width) + 1;
+        V_DrawPatch(x, y, minus);
+    }
+
+    return x;
+}
+
+// The icon of an inventory item ("?" for one without), as the status bar
+// draws it.
+static patch_t *SplitItemIcon(int sprite)
+{
+    char iconname[8];
+    int lumpnum;
+
+    DEH_snprintf(iconname, sizeof(iconname), "I_%s",
+                 DEH_String(sprnames[sprite]));
+    lumpnum = W_CheckNumForName(iconname);
+
+    if (lumpnum == -1)
+    {
+        return W_CacheLumpName(DEH_String("STCFN063"), PU_CACHE);
+    }
+
+    return W_CacheLumpNum(lumpnum, PU_CACHE);
+}
+
+// The crosshair of a player (the game's, HU_DrawCrosshair: health colors
+// of the player), in the middle of its view at cx, cy.
+static void SplitCrosshair(const player_t *player, int cx, int cy)
+{
+    patch_t *patch;
+
+    if (!crispy->crosshair
+     || player->playerstate != PST_LIVE
+     || player->powers[pw_targeter]
+     || (automapactive && !crispy->automapoverlay)
+     || menuactive || menupause || menuindialog || paused)
+    {
+        return;
+    }
+
+    patch = W_CacheLumpName(DEH_String("TRGTA0"), PU_CACHE);
+
+    if (TRANSLUCENT_HUD)
+    {
+        dp_translation = cr[CR_DIMMED];
+    }
+    else if (crispy->crosshairhealth)
+    {
+        dp_translation = player->health < 25 ? cr[CR_RED]
+                       : player->health < 50 ? cr[CR_NONE] : cr[CR_GREEN];
+    }
+
+    V_DrawPatch(cx - SHORT(patch->width) / 2 + SHORT(patch->leftoffset),
+                cy - SHORT(patch->height) / 2 + SHORT(patch->topoffset),
+                patch);
+    dp_translation = NULL;
+}
+
+// The inventory bar of a player, as many slots as fit in the view (at
+// most 6), along its bottom, as the Crispy HUD's.
+static void SplitInventoryBar(const player_t *player, int vx, int vy,
+                              int vw, int vh)
+{
+    const int max_slots = BETWEEN(1, 6, (vw - 4) / ST_SLOTWIDTH);
+    const int num_slots = MIN(player->numinventory, max_slots);
+    const int bar_min = vx + (vw - ST_SLOTWIDTH * num_slots) / 2;
+    const int y = vy + vh - 20;
+    const int first = player->inventorycursor >= max_slots
+                    ? player->inventorycursor - (max_slots - 1) : 0;
+    int i;
+
+    if (player->inventorycursor >= 0
+     && player->inventorycursor < player->numinventory)
+    {
+        V_DrawPatch(ST_SLOTWIDTH * (player->inventorycursor - first)
+                    + bar_min, y, invcursor);
+    }
+
+    for (i = 0; i < num_slots && first + i < player->numinventory; i++)
+    {
+        const int icon_x = bar_min + 5 + i * ST_SLOTWIDTH;
+
+        V_DrawPatch(icon_x, y + 2,
+                    SplitItemIcon(player->inventory[first + i].sprite));
+        ST_drawNumFontY2(icon_x + 20, y + 11,
+                         player->inventory[first + i].amount);
+    }
+}
+
+// The HUD of a player's view at vx, vy, vw x vh (320x200 coordinates, vx
+// without WIDESCREENDELTA), as the Crispy HUD in the view's corners:
+// health and armor bottom left, the item at the inventory cursor and the
+// ammo of the weapon in hand bottom right, the frags top right in
+// deathmatch; the inventory bar along the bottom while it shows. small
+// (five views or more): the numbers alone. Returns the left edge of what
+// is drawn on the top line (the messages end before it).
+int SB_DrawSplitHUD(int playernum, int vx, int vy, int vw, int vh,
+                    boolean small)
+{
+    const player_t *const player = &players[playernum];
+    const int numw = SHORT(invfonty[0]->width);
+    const int numh = SHORT(invfonty[0]->height);
+    const int by = vy + vh - 1 - numh;
+    const ammotype_t ammo = weaponinfo[player->readyweapon].ammo;
+    const boolean draw_inv = player->numinventory
+                          && player->inventorycursor >= 0
+                          && player->inventorycursor < player->numinventory;
+    int topright = vx + vw - 2;
+
+    SplitCrosshair(player, vx + vw / 2, vy + vh / 2);
+
+    // Frags (the player's, less those of their own death), top right.
+    if (deathmatch)
+    {
+        topright = SplitNumber(ST_calcFrags(playernum),
+                               vx + vw - 2 - numw, vy + 2, invfonty) - 4;
+    }
+
+    // The inventory bar, not translucent (as the Crispy HUD's).
+    if (G_InventoryOpen(playernum) && draw_inv)
+    {
+        SplitInventoryBar(player, vx, vy, vw, vh);
+        return topright;
+    }
+
+    SB_Translucent(TRANSLUCENT_HUD);
+
+    if (small)
+    {
+        const int step = numw + 1;
+
+        if (TRANSLUCENT_HUD)
+        {
+            dp_translation = cr[CR_DIMMED];
+        }
+
+        SplitNumber(MAX(0, player->health), vx + 2 + 2 * step, by, invfontg);
+
+        if (player->armortype)
+        {
+            SplitNumber(player->armorpoints, vx + 2 + 2 * step,
+                        by - numh - 2, invfonty);
+        }
+
+        if (ammo != am_noammo)
+        {
+            SplitNumber(MAX(0, player->ammo[ammo]), vx + vw - 2 - numw, by,
+                        invfonty);
+        }
+
+        dp_translation = NULL;
+    }
+    else
+    {
+        ST_drawCrispyPair(vx + 15, by,
+                          W_CacheLumpName(DEH_String("I_MDKT"), PU_CACHE),
+                          player->health, ST_drawNumFontG);
+
+        if (player->armortype)
+        {
+            ST_drawCrispyPair(vx + 45, by, invarmor[player->armortype - 1],
+                              player->armorpoints, ST_drawNumFontY);
+        }
+
+        if (draw_inv)
+        {
+            const inventory_t *const inv =
+                &player->inventory[player->inventorycursor];
+
+            ST_drawCrispyPair(vx + vw - 40, by, SplitItemIcon(inv->sprite),
+                              inv->amount, ST_drawNumFontY);
+        }
+
+        if (ammo != am_noammo)
+        {
+            ST_drawCrispyPair(vx + vw - 10, by, invammo[ammo],
+                              player->ammo[ammo], ST_drawNumFontY);
+        }
+    }
+
+    SB_Translucent(false);
+
+    return topright;
+}
+#endif

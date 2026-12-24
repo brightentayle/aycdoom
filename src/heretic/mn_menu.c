@@ -45,7 +45,7 @@
 // a game on one machine: here, it is not one. The menu pauses it, games
 // are saved and loaded, levels restarted, new games started (in single
 // player, G_DeferedInitNewGame).
-#include "lr_ravensplit.h"
+#include "lr_split.h"
 #define netgame (netgame && !LOCALGAME)
 #endif
 

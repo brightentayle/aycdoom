@@ -31,7 +31,7 @@
 #include "v_trans.h" // [crispy] dp_translation & blend truecolor
 #include "a11y.h" // [crispy] A11Y
 #ifdef __LIBRETRO__
-#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#include "lr_split.h" // [AYCDoom] local multiplayer
 #endif
 
 // Types
@@ -2013,7 +2013,7 @@ static void HU_DrawCrosshair (void)
 
 #ifdef __LIBRETRO__
 //
-// [AYCDoom] Local multiplayer (lr_ravensplit.c): the palette and the HUD
+// [AYCDoom] Local multiplayer (lr_split.c): the palette and the HUD
 // of each player's split screen view.
 //
 

@@ -1,7 +1,7 @@
 //
 // AYCDoom: the places of the views on a split screen (lr_splitview.c),
-// the same in every game that has one (DOOM's d_split.c, Heretic's and
-// Hexen's lr_ravensplit.c).
+// the same in every game that has one (DOOM's d_split.c; Heretic's,
+// Hexen's and Strife's lr_split.c).
 //
 
 #ifndef LR_SPLITVIEW_H

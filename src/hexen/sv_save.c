@@ -26,7 +26,7 @@
 #include "p_mapformat.h"
 #include "sv_extsaveg.h" // [crispy] for extended savegame information
 #ifdef __LIBRETRO__
-#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#include "lr_split.h" // [AYCDoom] local multiplayer
 #endif
 
 // MACROS ------------------------------------------------------------------

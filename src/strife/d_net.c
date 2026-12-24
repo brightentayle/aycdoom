@@ -30,6 +30,9 @@
 #include "doomdef.h"
 #include "doomstat.h"
 #include "w_checksum.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h"
+#endif
 
 #include "deh_main.h"
 
@@ -104,6 +107,11 @@ static loop_interface_t strife_loop_interface = {
     G_BuildTiccmd,
     RunTic,
     NullMenuTicker
+#ifdef __LIBRETRO__
+    // [AYCDoom] the local players after player 1 (lr_split.h)
+    , MAXLOCALPLAYERS
+    , G_BuildLocalTiccmd
+#endif
 };
 
 

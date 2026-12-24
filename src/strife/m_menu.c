@@ -67,6 +67,14 @@
 #include "m_crispy.h" // [crispy] Crispness menu
 #include "v_trans.h" // [crispy] color translation and color string tables
 
+#ifdef __LIBRETRO__
+// [AYCDoom] A local multiplayer game (lr_split.h) runs as a network game,
+// but the menu treats it as a game on one machine: it pauses, saves and
+// loads, starts a new game.
+#include "lr_split.h"
+#define netgame (netgame && !LOCALGAME)
+#endif
+
 
 void M_QuitStrife(int);
 
@@ -900,7 +908,12 @@ void M_DoNameChar(int choice)
     else
         map = 2;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] single player (Setup's Local players back to 1)
+    G_DeferedInitNewGame(menuskill, map);
+#else
     G_DeferedInitNew(menuskill, map);
+#endif
     M_ClearMenus(0);
 }
 

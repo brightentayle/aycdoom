@@ -36,7 +36,9 @@
 
 #include "p_local.h"
 #ifdef __LIBRETRO__
+#include <limits.h>
 #include "lr_skins.h"
+#include "lr_split.h" // [AYCDoom] local multiplayer
 #endif
 #include "w_wad.h"
 #include "z_zone.h"
@@ -455,6 +457,63 @@ static int S_AdjustSoundParams(mobj_t *listener, mobj_t *source,
     return (*vol > 0);
 }
 
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] Who hears a sound: on a split screen, the player the sound
+// comes from (its own sounds and its weapon's), or else the closest player
+// on the screen. own: heard as the listener's own sound.
+//
+static mobj_t *S_Listener(const mobj_t *origin, mobj_t *listener,
+                          boolean *own)
+{
+    mobj_t *best = listener;
+    fixed_t best_dist = INT_MAX;
+    int list[LR_MAXSPLITVIEWS];
+    const int n = D_SplitActive() ? D_SplitPlayers(list) : 0;
+    int k;
+
+    if (n == 0 || origin == NULL)
+    {
+        *own = origin == NULL
+            || origin == listener
+            || origin == players[displayplayer].so; // [crispy] weapon sound source
+        return best;
+    }
+
+    *own = false;
+
+    for (k = 0; k < n; k++)
+    {
+        const int i = list[k];
+        mobj_t *const mo = players[i].mo;
+        fixed_t adx, ady, dist;
+
+        if (!playeringame[i] || mo == NULL)
+        {
+            continue;
+        }
+
+        if (origin == mo || origin == players[i].so)
+        {
+            *own = true;
+            return mo;
+        }
+
+        adx = abs(mo->x - origin->x);
+        ady = abs(mo->y - origin->y);
+        dist = adx + ady - ((adx < ady ? adx : ady) >> 1);
+
+        if (dist < best_dist)
+        {
+            best_dist = dist;
+            best = mo;
+        }
+    }
+
+    return best;
+}
+#endif
+
 void S_StartSound(void *origin_p, int sfx_id)
 {
     sfxinfo_t *sfx;
@@ -511,6 +570,33 @@ void S_StartSound(void *origin_p, int sfx_id)
 
     // Check to see if it is audible,
     //  and if not, modify the params
+#ifdef __LIBRETRO__
+    // [AYCDoom] heard by the closest local player
+    {
+        boolean own;
+        mobj_t *const listener = S_Listener(origin, players[consoleplayer].mo,
+                                            &own);
+
+        if (!own)
+        {
+            rc = S_AdjustSoundParams(listener, origin, &volume, &sep);
+
+            if (origin->x == listener->x && origin->y == listener->y)
+            {
+                sep = NORM_SEP;
+            }
+
+            if (!rc)
+            {
+                return;
+            }
+        }
+        else
+        {
+            sep = NORM_SEP;
+        }
+    }
+#else
     if (origin && origin != players[consoleplayer].mo &&
         origin != players[displayplayer].so) // [crispy] weapon sound source
     {
@@ -534,6 +620,7 @@ void S_StartSound(void *origin_p, int sfx_id)
     {
         sep = NORM_SEP;
     }
+#endif
     pitch = NORM_PITCH;
 
     // kill old sound [STRIFE] - nope!
@@ -773,13 +860,35 @@ void S_UpdateSounds(mobj_t *listener)
 
                 // check non-local sounds for distance clipping
                 //  or modify their params
+#ifdef __LIBRETRO__
+                // [AYCDoom] heard by the closest player on the screen
+                boolean own;
+                mobj_t *const hearer = S_Listener(c->origin, listener, &own);
+
+                if (!own)
+                {
+                    audible = S_AdjustSoundParams(hearer,
+                                                  c->origin,
+                                                  &volume,
+                                                  &sep);
+                }
+                else
+                {
+                    audible = true;
+                }
+
+                if (!own)
+#else
                 if (c->origin && listener != c->origin &&
                     c->origin != players[displayplayer].so) // [crispy] weapon sound source
+#endif
                 {
+#ifndef __LIBRETRO__
                     audible = S_AdjustSoundParams(listener,
                                                   c->origin,
                                                   &volume,
                                                   &sep);
+#endif
 
                     if (!audible)
                     {

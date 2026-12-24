@@ -36,6 +36,9 @@
 #include "s_sound.h"
 #include "p_inter.h"
 #include "a11y.h" // [crispy] A11Y
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] local multiplayer
+#endif
 
 
 
@@ -916,7 +919,12 @@ boolean P_UseInventoryItem(player_t* player, int item)
                    "You used the %s.", name);
         player->message = useinventorymsg;
 
+#ifdef __LIBRETRO__
+        // [AYCDoom] or a local player's on the split screen
+        if(player == &players[consoleplayer] || D_SplitPlayerShown(player - players))
+#else
         if(player == &players[consoleplayer])
+#endif
             S_StartSound(NULL, sfx_itemup);
 
         return true;

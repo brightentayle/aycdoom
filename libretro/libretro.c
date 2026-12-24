@@ -1070,15 +1070,15 @@ static const struct
     { "aycdoom_mouse_threshold_y",      IN_ALL },
     { "aycdoom_skin",                   IN_ALL },
     // (the local players of each game: 16 in DOOM, 4 in Heretic, 8 in
-    // Hexen; none in Strife)
-    { "aycdoom_skin_p2",                IN_DOOM | IN_RAVEN },
-    { "aycdoom_skin_p3",                IN_DOOM | IN_RAVEN },
-    { "aycdoom_skin_p4",                IN_DOOM | IN_RAVEN },
-    { "aycdoom_skin_p5",                IN_DOOM | IN_HEXEN },
-    { "aycdoom_skin_p6",                IN_DOOM | IN_HEXEN },
-    { "aycdoom_skin_p7",                IN_DOOM | IN_HEXEN },
-    { "aycdoom_skin_p8",                IN_DOOM | IN_HEXEN },
-    { "aycdoom_split2p",                IN_DOOM | IN_RAVEN },
+    // Hexen and Strife)
+    { "aycdoom_skin_p2",                IN_ALL },
+    { "aycdoom_skin_p3",                IN_ALL },
+    { "aycdoom_skin_p4",                IN_ALL },
+    { "aycdoom_skin_p5",                IN_DOOM | IN_HEXEN | IN_STRIFE },
+    { "aycdoom_skin_p6",                IN_DOOM | IN_HEXEN | IN_STRIFE },
+    { "aycdoom_skin_p7",                IN_DOOM | IN_HEXEN | IN_STRIFE },
+    { "aycdoom_skin_p8",                IN_DOOM | IN_HEXEN | IN_STRIFE },
+    { "aycdoom_split2p",                IN_ALL },
     { "aycdoom_vanilla_savegame_limit", IN_ALL },
 };
 

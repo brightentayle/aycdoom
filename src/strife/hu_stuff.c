@@ -48,6 +48,9 @@
 #include "v_video.h" // [crispy] V_DrawPatch() et al.
 #include "v_trans.h" // [crispy] color translation and color string tables
 #include "r_local.h" // [crispy] translucent HUD
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] local multiplayer
+#endif
 
 //
 // Locally used constants, shortcuts.
@@ -765,11 +768,23 @@ boolean HU_Responder(event_t *ev)
     {
         if (ev->data1 == key_message_refresh)
         {
+#ifdef __LIBRETRO__
+            // [AYCDoom] split screen: in player 1's view
+            if (D_SplitActive())
+            {
+                D_SplitRefreshMessage(consoleplayer);
+            }
+#endif
             message_on = true;
             message_counter = HU_MSGTIMEOUT;
             eatkey = true;
         }
+#ifdef __LIBRETRO__
+        // [AYCDoom] no chat in a local multiplayer game (one machine)
+        else if (netgame && !LOCALGAME && ev->data2 == key_multi_msg)
+#else
         else if (netgame && ev->data2 == key_multi_msg)
+#endif
         {
             StartChatInput();
             eatkey = true;

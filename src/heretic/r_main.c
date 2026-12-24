@@ -25,7 +25,7 @@
 #include "a11y.h" // [crispy] A11Y
 #include "p_mapformat.h" // [crispy] support extended node formats
 #ifdef __LIBRETRO__
-#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#include "lr_split.h" // [AYCDoom] local multiplayer
 #endif
 
 int viewangleoffset;
@@ -692,7 +692,7 @@ int screenblocks = 10; // [crispy] moved here
 
 #ifdef __LIBRETRO__
 //
-// [AYCDoom] Local multiplayer (lr_ravensplit.c): the view tables can be
+// [AYCDoom] Local multiplayer (lr_split.c): the view tables can be
 // those of a split screen view, the players' views taking turns at their
 // places on the screen (R_InitBufferAt).
 //

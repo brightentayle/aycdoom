@@ -50,6 +50,9 @@
 // [STRIFE]
 #include "hu_stuff.h"
 #include "p_dialog.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] local multiplayer
+#endif
 
 
 //
@@ -1511,7 +1514,12 @@ void P_PlayerInSpecialSector (player_t* player)
         // SECRET SECTOR
         //player->secretcount++; [STRIFE] Don't have a secret count.
         sector->special = 0;
+#ifdef __LIBRETRO__
+        // [AYCDoom] or a local player's on the split screen
+        if(player - players == consoleplayer || D_SplitPlayerShown(player - players))
+#else
         if(player - players == consoleplayer)
+#endif
             S_StartSound(NULL, sfx_yeah);
         break;
 

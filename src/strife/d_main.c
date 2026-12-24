@@ -86,6 +86,7 @@
 #ifdef __LIBRETRO__
 #include "lr_private.h" // [AYCDoom]
 #include "lr_skins.h" // [AYCDoom]
+#include "lr_split.h" // [AYCDoom] local multiplayer
 
 // [AYCDoom] A wipe runs over the frames that follow (D_RunFrame), not in
 // a loop of its own.
@@ -227,11 +228,50 @@ void D_Display (void)
     boolean                     done;
     boolean                     wipe;
     boolean                     redrawsbar;
+#ifdef __LIBRETRO__
+    // [AYCDoom] local multiplayer, a multiplayer demo: the players' views
+    // (D_SplitDrawer)
+    static boolean was_split;
+    static boolean split_demo;
+    boolean split;
+#endif
 
     if (nodrawers)
         return;                    // for comparative timing / profiling
 
     redrawsbar = false;
+
+#ifdef __LIBRETRO__
+    split = gamestate == GS_LEVEL && gametic && D_SplitActive();
+
+    // A multiplayer demo that has just ended keeps its last frame on the
+    // screen (and its views' palettes), until the next page or demo fades
+    // it away: no frame of the level in a single view in between.
+    if (split)
+    {
+        split_demo = demoplayback;
+    }
+    else if (split_demo && advancedemo && gamestate == GS_LEVEL
+          && wipegamestate == GS_LEVEL)
+    {
+        return;
+    }
+    else
+    {
+        split_demo = false;
+    }
+
+    if (was_split && !split)
+    {
+        // the full screen view, its border and status bar again
+        D_SplitLeave();
+        oldgamestate = -1;
+        borderdrawcount = 3;
+        redrawsbar = true;
+    }
+
+    was_split = split;
+#endif
     
     if (crispy->uncapped)
     {
@@ -265,7 +305,11 @@ void D_Display (void)
     else
         wipe = false;
 
+#ifdef __LIBRETRO__
+    if (gamestate == GS_LEVEL && gametic && !split)
+#else
     if (gamestate == GS_LEVEL && gametic)
+#endif
         HU_Erase();
 
     // do buffered drawing
@@ -274,6 +318,13 @@ void D_Display (void)
     case GS_LEVEL:
         if (!gametic)
             break;
+#ifdef __LIBRETRO__
+        if (split)
+        {
+            D_SplitDrawer();
+            break;
+        }
+#endif
         if (automapactive && !crispy->automapoverlay)
         {
             // [crispy] update automap while playing
@@ -312,7 +363,11 @@ void D_Display (void)
     I_UpdateNoBlit ();
 
     // draw the view directly
+#ifdef __LIBRETRO__
+    if (gamestate == GS_LEVEL && (!automapactive || crispy->automapoverlay) && gametic && !split)
+#else
     if (gamestate == GS_LEVEL && (!automapactive || crispy->automapoverlay) && gametic)
+#endif
         R_RenderPlayerView (&players[displayplayer]);
 
     // clean up border stuff
@@ -331,7 +386,11 @@ void D_Display (void)
     }
 
     // see if the border needs to be updated to the screen
+#ifdef __LIBRETRO__
+    if (gamestate == GS_LEVEL && (!automapactive || crispy->automapoverlay) && scaledviewwidth != SCREENWIDTH && !split)
+#else
     if (gamestate == GS_LEVEL && (!automapactive || crispy->automapoverlay) && scaledviewwidth != SCREENWIDTH)
+#endif
     {
         if (menuactive || menuactivestate || !viewactivestate)
         {
@@ -359,7 +418,12 @@ void D_Display (void)
     oldgamestate = wipegamestate = gamestate;
 
     // haleyjd 20120208: [STRIFE] Rogue moved this down to below border drawing
+#ifdef __LIBRETRO__
+    // [AYCDoom] (each view of the split screen has its HUD and messages)
+    if (gamestate == GS_LEVEL && gametic && !split)
+#else
     if (gamestate == GS_LEVEL && gametic)
+#endif
     {
         // [crispy] in automap overlay mode, draw the automap and HUD on top of
         // everything else (except for Strife popups and exit screen)
@@ -399,12 +463,27 @@ void D_Display (void)
     // draw pause pic
     if (paused)
     {
+#ifdef __LIBRETRO__
+        // [AYCDoom] split screen: in the middle of the screen
+        if (split)
+        {
+            patch_t *const pause = W_CacheLumpName (DEH_String("M_PAUSE"), PU_CACHE);
+
+            V_DrawPatchDirect((ORIGWIDTH - SHORT(pause->width)) / 2,
+                              (ORIGHEIGHT - SHORT(pause->height)) / 2, pause);
+        }
+        else
+        {
+#endif
         if (automapactive && !crispy->automapoverlay)
             y = 4;
         else
             y = (viewwindowy >> crispy->hires)+4;
         V_DrawPatchDirect((viewwindowx >> crispy->hires) + ((scaledviewwidth >> crispy->hires) - 68) / 2 - WIDESCREENDELTA, y,
                           W_CacheLumpName (DEH_String("M_PAUSE"), PU_CACHE));
+#ifdef __LIBRETRO__
+        }
+#endif
     }
 
 
@@ -554,6 +633,11 @@ void D_BindVariables(void)
     // * Added nickname, comport
 
     M_BindIntVariable("mouse_sensitivity",      &mouseSensitivity);
+#ifdef __LIBRETRO__
+    // [AYCDoom] Setup's local multiplayer choices (Level Warp)
+    M_BindIntVariable("local_players",          &local_players);
+    M_BindIntVariable("local_gamemode",         &local_gamemode);
+#endif
     M_BindIntVariable("mouse_sensitivity_x2",   &mouseSensitivity_x2); // [crispy]
     M_BindIntVariable("mouse_sensitivity_y",    &mouseSensitivity_y); // [crispy]
     M_BindIntVariable("sfx_volume",             &sfxVolume);
@@ -979,6 +1063,12 @@ void D_DoAdvanceDemo (void)
 //
 void D_StartTitle (void)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] the game in progress, if any, is over, and Level Warp's
+    // time limit with it
+    G_SetLocalPlayers(1, 0);
+    timelimit = 0;
+#endif
     gamestate = GS_DEMOSCREEN;
     gameaction = ga_nothing;
     automapactive = false; // [crispy]

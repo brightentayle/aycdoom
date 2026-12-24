@@ -992,6 +992,11 @@ P_SetupLevel
 
     //bodyqueslot = 0; [STRIFE] unused
     deathmatch_p = deathmatchstarts;
+#ifdef __LIBRETRO__
+    // [AYCDoom] the player starts of this map only (a local deathmatch
+    // spawns at them where it lacks deathmatch starts)
+    memset(playerstarts, 0, sizeof(playerstarts));
+#endif
     P_LoadThings (lumpnum+ML_THINGS);
     
     // if deathmatch, randomly spawn the active players

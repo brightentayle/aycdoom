@@ -45,6 +45,9 @@
 #include "dstrings.h"
 
 #include "am_map.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] local multiplayer
+#endif
 extern boolean inhelpscreens; // [crispy]
 
 
@@ -213,7 +216,19 @@ static int 	f_w;
 static int	f_h;
 
 static int 	lightlev; 		// used for funky strobing effect
+#ifdef __LIBRETRO__
+// [AYCDoom] Local multiplayer: an automap is drawn in a player's split
+// screen view, at the view's place on the screen (am_fb; its rows are
+// SCREENWIDTH apart, as the screen's).
+static pixel_t *am_fb;                  // the view's top left corner
+static int am_fb_x, am_fb_y;            // the place of the view
+static int am_split_w, am_split_h;      // the size of the views (0: none)
+#define fb (am_fb != NULL ? am_fb : I_VideoBuffer)
+#define AM_ROWS SCREENWIDTH
+#else
 #define fb I_VideoBuffer // [crispy] simplify
+#define AM_ROWS f_w
+#endif
 //static byte*	fb; 			// pseudo-frame buffer
 static int 	amclock;
 
@@ -260,6 +275,15 @@ static fixed_t scale_mtof = (fixed_t)INITSCALEMTOF;
 static fixed_t scale_ftom;
 
 static player_t *plr; // the player represented by an arrow
+
+#ifdef __LIBRETRO__
+// [AYCDoom] the level's initial scale, for the automaps of the local
+// players after player 1, who zoom their own (0: not zoomed yet) by their
+// zoom multipliers (AM_SplitZoom); they follow their player.
+static fixed_t local_scale_mtof = (fixed_t)INITSCALEMTOF;
+static fixed_t split_scale_mtof[MAXPLAYERS];
+static fixed_t split_zoommul[MAXPLAYERS];
+#endif
 
 static patch_t *marknums[10]; // numbers used for marking by the automap
 static mpoint_t markpoints[AM_NUMMARKPOINTS]; // where the points are
@@ -586,6 +610,14 @@ void AM_LevelInit(boolean reinit)
     f_x = f_y = 0;
     f_w = SCREENWIDTH;
     f_h = SCREENHEIGHT - (ST_HEIGHT << crispy->hires);
+#ifdef __LIBRETRO__
+    // [AYCDoom] a split screen view
+    if (am_split_w > 0)
+    {
+        f_w = am_split_w;
+        f_h = am_split_h;
+    }
+#endif
 
     AM_drawFline = crispy->smoothmap ? AM_drawFline_Smooth : AM_drawFline_Vanilla;
 
@@ -597,6 +629,24 @@ void AM_LevelInit(boolean reinit)
     if (reinit && f_h_old)
     {
         scale_mtof = scale_mtof * f_h / f_h_old;
+#ifdef __LIBRETRO__
+        {
+            int i;
+
+            local_scale_mtof = local_scale_mtof * f_h / f_h_old;
+
+            for (i = 0; i < MAXPLAYERS; i++)
+            {
+                split_scale_mtof[i] = split_scale_mtof[i] * f_h / f_h_old;
+
+                if (split_scale_mtof[i] > max_scale_mtof
+                 || split_scale_mtof[i] < min_scale_mtof)
+                {
+                    split_scale_mtof[i] = 0;
+                }
+            }
+        }
+#endif
         AM_drawCrosshair(XHAIRCOLORS, true);
     }
     else
@@ -610,6 +660,18 @@ void AM_LevelInit(boolean reinit)
     if (scale_mtof > max_scale_mtof)
         scale_mtof = min_scale_mtof;
     scale_ftom = FixedDiv(FRACUNIT, scale_mtof);
+
+#ifdef __LIBRETRO__
+    if (!(reinit && f_h_old))
+    {
+        local_scale_mtof = scale_mtof;
+        memset(split_scale_mtof, 0, sizeof(split_scale_mtof));
+    }
+    else if (local_scale_mtof > max_scale_mtof || local_scale_mtof < min_scale_mtof)
+    {
+        local_scale_mtof = scale_mtof;
+    }
+#endif
 
     f_h_old = f_h;
 
@@ -725,6 +787,37 @@ AM_Responder
     }
 
     rc = false;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] split screen: player 1's own automap (its keys work only
+    // while it is open)
+    if (D_SplitActive())
+    {
+        const int first = D_SplitFirstPlayer();
+
+        if ((ev->type == ev_joystick && joybautomap >= 0
+             && (ev->data1 & (1 << joybautomap)) != 0 && joywait < I_GetTime())
+         || (ev->type == ev_keydown && ev->data1 == key_map_toggle))
+        {
+            if (ev->type == ev_joystick)
+            {
+                joywait = I_GetTime() + 5;
+            }
+
+            bigstate = 0;
+            D_SplitToggleAutomap(first);
+            return true;
+        }
+
+        if (!D_SplitAutomapOpen(first))
+        {
+            // (no zooming or panning on with it closed)
+            mtof_zoommul = ftom_zoommul = FRACUNIT;
+            m_paninc.x = m_paninc.y = 0;
+            return false;
+        }
+    }
+#endif
 
     if (ev->type == ev_joystick && joybautomap >= 0
         && (ev->data1 & (1 << joybautomap)) != 0 && joywait < I_GetTime())
@@ -1038,11 +1131,30 @@ void AM_updateLightLev(void)
 //
 void AM_Ticker (void)
 {
+#ifdef __LIBRETRO__
+    int i;
+#endif
 
     if (!automapactive)
 	return;
 
     amclock++;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] the zooms of the split views' own automaps
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        if (split_zoommul[i] != 0 && split_zoommul[i] != FRACUNIT
+         && D_SplitAutomapOpen(i) && i != D_SplitFirstPlayer())
+        {
+            const fixed_t scale = split_scale_mtof[i] ? split_scale_mtof[i]
+                                                      : local_scale_mtof;
+
+            split_scale_mtof[i] = BETWEEN(min_scale_mtof, max_scale_mtof,
+                                          FixedMul(scale, split_zoommul[i]));
+        }
+    }
+#endif
 
     // [crispy] sync up for interpolation
     m_x = prev_m_x = next_m_x;
@@ -1075,7 +1187,29 @@ void AM_Ticker (void)
 //
 void AM_clearFB(int color)
 {
+#ifdef __LIBRETRO__
+    // [AYCDoom] row by row (a split screen view); in true color, with the
+    // pixel of the color (pal_color[BACKGROUND]), not its low byte in each
+    // of the pixel's bytes (a gray)
+    int y;
+
+    for (y = 0; y < f_h; y++)
+    {
+#ifdef CRISPY_TRUECOLOR
+        pixel_t *const row = fb + y * AM_ROWS;
+        int x;
+
+        for (x = 0; x < f_w; x++)
+        {
+            row[x] = color;
+        }
+#else
+        memset(fb + y * AM_ROWS, color, f_w*sizeof(*fb));
+#endif
+    }
+#else
     memset(fb, color, f_w*f_h*sizeof(*fb));
+#endif
 }
 
 
@@ -1250,7 +1384,7 @@ AM_drawFline_Vanilla
 	return;
     }
 
-#define PUTDOT_RAW(xx,yy,cc) fb[(yy)*f_w+(xx)]=(cc)
+#define PUTDOT_RAW(xx,yy,cc) fb[(yy)*AM_ROWS+(xx)]=(cc)
 #ifndef CRISPY_TRUECOLOR
 #define PUTDOT(xx,yy,cc) PUTDOT_RAW(xx,yy,cc)
 #else
@@ -1861,7 +1995,13 @@ void AM_drawMarks(void)
             {
                 // villsa [STRIFE]
                 if(i >= mapmarknum)
+#ifdef __LIBRETRO__
+                    // [AYCDoom] (in a split screen view: at its place)
+                    V_DrawPatch(fx + (am_fb_x >> crispy->hires) - WIDESCREENDELTA,
+                                fy + (am_fb_y >> crispy->hires), marknums[i]);
+#else
                     V_DrawPatch(fx - WIDESCREENDELTA, fy, marknums[i]);
+#endif
             }
         }
     }
@@ -1998,3 +2138,101 @@ void AM_SetMarkPoints (int n, long *p)
         markpoints[i].y = (int64_t)*p++;
     }
 }
+
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] Local multiplayer: automaps in split screen views.
+//
+
+// The size of the views (0, 0: the full screen automap).
+void AM_SetSplitView(int width, int height)
+{
+    if (width == am_split_w && height == am_split_h)
+    {
+        return;
+    }
+
+    am_split_w = width;
+    am_split_h = height;
+
+    if (gamestate == GS_LEVEL && lastlevel == gamemap)
+    {
+        AM_LevelInit(true);
+
+        if (automapactive)
+        {
+            AM_activateNewScale();
+        }
+    }
+    else
+    {
+        // set up again when next opened
+        lastlevel = -1;
+    }
+}
+
+// Draws the automap of a player in its view at x, y (the view of the
+// player was rendered last: viewx, viewy and viewangle are the player's).
+// The first view's automap (player 1's) is the automap's own state; the
+// others follow their player, at their own scale.
+void AM_DrawSplitView(int playernum, boolean own, int x, int y)
+{
+    am_fb_x = x;
+    am_fb_y = y;
+    am_fb = I_VideoBuffer + y * SCREENWIDTH + x;
+
+    if (own)
+    {
+        plr = &players[playernum];
+        AM_Drawer();
+    }
+    else
+    {
+        player_t *const saved_plr = plr;
+        const int saved_followplayer = followplayer;
+        const fixed_t saved_scale_mtof = scale_mtof, saved_scale_ftom = scale_ftom;
+        const int64_t saved_m[] = { m_x, m_y, m_x2, m_y2, m_w, m_h,
+                                    prev_m_x, prev_m_y, next_m_x, next_m_y };
+        const mpoint_t saved_paninc_target = m_paninc_target;
+        const mpoint_t saved_mapcenter = mapcenter;
+        const angle_t saved_mapangle = mapangle;
+
+        plr = &players[playernum];
+        followplayer = 1;
+        scale_mtof = split_scale_mtof[playernum] ? split_scale_mtof[playernum]
+                                                 : local_scale_mtof;
+        scale_ftom = FixedDiv(FRACUNIT, scale_mtof);
+        m_w = FTOM(f_w);
+        m_h = FTOM(f_h);
+        m_paninc_target.x = m_paninc_target.y = 0;
+
+        AM_Drawer();
+
+        plr = saved_plr;
+        followplayer = saved_followplayer;
+        scale_mtof = saved_scale_mtof;
+        scale_ftom = saved_scale_ftom;
+        m_x = saved_m[0]; m_y = saved_m[1]; m_x2 = saved_m[2]; m_y2 = saved_m[3];
+        m_w = saved_m[4]; m_h = saved_m[5];
+        prev_m_x = saved_m[6]; prev_m_y = saved_m[7];
+        next_m_x = saved_m[8]; next_m_y = saved_m[9];
+        m_paninc_target = saved_paninc_target;
+        mapcenter = saved_mapcenter;
+        mapangle = saved_mapangle;
+    }
+
+    am_fb_x = am_fb_y = 0;
+    am_fb = NULL;
+}
+
+// How the automap of a player after player 1 zooms each tic while open:
+// out (direction < 0), in (> 0) or not.
+void AM_SplitZoom(int playernum, int direction)
+{
+    if (playernum >= 0 && playernum < MAXPLAYERS)
+    {
+        split_zoommul[playernum] = direction > 0 ? M_ZOOMIN
+                                 : direction < 0 ? M_ZOOMOUT : FRACUNIT;
+    }
+}
+#endif

@@ -28,7 +28,7 @@
 #include "lr_private.h"
 #include "lr_skins.h"
 #include "lr_skinwad.h"
-#include "lr_ravensplit.h"
+#include "lr_split.h"
 
 // The functions of the Heretic sources that only they declare.
 void D_DoomMain(void);

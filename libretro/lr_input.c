@@ -1133,11 +1133,12 @@ static void ResetLocalPort(int player)
 }
 
 // The pad of a player after player 1 in the games with an inventory
-// (Heretic, Hexen): as player 1's (PostGamepadEvent), L2 is Shift: with it
-// held, D-pad left and right move through the inventory, R2 uses the item,
-// D-pad up and down fly up and down (or look up and down), L3 stops flying
-// (or centers the view); without it, D-pad left and right turn, R2 fires,
-// L3 toggles always run.
+// (Heretic, Hexen, Strife): as player 1's (PostGamepadEvent), L2 is Shift:
+// with it held, D-pad left and right move through the inventory, R2 uses
+// the item, D-pad up and down fly up and down (or look up and down), L3
+// stops flying (or centers the view); without it, D-pad left and right
+// turn, R2 fires, L3 toggles always run. R3 tapped: Show Last Message (as
+// player 1's, Strife's alone).
 static void UpdateLocalShiftedPad(int player, uint32_t buttons,
                                   uint32_t pressed)
 {
@@ -1196,6 +1197,25 @@ static void UpdateLocalShiftedPad(int player, uint32_t buttons,
     if (PLAIN(LEFT))  held |= LP_TURNLEFT;   // as the turn keys
     if (PLAIN(RIGHT)) held |= LP_TURNRIGHT;
 
+    // R3 tapped without the right stick: Show Last Message (UpdateR3).
+    if (HELD(R3))
+    {
+        if (PRESSED(R3))
+        {
+            lport->r3_tap = true;
+        }
+
+        if (abs(lpad->rx) > R3_STICK_THRESHOLD)
+        {
+            lport->r3_tap = false;
+        }
+    }
+    else if (lport->r3_tap)
+    {
+        lport->r3_tap = false;
+        lp->pressed |= LP_MESSAGE;
+    }
+
 #undef HELD
 #undef PRESSED
 #undef SHIFTED
@@ -1203,7 +1223,6 @@ static void UpdateLocalShiftedPad(int player, uint32_t buttons,
 #undef PRESSED_SHIFTED
 #undef PRESSED_PLAIN
 
-    lport->r3_tap = false;
     lp->held = held;
     lp->turn = AxisToFixed(lpad->rx);
     lp->move = BETWEEN(-FRACUNIT, FRACUNIT, AxisToFixed(lpad->ly) + dpad_y);
@@ -1260,7 +1279,7 @@ static void UpdateLocalPad(int player)
         return;
     }
 
-    // The games with an inventory: L2 is Shift (not Run), R3 nothing, as
+    // The games with an inventory: L2 is Shift (not Run), R3 no SR50, as
     // for player 1.
     if (lr_game->inventory)
     {

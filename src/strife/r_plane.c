@@ -430,6 +430,14 @@ void R_DrawPlanes (void)
 	if (pl->picnum == skyflatnum)
 	{
 	    dc_iscale = pspriteiscale>>detailshift;
+#ifdef __LIBRETRO__
+	    // [AYCDoom] a split screen view: no shorter than in a full screen
+	    // view of its height (a narrow view would show the sky's top)
+	    if (r_splitview && dc_iscale > r_skyiscale)
+	    {
+		dc_iscale = r_skyiscale;
+	    }
+#endif
 	    
 	    // Sky is allways drawn full bright,
 	    //  i.e. colormaps[0] is used.

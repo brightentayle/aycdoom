@@ -1,27 +1,31 @@
 //
-// AYCDoom: local multiplayer (splitscreen) in Heretic and Hexen, as in DOOM
-// (src/doom/d_split.h). For the game's own files: it takes in the game's
-// headers.
+// AYCDoom: local multiplayer (splitscreen) in Heretic, Hexen and Strife,
+// as in DOOM (src/doom/d_split.h). For the game's own files: it takes in
+// the game's headers.
 //
 // The players of a local game are players 0 to localplayers - 1 (up to
-// the game's players: four in Heretic, eight in Hexen). The game runs as a
-// network game (netgame is true: co-operative or deathmatch rules,
-// multiplayer things, respawning), with the comforts of a game on one
-// machine: the menu pauses it, games can be saved and loaded, levels
-// restarted. Player 1 has the keyboard, the mouse and the gamepad of
-// port 1; the other players the gamepads of the next ports.
+// the game's players: four in Heretic, eight in Hexen and Strife). The
+// game runs as a network game (netgame is true: co-operative or
+// deathmatch rules, multiplayer things, respawning; Strife's network
+// games are deathmatch only), with the comforts of a game on one machine:
+// the menu pauses it, games can be saved and loaded, levels restarted.
+// Player 1 has the keyboard, the mouse and the gamepad of port 1; the
+// other players the gamepads of the next ports.
 //
 // Multiplayer demos are watched the same way, a view for each player in
 // them.
 //
 
-#ifndef LR_RAVENSPLIT_H
-#define LR_RAVENSPLIT_H
+#ifndef LR_SPLIT_H
+#define LR_SPLIT_H
 
 #ifdef __LIBRETRO__
 
 #if defined(LR_ENGINE_HEXEN)
 #include "h2def.h"
+#elif defined(LR_ENGINE_STRIFE)
+#include "doomdef.h"
+#include "doomstat.h"
 #else
 #include "doomdef.h"
 #endif
@@ -34,9 +38,11 @@
 
 // Setup's choices (Level Warp), kept in the configuration file: the
 // players sharing the screen when a game starts, and the game mode of a
-// local multiplayer game (the deathmatch value: 0 co-operative, 1
-// deathmatch; Hexen: 0, 1). Hexen: the class of each player after player
-// 1 (0 Fighter, 1 Cleric, 2 Mage; player 1's is the game's own choice).
+// local multiplayer game (Heretic and Hexen: the deathmatch value, 0
+// co-operative, 1 deathmatch; Strife: 0 normal deathmatch, 1 items
+// respawn, deathmatch 1 and 2). Hexen: the class of each player after
+// player 1 (0 Fighter, 1 Cleric, 2 Mage; player 1's is the game's own
+// choice).
 extern int local_players;
 extern int local_gamemode;
 #if defined(LR_ENGINE_HEXEN)
@@ -59,7 +65,7 @@ extern lr_split_layout_t split_layout_2p;
 // g_game.c
 
 // Sets up the players of a new game: playeringame[], netgame, deathmatch
-// (Hexen: PlayerClass[]).
+// (Hexen: PlayerClass[]). gamemode: as local_gamemode.
 void G_SetLocalPlayers(int players, int gamemode);
 
 // Builds the ticcmd of a local player after player 1 from its gamepad.
@@ -68,6 +74,10 @@ void G_BuildLocalTiccmd(ticcmd_t *cmd, int maketic, int player);
 #if defined(LR_ENGINE_HEXEN)
 // Sets up the players of a loaded game: those of the savegame (sv_save.c).
 void G_SetLocalPlayersFromSave(void);
+#elif defined(LR_ENGINE_STRIFE)
+// A new game started from the main menu: single player, and Setup's
+// Local players and Game mode back to 1 and Normal deathmatch.
+void G_DeferedInitNewGame(skill_t skill, int map);
 #else
 // A new game started from the main menu: single player, and Setup's
 // Local players and Game mode back to 1 and Co-operative (Hexen's is
@@ -75,10 +85,16 @@ void G_SetLocalPlayersFromSave(void);
 void G_DeferedInitNewGame(skill_t skill, int episode, int map);
 #endif
 
-// The inventory bar of a player is open (the player chooses an item).
+// The inventory bar of a player is open (the player chooses an item;
+// Strife: the bar shows for a while after the player moves through it).
 boolean G_InventoryOpen(int playernum);
 
-// lr_ravensplit.c
+#if defined(LR_ENGINE_STRIFE)
+// The inventory bar of a player shows (again) for a while.
+void G_ShowInventory(int playernum);
+#endif
+
+// lr_split.c
 
 // The players shown on the screen, a view each: those of a local game, or
 // of a multiplayer demo. Fills in list (when not NULL) and returns their
@@ -107,9 +123,15 @@ void D_SplitDrawer(void);
 void D_SplitLeave(void);
 
 // Per player HUD messages and palettes, ticked with the game, cleared
-// when a level starts.
+// when a level starts (Strife: its messages are taken from the players
+// here, before the HUD's ticker sees player 1's).
 void D_SplitStart(void);
 void D_SplitTicker(void);
+
+#if defined(LR_ENGINE_STRIFE)
+// A player's last message shows again (Show Last Message).
+void D_SplitRefreshMessage(int playernum);
+#endif
 
 // Automap of a player on the split screen (automapactive: any of them has
 // one open).
@@ -125,7 +147,8 @@ void AM_SetSplitView(int width, int height);
 void AM_DrawSplitView(int playernum, boolean own, int x, int y);
 void AM_SplitZoom(int playernum, int direction);
 
-// sb_bar.c: the palette of a player's view; the HUD of a player's view
+// sb_bar.c (Strife: st_stuff.c): the palette of a player's view; the HUD
+// of a player's view
 // (320x200 coordinates; small: with five views or more), returning the
 // left edge of what it draws on the top line.
 int SB_PlayerPalette(const player_t *player);

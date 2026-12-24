@@ -24,7 +24,7 @@
 #include "p_local.h"
 #include "s_sound.h"
 #ifdef __LIBRETRO__
-#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#include "lr_split.h" // [AYCDoom] local multiplayer
 #endif
 #include "am_map.h"
 

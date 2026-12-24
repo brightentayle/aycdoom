@@ -39,7 +39,7 @@
 #include "memio.h"
 #include "p_extsaveg.h" // [crispy] for extended savegame information
 #ifdef __LIBRETRO__
-#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#include "lr_split.h" // [AYCDoom] local multiplayer
 #endif
 
 // Macros
@@ -1156,7 +1156,7 @@ void G_BuildTiccmd(ticcmd_t *cmd, int maketic)
 
 #ifdef __LIBRETRO__
 //
-// [AYCDoom] Local multiplayer (lr_ravensplit.h)
+// [AYCDoom] Local multiplayer (lr_split.h)
 //
 
 int local_players = 1;

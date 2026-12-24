@@ -1,17 +1,18 @@
 //
 // AYCDoom - libretro port of Crispy Doom
 //
-// Splitscreen in Heretic and Hexen: the players of a local multiplayer
-// game, or of a multiplayer demo, sharing one screen, as in DOOM
-// (src/doom/d_split.c). Built into each of the two games with its own
-// headers (LR_ENGINE_HERETIC or LR_ENGINE_HEXEN).
+// Splitscreen in Heretic, Hexen and Strife: the players of a local
+// multiplayer game, or of a multiplayer demo, sharing one screen, as in
+// DOOM (src/doom/d_split.c). Built into each of the three games with its
+// own headers (LR_ENGINE_HERETIC, LR_ENGINE_HEXEN or LR_ENGINE_STRIFE).
 //
 // Each player has a view of its own on the screen (the layouts of
 // lr_splitview.c, the same in every game), with a compact HUD made of the
-// status bar's graphics (sb_bar.c), its own messages, crosshair, automap
-// and palette (damage, item pickups; Hexen: poison, freezing). The views
-// take turns at their places on the screen; the view tables are set up
-// again when the next view has another size.
+// status bar's graphics (sb_bar.c; Strife: st_stuff.c, its Crispy HUD's),
+// its own messages, crosshair, automap and palette (damage, item pickups;
+// Hexen: poison, freezing; Strife: nukage). The views take turns at their
+// places on the screen; the view tables are set up again when the next
+// view has another size.
 //
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -32,6 +33,11 @@
 
 #if defined(LR_ENGINE_HEXEN)
 #include "h2def.h"
+#elif defined(LR_ENGINE_STRIFE)
+#include <ctype.h>
+#include "doomdef.h"
+#include "doomstat.h"
+#include "hu_stuff.h"
 #else
 #include "doomdef.h"
 #endif
@@ -48,7 +54,7 @@
 #include "w_wad.h"
 #include "z_zone.h"
 
-#include "lr_ravensplit.h"
+#include "lr_split.h"
 #include "lr_splitview.h"
 
 lr_split_layout_t split_layout_2p = LR_SPLIT_HORIZONTAL;
@@ -64,6 +70,42 @@ static unsigned int automap_players;
 // Each player's palette (damage, item pickups...), worked out at tic time
 // like the status bar's, so that a menu or a paused game keeps it.
 static int view_palettes[MAXPLAYERS];
+
+#if defined(LR_ENGINE_STRIFE)
+// Strife's messages: the HUD shows player 1's (players[].message, taken
+// from it each tic), so each player's last one is kept here, shown for
+// the HUD's time.
+#define SPLIT_MESSAGESIZE 160
+
+static char split_messages[MAXPLAYERS][SPLIT_MESSAGESIZE];
+static int split_messagetics[MAXPLAYERS];
+
+static void SplitMessagesTicker(int playernum)
+{
+    player_t *const p = &players[playernum];
+
+    if (p->message != NULL)
+    {
+        M_StringCopy(split_messages[playernum], p->message,
+                     sizeof(split_messages[playernum]));
+        split_messagetics[playernum] = HU_MSGTIMEOUT;
+        p->message = NULL;
+    }
+    else if (split_messagetics[playernum] > 0)
+    {
+        split_messagetics[playernum]--;
+    }
+}
+
+void D_SplitRefreshMessage(int playernum)
+{
+    if (playernum >= 0 && playernum < MAXPLAYERS
+     && split_messages[playernum][0] != '\0')
+    {
+        split_messagetics[playernum] = HU_MSGTIMEOUT;
+    }
+}
+#endif
 
 //
 // The players on the screen
@@ -275,6 +317,9 @@ void D_SplitToggleAutomap(int player)
 void D_SplitStart(void)
 {
     memset(view_palettes, 0, sizeof(view_palettes));
+#if defined(LR_ENGINE_STRIFE)
+    memset(split_messagetics, 0, sizeof(split_messagetics));
+#endif
 }
 
 void D_SplitTicker(void)
@@ -290,6 +335,9 @@ void D_SplitTicker(void)
 
         view_palettes[playernum] = playeringame[playernum] && p->mo != NULL
                                  ? SB_PlayerPalette(p) : 0;
+#if defined(LR_ENGINE_STRIFE)
+        SplitMessagesTicker(playernum);
+#endif
     }
 
     // An automap whose player has left the screen closes.
@@ -300,9 +348,48 @@ void D_SplitTicker(void)
 }
 
 //
-// Messages: the game's small font (FONTA), word wrapped to the view
-// (Hexen: its yellow one, FONTAY, for the yellow messages).
+// Messages: the game's small font (Heretic and Hexen: FONTA; Strife: the
+// HUD's, STCFN), word wrapped to the view (Hexen: its yellow one, FONTAY,
+// for the yellow messages).
 //
+
+#if defined(LR_ENGINE_STRIFE)
+
+// A character of the font, as the HUD's text lines draw it (upper case,
+// none of the characters the font has not).
+static int FontChar(int c)
+{
+    c = toupper(c);
+
+    if (c < HU_FONTSTART || c > HU_FONTEND)
+    {
+        return ' ';
+    }
+
+    return c;
+}
+
+// The patch of a character, NULL for a space.
+static patch_t *FontPatch(int c)
+{
+    c = FontChar(c);
+
+    return c == ' ' ? NULL : hu_font[c - HU_FONTSTART];
+}
+
+static int CharWidth(int c)
+{
+    patch_t *const patch = FontPatch(c);
+
+    return patch != NULL ? SHORT(patch->width) : 4;
+}
+
+static int LineHeight(void)
+{
+    return SHORT(hu_font[0]->height) + 1;
+}
+
+#else
 
 #if defined(LR_ENGINE_HEXEN)
 static boolean font_yellow;
@@ -350,41 +437,48 @@ static int FontChar(int c)
     return c;
 }
 
-static int CharWidth(int c)
+// The patch of a character, NULL for a space.
+static patch_t *FontPatch(int c)
 {
     c = FontChar(c);
 
-    if (c < 33)
-    {
-        return 5;
-    }
-
-    return SHORT(((patch_t *) W_CacheLumpNum(FontABase() + c - 33,
-                                             PU_CACHE))->width) - 1;
+    return c < 33 ? NULL : W_CacheLumpNum(FontABase() + c - 33, PU_CACHE);
 }
+
+static int CharWidth(int c)
+{
+    patch_t *const patch = FontPatch(c);
+
+    return patch != NULL ? SHORT(patch->width) - 1 : 5;
+}
+
+static int LineHeight(void)
+{
+    return 9;
+}
+
+#endif
 
 static void DrawSpan(int x, int y, int maxx, const char *s, const char *end)
 {
     for (; s < end && *s != '\0'; s++)
     {
-        const int c = FontChar((unsigned char) *s);
-        const int w = CharWidth(c);
+        patch_t *const patch = FontPatch((unsigned char) *s);
+        const int w = CharWidth((unsigned char) *s);
 
         if (x + w > maxx)
         {
             break;
         }
 
-        if (c >= 33)
+        if (patch != NULL)
         {
-            V_DrawPatch(x, y, W_CacheLumpNum(FontABase() + c - 33, PU_CACHE));
+            V_DrawPatch(x, y, patch);
         }
 
         x += w;
     }
 }
-
-#define LINEHEIGHT 9
 
 // Text word wrapped to the lines that fit from x to maxx (a word too long
 // for a line goes on over the next one), each of them centered there or
@@ -393,10 +487,11 @@ static void DrawSpan(int x, int y, int maxx, const char *s, const char *end)
 static int WrapText(int x, int y, int maxx, int maxy, boolean center,
                     const char *text, boolean draw)
 {
+    const int lineheight = LineHeight();
     const char *s = text;
     int lines = 0;
 
-    while (*s != '\0' && y + LINEHEIGHT - 1 <= maxy)
+    while (*s != '\0' && y + lineheight - 1 <= maxy)
     {
         const char *p, *end = NULL, *next = NULL;
         int w = 0, endw = 0;
@@ -444,12 +539,13 @@ static int WrapText(int x, int y, int maxx, int maxy, boolean center,
         }
 
         s = next;
-        y += LINEHEIGHT;
+        y += lineheight;
         lines++;
     }
 
     return lines;
 }
+
 
 // The messages of a player in its view: top left, before what the HUD
 // draws on the top line (msgmaxx); the centered one (a secret found) in
@@ -457,7 +553,18 @@ static int WrapText(int x, int y, int maxx, int maxy, boolean center,
 static void DrawMessages(const player_t *p, int vx, int vy, int vw, int vh,
                          int msgmaxx)
 {
-#if defined(LR_ENGINE_HEXEN)
+#if defined(LR_ENGINE_STRIFE)
+    const int playernum = p - players;
+
+    (void) vw;
+
+    if (split_messagetics[playernum] > 0
+     && split_messages[playernum][0] != '\0' && !crispy->screenshot)
+    {
+        WrapText(vx + 2, vy + 2, msgmaxx, vy + vh - 2, false,
+                 split_messages[playernum], true);
+    }
+#elif defined(LR_ENGINE_HEXEN)
     // (Hexen's messages are yellow or not, and none is centered)
     if (p->messageTics > 0 && p->message[0] != '\0' && !crispy->screenshot)
     {

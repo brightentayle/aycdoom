@@ -37,6 +37,10 @@
 #include "r_local.h"
 #include "r_sky.h"
 #include "st_stuff.h" // [crispy]
+#ifdef __LIBRETRO__
+#include <limits.h>
+#include "lr_split.h" // [AYCDoom] local multiplayer
+#endif
 #include "a11y.h" // [crispy] A11Y
 
 
@@ -813,6 +817,46 @@ R_SetViewSize
 //
 // R_ExecuteSetViewSize
 //
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] Local multiplayer (lr_split.c): the view tables can be those
+// of a split screen view, the players' views taking turns at their places
+// on the screen (R_InitBufferAt).
+//
+boolean r_splitview = false;
+int r_viewindex = 0;
+
+// Weapon sprites: their scale (in columns, as pspritescale), its inverse,
+// and the row of the view that their ORIGHEIGHT/2 line is drawn at when
+// looking straight ahead.
+fixed_t pspr_scale;
+fixed_t pspr_iscale;
+int pspr_centery;
+
+// The step through the sky's rows in a split screen view.
+fixed_t r_skyiscale;
+
+// [STRIFE] how far the view's center moves at a pitch (R_SetupPitch); in
+// a split screen view as far as in the full screen view, at the view's
+// projection.
+static int R_LookShift (int pitch)
+{
+    if (r_splitview)
+    {
+        return (pitch * (1 << crispy->hires)) * 11 / 10
+               * scaledviewwidth_nonwide / NONWIDEWIDTH;
+    }
+
+    return (setblocks * (pitch << crispy->hires)) / 10;
+}
+
+static void R_SetViewTables (void);
+
+void R_ExecuteSetViewSize (void)
+{
+    setsizeneeded = false;
+    r_splitview = false;
+#else
 void R_ExecuteSetViewSize (void)
 {
     fixed_t	cosadj;
@@ -823,6 +867,7 @@ void R_ExecuteSetViewSize (void)
     int		startmap; 	
 
     setsizeneeded = false;
+#endif
 
     if (setblocks == 11)
     {
@@ -851,13 +896,89 @@ void R_ExecuteSetViewSize (void)
 	}
     }
     
+#ifdef __LIBRETRO__
+    R_SetViewTables();
+}
+
+//
+// [AYCDoom] R_SetSplitViewSize
+// The view tables of a split screen view, width x height pixels, as in
+// DOOM (d_split.c): a view as wide as the screen has the projection of the
+// full screen view (only shorter); one as tall as the screen, narrower, is
+// seen at the original 90 degrees across; a quarter of the screen is the
+// full screen view made smaller. The weapon interpolation goes on (each
+// view keeps its own, pspr_interp_view[]).
+//
+void R_SetSplitViewSize (int width, int height)
+{
+    const boolean saved_pspr_interp = pspr_interp;
+    const int64_t area = (int64_t) SCREENWIDTH * SCREENHEIGHT;
+    const int64_t part = MAX((int64_t) width * SCREENHEIGHT,
+                             (int64_t) height * SCREENWIDTH);
+    fixed_t s_w, s_h, s_v, s_snap;
+    int nonwide;
+
+    setsizeneeded = false;
+    r_splitview = true;
+
+    nonwide = (int) ((NONWIDEWIDTH * part + area / 2) / area);
+    nonwide = MIN(width, (nonwide + 1) & ~1);
+
+    scaledviewwidth = width;
+    scaledviewwidth_nonwide = nonwide;
+    viewheight = height;
+
+    R_SetViewTables();
+
+    pspr_interp = saved_pspr_interp;
+
+    // Weapon sprites: as large as the view's width and height allow,
+    // standing on its bottom edge; a scale within 2% of a whole or half
+    // size is made that size, for clean pixels.
+    s_w = (fixed_t) ((int64_t) FRACUNIT * scaledviewwidth_nonwide / ORIGWIDTH);
+    s_h = (fixed_t) ((int64_t) FRACUNIT * viewheight / ORIGHEIGHT);
+    s_v = MIN(s_w, s_h);
+    s_snap = (s_v + FRACUNIT / 4) & ~(FRACUNIT / 2 - 1);
+
+    if (s_snap > 0 && abs(s_v - s_snap) < s_v / 50)
+    {
+        s_v = s_snap;
+    }
+
+    pspr_scale = s_v >> detailshift;
+    pspr_iscale = (fixed_t) (((int64_t) FRACUNIT << FRACBITS) / pspr_scale);
+    pspr_centery = viewheight - (int) (((int64_t) (ORIGHEIGHT / 2) * s_v) >> FRACBITS);
+
+    // The sky: no shorter than in a full screen view of the view's height,
+    // so that its top is not below the view's top.
+    r_skyiscale = (fixed_t) ((int64_t) FRACUNIT * ORIGHEIGHT / viewheight);
+
+    R_InitBufferAt(0, 0, scaledviewwidth, viewheight);
+}
+
+static void R_SetViewTables (void)
+{
+    fixed_t	cosadj;
+    fixed_t	dy;
+    int		i;
+    int		j;
+    int		level;
+    int		startmap; 	
+#endif
+
     detailshift = setdetail;
     viewwidth = scaledviewwidth>>detailshift;
     viewwidth_nonwide = scaledviewwidth_nonwide>>detailshift;
 	
     // villsa [STRIFE] calculate centery from player's pitch
+#ifdef __LIBRETRO__
+    // [AYCDoom] (the next frame works it out for its player: R_SetupPitch)
+    centery = R_LookShift(players[consoleplayer].pitch) + viewheight/2;
+    viewpitch = INT_MIN;
+#else
     centery = (setblocks*(players[consoleplayer].pitch << crispy->hires));
     centery = (unsigned int)(centery/10)+viewheight/2;
+#endif
 
     centerx = viewwidth/2;
     centerxfrac = centerx<<FRACBITS;
@@ -888,6 +1009,11 @@ void R_ExecuteSetViewSize (void)
     // psprite scales
     pspritescale = FRACUNIT*viewwidth_nonwide/ORIGWIDTH;
     pspriteiscale = FRACUNIT*ORIGWIDTH/viewwidth_nonwide;
+#ifdef __LIBRETRO__
+    pspr_scale = pspritescale;
+    pspr_iscale = pspriteiscale;
+    pspr_centery = viewheight / 2;
+#endif
     
     // thing clipping
     for (i=0 ; i<viewwidth ; i++)
@@ -900,7 +1026,11 @@ void R_ExecuteSetViewSize (void)
         for (j = 0; j < LOOKDIRS; j++)
         {
             const int lut_pitch = j - LOOKDIRMIN;
+#ifdef __LIBRETRO__
+            const int lut_pitchfrac = R_LookShift(lut_pitch);
+#else
             const int lut_pitchfrac = (setblocks * (lut_pitch << crispy->hires)) / 10;
+#endif
             const int lut_centery = lut_pitchfrac + viewheight / 2;
             const fixed_t lut_centeryfrac = (i - lut_centery) << FRACBITS;
             dy = lut_centeryfrac + FRACUNIT / 2;
@@ -1031,7 +1161,11 @@ void R_SetupPitch(int pitch)
     if (viewpitch != pitch)
     {
         viewpitch   = pitch;
+#ifdef __LIBRETRO__
+        pitchfrac   = R_LookShift(pitch);
+#else
         pitchfrac   = (setblocks * (pitch << crispy->hires)) / 10;
+#endif
         centery     = pitchfrac + viewheight / 2;
         centeryfrac = centery << FRACBITS;
 
@@ -1053,7 +1187,12 @@ static inline boolean CheckLocalView(const player_t *player)
     // Don't use localview if a demo is playing.
     !demoplayback &&
     // Don't use localview during a netgame (single-player only).
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local multiplayer game has player 1's mouse here
+    (!netgame || LOCALGAME)
+#else
     !netgame
+#endif
   );
 }
 

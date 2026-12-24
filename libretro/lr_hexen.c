@@ -28,7 +28,7 @@
 
 #include "lr_game.h"
 #include "lr_private.h"
-#include "lr_ravensplit.h"
+#include "lr_split.h"
 #include "lr_skins.h"
 #include "lr_skinwad.h"
 

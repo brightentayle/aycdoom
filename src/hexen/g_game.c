@@ -31,7 +31,7 @@
 #include "p_local.h"
 #include "v_video.h"
 #ifdef __LIBRETRO__
-#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#include "lr_split.h" // [AYCDoom] local multiplayer
 #endif
 
 #define AM_STARTKEY	9
@@ -1250,7 +1250,7 @@ static boolean InventoryMoveRight()
 
 #ifdef __LIBRETRO__
 //
-// [AYCDoom] Local multiplayer (lr_ravensplit.h)
+// [AYCDoom] Local multiplayer (lr_split.h)
 //
 
 int local_players = 1;

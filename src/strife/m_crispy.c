@@ -25,6 +25,9 @@
 #include "s_sound.h"
 #include "r_defs.h"
 #include "m_crispy.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] local multiplayer
+#endif
 
 multiitem_t multiitem_bobfactor[NUM_BOBFACTORS] =
 {
@@ -248,7 +251,12 @@ void M_CrispyToggleMouseLook(int choice)
     crispy->mouselook = !crispy->mouselook;
 
     // [crispy] update the "critical" struct
+#ifdef __LIBRETRO__
+    // [AYCDoom] a local multiplayer game has no network to keep in sync
+    CheckCrispySingleplayer(!demorecording && !demoplayback && (!netgame || LOCALGAME));
+#else
     CheckCrispySingleplayer(!demorecording && !demoplayback && !netgame);
+#endif
 }
 
 void M_CrispyTogglePlayerCoords(int choice)

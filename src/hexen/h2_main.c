@@ -51,7 +51,7 @@
 #ifdef __LIBRETRO__
 #include "lr_private.h" // [AYCDoom]
 #include "lr_skins.h" // [AYCDoom]
-#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#include "lr_split.h" // [AYCDoom] local multiplayer
 #endif
 
 // MACROS ------------------------------------------------------------------
@@ -1199,7 +1199,24 @@ static void DrawAndBlit(void)
     // [AYCDoom] local multiplayer, a multiplayer demo: the players' views
     // (D_SplitDrawer)
     static boolean was_split;
+    static boolean split_demo;
     const boolean split = gamestate == GS_LEVEL && gametic && D_SplitActive();
+
+    // A multiplayer demo that has just ended keeps its last frame on the
+    // screen (and its views' palettes) until the next page or demo: no
+    // frame of the level in a single view in between.
+    if (split)
+    {
+        split_demo = demoplayback;
+    }
+    else if (split_demo && advancedemo && gamestate == GS_LEVEL)
+    {
+        return;
+    }
+    else
+    {
+        split_demo = false;
+    }
 
     if (was_split && !split)
     {

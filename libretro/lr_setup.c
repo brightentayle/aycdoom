@@ -107,13 +107,16 @@ void SetPlayerNameDefault(void)
 // [AYCDoom] Local multiplayer (Level Warp): the players sharing the screen
 // and the game mode of a game started there, setup's copies of the game's
 // local_players and local_gamemode (see src/doom/d_split.h and
-// libretro/lr_ravensplit.h). A new game started from the game's main menu
+// libretro/lr_split.h). A new game started from the game's main menu
 // sets them back to 1 and Co-operative. DOOM has up to 16 players and four
-// game modes; Heretic 4 and Hexen 8 players, co-operative or deathmatch.
+// game modes; Heretic 4 and Hexen 8 players, co-operative or deathmatch;
+// Strife 8 players, deathmatch only (as its network games), with or
+// without items respawning.
 //
 
 #define SETUP_MAX_LOCAL_PLAYERS \
-    (gamemission == heretic ? 4 : gamemission == hexen ? 8 : 16)
+    (gamemission == heretic ? 4 \
+     : gamemission == hexen || gamemission == strife ? 8 : 16)
 #define SETUP_LOCAL_GAMEMODES \
     (gamemission == doom ? (int) arrlen(local_gamemodes) : 2)
 
@@ -132,6 +135,12 @@ static const char *character_classes[] = { "Fighter", "Cleric", "Mage" };
 static const char *local_gamemodes[] =
 {
     "Co-operative", "Deathmatch", "Deathmatch 2.0", "Deathmatch 3.0",
+};
+
+// Strife's (multiplayer.c: strife_gamemodes).
+static const char *strife_gamemodes[] =
+{
+    "Normal deathmatch", "Items respawn",
 };
 
 // Hexen's "Player classes" window: a class for each of players 2 to 8.
@@ -188,7 +197,9 @@ static void AddLocalMultiplayer(txt_window_t *window)
                                    TXT_NewLabel(""),
                                    NULL),
                    TXT_NewLabel("Game mode"),
-                   TXT_NewDropdownList(&setup_local_gamemode, local_gamemodes,
+                   TXT_NewDropdownList(&setup_local_gamemode,
+                                       gamemission == strife ? strife_gamemodes
+                                                             : local_gamemodes,
                                        SETUP_LOCAL_GAMEMODES),
                    NULL);
 
@@ -732,8 +743,9 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
         timelimit_minutes = 0;
     }
 
-    // The time limit (a number field) and local multiplayer: DOOM's.
-    if (gamemission == doom)
+    // The time limit (a number field): DOOM's, Strife's (its deathmatch
+    // levels only).
+    if (gamemission == doom || gamemission == strife)
     {
         TXT_AddWidgets(window,
                        TXT_NewLabel("Time limit"),
@@ -746,12 +758,8 @@ void WarpMenu(TXT_UNCAST_ARG(widget), void *user_data)
 
     AddMonsterOptions(window);
 
-    // Local multiplayer: DOOM's, Heretic's and Hexen's (Strife has no
-    // co-operative game).
-    if (gamemission == doom || gamemission == heretic || gamemission == hexen)
-    {
-        AddLocalMultiplayer(window);
-    }
+    // Local multiplayer (Strife: deathmatch).
+    AddLocalMultiplayer(window);
 
     TXT_AddWidgets(window,
                    TXT_NewSeparator(NULL),
@@ -1103,7 +1111,8 @@ boolean LR_SetupGetWarp(lr_warp_t *warp)
     warp->nomonsters = nomonsters != 0;
     warp->fast = fast != 0;
     warp->respawn = respawn != 0;
-    warp->timelimit = gamemission == doom ? timelimit_minutes : 0;
+    warp->timelimit = gamemission == doom || gamemission == strife
+                    ? timelimit_minutes : 0;
     warp->players = record_players;
     warp->gamemode = record_gamemode;
     warp->demo = replay_path;

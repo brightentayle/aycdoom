@@ -602,7 +602,7 @@ void R_DrawSpanLow(void);
 
 void R_InitBuffer(int width, int height);
 #ifdef __LIBRETRO__
-// [AYCDoom] split screen views (lr_ravensplit.c)
+// [AYCDoom] split screen views (lr_split.c)
 void R_InitBufferAt(int x, int y, int width, int height);
 void R_SetSplitViewSize(int width, int height);
 extern boolean r_splitview;

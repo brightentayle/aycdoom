@@ -26,7 +26,7 @@
 #include "p_local.h"
 #ifdef __LIBRETRO__
 #include "lr_skins.h"
-#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#include "lr_split.h" // [AYCDoom] local multiplayer
 #endif
 
 #include "sounds.h"

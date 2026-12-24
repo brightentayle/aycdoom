@@ -29,7 +29,7 @@
 #include "v_video.h"
 #include "m_misc.h" // [crispy]
 #ifdef __LIBRETRO__
-#include "lr_ravensplit.h" // [AYCDoom] local multiplayer
+#include "lr_split.h" // [AYCDoom] local multiplayer
 #endif
 
 #define NUMALIAS 3              // Number of antialiased lines.

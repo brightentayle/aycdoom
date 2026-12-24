@@ -40,6 +40,16 @@
 #include "p_pspr.h"
 #include "p_dialog.h"
 #include "f_finale.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] local multiplayer
+
+// [AYCDoom] the player's own sounds: player 1's, or a local player's on
+// the split screen
+#define PLAYER_HEARS(p) ((p) == &players[consoleplayer] \
+                         || D_SplitPlayerShown((int) ((p) - players)))
+#else
+#define PLAYER_HEARS(p) ((p) == &players[consoleplayer])
+#endif
 
 
 #define BONUSADD    6
@@ -203,7 +213,7 @@ boolean P_GiveWeapon(player_t* player, weapontype_t weapon, boolean dropped)
         else
             P_GiveAmmo(player, weaponinfo[weapon].ammo, 2);
 
-        if(player == &players[consoleplayer])
+        if(PLAYER_HEARS(player))
             S_StartSound (NULL, sfx_wpnup);
         return false;
     }
@@ -755,7 +765,7 @@ void P_TouchSpecialThing(mobj_t* special, mobj_t* toucher)
     player->message = pickupmsg;
     player->bonuscount += BONUSADD;
 
-    if(player == &players[consoleplayer])
+    if(PLAYER_HEARS(player))
         S_StartSound(NULL, sound);
 }
 
@@ -804,6 +814,19 @@ void P_KillMobj(mobj_t* source, mobj_t* target)
                          player_names[source->player->allegiance],
                          player_names[target->player->allegiance]);
 
+#ifdef __LIBRETRO__
+            // [AYCDoom] every local player sees it
+            if (LOCALGAME)
+            {
+                int i;
+
+                for (i = 0; i < localplayers; i++)
+                {
+                    players[i].message = plrkilledmsg;
+                }
+            }
+            else
+#endif
             if(netgame)
                 players[consoleplayer].message = plrkilledmsg;
         }
@@ -872,6 +895,14 @@ void P_KillMobj(mobj_t* source, mobj_t* target)
         target->player->mo->momz += 5*FRACUNIT;  // [STRIFE]: small hop!
         P_DropWeapon(target->player);
 
+#ifdef __LIBRETRO__
+        // [AYCDoom] split screen: the player's own automap
+        if (D_SplitActive())
+        {
+            D_SplitCloseAutomap((int) (target->player - players));
+        }
+        else
+#endif
         if(target->player == &players[consoleplayer]
            && automapactive)
         {

@@ -2664,19 +2664,21 @@ static default_t extra_defaults_list[] =
 
 #ifdef __LIBRETRO__
     //!
-    // @game doom heretic hexen
+    // @game doom heretic hexen strife
     //
     // [AYCDoom] Number of players sharing the screen when a game starts
-    // from Setup's Level Warp (DOOM: up to 16, Heretic: 4, Hexen: 8).
+    // from Setup's Level Warp (DOOM: up to 16, Heretic: 4, Hexen and
+    // Strife: 8).
     //
 
     CONFIG_VARIABLE_INT(local_players),
 
     //!
-    // @game doom heretic hexen
+    // @game doom heretic hexen strife
     //
     // [AYCDoom] Game mode of a local multiplayer game: 0 = co-operative,
-    // 1 = deathmatch, 2 = deathmatch 2.0, 3 = deathmatch 3.0 (DOOM only).
+    // 1 = deathmatch, 2 = deathmatch 2.0, 3 = deathmatch 3.0 (DOOM only);
+    // Strife (deathmatch only): 0 = normal deathmatch, 1 = items respawn.
     //
 
     CONFIG_VARIABLE_INT(local_gamemode),

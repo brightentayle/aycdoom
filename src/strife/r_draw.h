@@ -98,6 +98,11 @@ R_InitBuffer
 ( int		width,
   int		height );
 
+#ifdef __LIBRETRO__
+// [AYCDoom] split screen views (lr_split.c)
+void R_InitBufferAt (int x, int y, int width, int height);
+#endif
+
 
 // Initialize color translation tables,
 //  for player rendering etc.

@@ -28,6 +28,9 @@
 #include "p_extsaveg.h"
 #include "p_local.h"
 #include "z_zone.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] local multiplayer
+#endif
 
 #define MAX_LINE_LEN 260
 #define MAX_STRING_LEN 80
@@ -121,6 +124,31 @@ static void P_ReadFlags2 (const char *key)
     }
 }
 
+#ifdef __LIBRETRO__
+// [AYCDoom] the game mode of a local multiplayer game (deathmatch 1 or 2:
+// items respawn); the players are in the savegame header
+
+static void P_WriteDeathmatch (const char *key)
+{
+    if (LOCALGAME && deathmatch)
+    {
+        M_snprintf(line, MAX_LINE_LEN, "%s %d\n", key, deathmatch);
+        fputs(line, save_stream);
+    }
+}
+
+static void P_ReadDeathmatch (const char *key)
+{
+    int value;
+
+    if (sscanf(line, "%s %d", string, &value) == 2 &&
+        !strncmp(string, key, MAX_STRING_LEN) && LOCALGAME)
+    {
+        deathmatch = BETWEEN(1, 2, value);
+    }
+}
+#endif
+
 typedef struct
 {
     const char *key;
@@ -135,6 +163,9 @@ static const extsavegdata_t extsavegdata[] =
     {"crispy-strife", P_WritePackageTarname, NULL, 0},
     {"markpoints", P_WriteMarkPoints, P_ReadMarkPoints, 1},
     {"flags2", P_WriteFlags2, P_ReadFlags2, 1},
+#ifdef __LIBRETRO__
+    {"deathmatch", P_WriteDeathmatch, P_ReadDeathmatch, 1},
+#endif
 };
 
 void P_WriteExtendedSaveGameData ()
