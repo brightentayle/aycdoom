@@ -961,6 +961,29 @@ void P_PlayerInSpecialSector(player_t * player)
         case 9:                // SecretArea
             player->secretcount++;
             // [crispy] Show centered "Secret Revealed!" message
+#ifdef __LIBRETRO__
+            // [AYCDoom] or a local player's on the split screen (their own
+            // count); with five players or more there, "SECRET FOUND", a
+            // message like the others, as in DOOM
+            if (messageson && crispy->secretmessage
+             && (player == &players[consoleplayer]
+              || D_SplitPlayerShown(player - players)))
+            {
+                static char str_counts[MAXPLAYERS][32];
+                char *const str_count = str_counts[player - players];
+
+                M_snprintf(str_count, sizeof(str_counts[0]), "SECRET %d OF %d REVEALED!", player->secretcount, totalsecret);
+
+                if (D_SplitShortMessages())
+                {
+                    P_SetMessage(player, "SECRET FOUND", false);
+                }
+                else
+                {
+                    P_SetCenterMessage(player,
+                        (crispy->secretmessage == SECRETMESSAGE_COUNT) ? str_count : HUSTR_SECRETFOUND);
+                }
+#else
             if (messageson && crispy->secretmessage && player == &players[consoleplayer]) 
             {
                 static char str_count[32];
@@ -969,6 +992,7 @@ void P_PlayerInSpecialSector(player_t * player)
 
                 P_SetCenterMessage(&players[consoleplayer],
                     (crispy->secretmessage == SECRETMESSAGE_COUNT) ? str_count : HUSTR_SECRETFOUND);
+#endif
                 // Play the chat sound when secret found, it's a message after all
                 S_StartSound(NULL, sfx_chat);
             }

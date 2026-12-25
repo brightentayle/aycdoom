@@ -197,6 +197,11 @@ typedef struct
     void (*TurnTap)(int playernum, int dir, boolean strafing);
     void (*StickTurnTap)(int playernum, int *side, int turn,
                          boolean strafing);
+
+    // Show Last Message (R3) for player 1, in a game whose key for it is
+    // taken (Heretic and Hexen: Enter uses the item); NULL: the game's
+    // key_message_refresh (DOOM, Strife).
+    void (*RefreshMessage)(void);
 } lr_game_t;
 
 extern const lr_game_t lr_game_doom;     // lr_doom.c

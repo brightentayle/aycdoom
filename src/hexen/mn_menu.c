@@ -47,6 +47,12 @@
 // player, G_DeferredNewGame).
 #include "lr_split.h"
 #define netgame (netgame && !LOCALGAME)
+
+// [AYCDoom] the savegame files' names: as long as the save folder (see
+// sv_save.c)
+#define SV_NAMESIZE 4096
+#else
+#define SV_NAMESIZE 100
 #endif
 
 // MACROS ------------------------------------------------------------------
@@ -1060,7 +1066,10 @@ static void DrawMainMenu(void)
 
 static void DrawEpisodeMenu(void)
 {
+#ifndef __LIBRETRO__
     MN_DrTextB("CHOOSE EPISODE:", 34, 24);
+#endif
+    // [AYCDoom] no title, as Heretic's episode menu
 }
 
 //==========================================================================
@@ -1176,7 +1185,7 @@ static void DrawSaveLoadBottomLine(const Menu_t *menu)
     {
         struct stat st;
         char filedate[32];
-        char filename[100];
+        char filename[SV_NAMESIZE];
 
         M_snprintf(filename, sizeof(filename), "%shex%d.hxs", SavePath, CurrentItPos + (savepage * 10));
         if (M_stat(filename, &st) == 0)
@@ -1237,7 +1246,7 @@ static boolean ReadDescriptionForSlot(int slot, char *description)
 {
     FILE *fp;
     boolean found;
-    char name[100];
+    char name[SV_NAMESIZE];
     char versionText[HXS_VERSION_TEXT_LENGTH];
 
     slot += savepage * 10; // [crispy]

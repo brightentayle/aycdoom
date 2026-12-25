@@ -119,6 +119,44 @@ boolean LR_SpotNear(const mapthing_t *base, fixed_t z, unsigned int k,
                     mapthing_t *spot);
 boolean LR_FindSpotNextToPlayers(int playernum, mapthing_t *spot);
 
+// True while a demo records, its first level included (Heretic and Hexen
+// load it before demorecording is set).
+boolean G_DemoRecording(void);
+
+// G_CheckSpot (room at the spot for the player's body, then a teleport fog
+// there) without the body picking up what is there or (Hexen) pushing a
+// wall: the body tested at the start of a level has no player.
+boolean LR_CheckSpot(int playernum, mapthing_t *spot);
+
+// Players waiting for room to spawn, as DOOM's (src/doom/p_setup.c): a
+// player of a local game whose spots are all taken (by other players,
+// monsters...) does not spawn inside something, but waits at one of them
+// for one to be free, the lower numbers first: its body is kept out of the
+// blockmap and the sectors (not solid, not seen, not shot, no pickups),
+// does not think, and its view shows no weapon and no HUD, only that it
+// waits. Savegames keep it so, by its flags. LR_SpawnWaitingPlayer spawns
+// the player of spot->type so; LR_WaitingPlayerSpawns (each tic, G_Ticker)
+// puts it in the map where there is room, in a teleport fog.
+boolean LR_PlayerWaiting(const player_t *player);
+void LR_SpawnWaitingPlayer(mapthing_t *spot);
+void LR_WaitingPlayerSpawns(int playernum);
+
+// Where the player of a local deathmatch spawns (G_DeathMatchSpawnPlayer):
+// a free deathmatch start at random (on maps with fewer than four, the
+// player starts too), else the first free one in turn from the start of
+// its turn (the players take turns over the starts: with four starts,
+// player 5 has start 1), else waiting there.
+void LR_DeathMatchSpawnPlayer(int playernum);
+
+#if !defined(LR_ENGINE_STRIFE)
+// Where a dead co-op player comes back (G_DoReborn): its start, the other
+// players' starts (as the game does), then (a local game, not while a demo
+// records) next to another player and the deathmatch starts; else, in a
+// local game, waiting at its start. False when the player is to spawn at
+// its start all the same (inside something, as the game has it).
+boolean LR_CoopRebornPlayer(int playernum);
+#endif
+
 // g_game.c
 
 // Sets up the players of a new game: playeringame[], netgame, deathmatch
@@ -197,10 +235,23 @@ void D_SplitLeave(void);
 void D_SplitStart(void);
 void D_SplitTicker(void);
 
-#if defined(LR_ENGINE_STRIFE)
-// A player's last message shows again (Show Last Message).
+// A player's last message shows again (Show Last Message: R3, Enter in
+// Strife).
 void D_SplitRefreshMessage(int playernum);
-#endif
+
+// Short messages, as DOOM's (d_split.c), with five players or more on the
+// split screen: none for pickups (P_TouchSpecialThing gives the player
+// back the message they had); a locked door or switch says the key it
+// needs, in color ("BLUE KEY?"), D_SplitKeyMessage() giving that in place
+// of the game's message (key: Heretic's keytype_t, Hexen's lock less one,
+// Strife's card_t); a secret found (Heretic) is "SECRET FOUND", a message
+// like the others instead of one in the middle of the view.
+boolean D_SplitShortMessages(void);
+const char *D_SplitKeyMessage(const char *message, int key);
+
+// A message shows in a player's view: with five views, in deathmatch, the
+// frags make room for it on the top line (SB_DrawSplitHUD).
+boolean D_SplitMessageShown(int playernum);
 
 // Automap of a player on the split screen (automapactive: any of them has
 // one open).

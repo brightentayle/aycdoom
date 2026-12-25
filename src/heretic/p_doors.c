@@ -22,6 +22,12 @@
 #include "p_mapformat.h"
 #include "s_sound.h"
 #include "v_video.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] short messages
+#else
+// [AYCDoom] (a locked door's message, as it is: see lr_split.h)
+#define D_SplitKeyMessage(message, key) (message)
+#endif
 
 //==================================================================
 //==================================================================
@@ -226,7 +232,8 @@ void EV_VerticalDoor(line_t * line, mobj_t * thing)
             }
             if (!player->keys[key_blue])
             {
-                P_SetMessage(player, DEH_String(TXT_NEEDBLUEKEY), false);
+                P_SetMessage(player, D_SplitKeyMessage(DEH_String(TXT_NEEDBLUEKEY),
+                                               key_blue), false);
                 S_StartSound(NULL, sfx_plroof);
                 return;
             }
@@ -239,7 +246,8 @@ void EV_VerticalDoor(line_t * line, mobj_t * thing)
             }
             if (!player->keys[key_yellow])
             {
-                P_SetMessage(player, DEH_String(TXT_NEEDYELLOWKEY), false);
+                P_SetMessage(player, D_SplitKeyMessage(DEH_String(TXT_NEEDYELLOWKEY),
+                                               key_yellow), false);
                 S_StartSound(NULL, sfx_plroof);
                 return;
             }
@@ -252,7 +260,8 @@ void EV_VerticalDoor(line_t * line, mobj_t * thing)
             }
             if (!player->keys[key_green])
             {
-                P_SetMessage(player, DEH_String(TXT_NEEDGREENKEY), false);
+                P_SetMessage(player, D_SplitKeyMessage(DEH_String(TXT_NEEDGREENKEY),
+                                               key_green), false);
                 S_StartSound(NULL, sfx_plroof);
                 return;
             }

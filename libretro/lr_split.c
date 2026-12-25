@@ -44,9 +44,11 @@
 
 #include "deh_str.h"
 #include "i_swap.h"
+#include "i_system.h"
 #include "i_timer.h"
 #include "i_video.h"
 #include "m_misc.h"
+#include "m_random.h"
 #include "p_local.h"
 #include "r_local.h"
 #include "am_map.h"
@@ -54,6 +56,9 @@
 #include "v_video.h"
 #include "w_wad.h"
 #include "z_zone.h"
+
+#include "s_sound.h"
+#include "sounds.h"
 
 #include "lr_split.h"
 #include "lr_splitview.h"
@@ -333,6 +338,10 @@ boolean LR_SpotFree(const mapthing_t *spot)
     // (not over or under another thing either)
     mo->flags2 &= ~MF2_PASSMOBJ;
 #endif
+#if defined(LR_ENGINE_HEXEN)
+    // (nor pushing a wall: no line special)
+    mo->flags2 &= ~(MF2_PUSHWALL | MF2_IMPACT);
+#endif
     free = P_CheckPosition(mo, x, y) && tmceilingz - tmfloorz >= mo->height;
     P_RemoveMobj(mo);
 
@@ -399,9 +408,10 @@ boolean LR_FindSpotNextToPlayers(int playernum, mapthing_t *spot)
         mobj_t *const mo = players[i].mo;
         mapthing_t base;
 
-        // a living player, in the map
+        // a living player, in the map (not waiting to spawn)
         if (i == playernum || !playeringame[i] || mo == NULL
-         || mo->player == NULL || mo->health <= 0)
+         || mo->player == NULL || mo->health <= 0
+         || LR_PlayerWaiting(&players[i]))
         {
             continue;
         }
@@ -422,6 +432,391 @@ boolean LR_FindSpotNextToPlayers(int playernum, mapthing_t *spot)
     }
 
     return false;
+}
+
+boolean G_CheckSpot(int playernum, mapthing_t *mthing);
+void P_SpawnPlayer(mapthing_t *mthing);
+
+#if defined(LR_ENGINE_HEXEN)
+#define SPAWN_SOUND SFX_TELEPORT
+#define REBORN_START(i) (playerstarts[RebornPosition][i])
+#else
+#define SPAWN_SOUND sfx_telept
+#define REBORN_START(i) (playerstarts[i])
+#endif
+
+// The body of a player is kept from what it would do as a spot is tested
+// (picking up items there; Hexen: pushing walls), these flags off.
+#if defined(LR_ENGINE_HEXEN)
+#define TEST_FLAGS  MF_PICKUP
+#define TEST_FLAGS2 (MF2_PUSHWALL | MF2_IMPACT)
+#elif defined(LR_ENGINE_HERETIC)
+#define TEST_FLAGS  MF_PICKUP
+#define TEST_FLAGS2 0
+#else
+#define TEST_FLAGS  0   // (Strife's pickups are by players only)
+#define TEST_FLAGS2 0
+#endif
+
+#if defined(LR_ENGINE_STRIFE)
+#define FLAGS2(mo) (dummy_flags2)
+static int dummy_flags2;
+#else
+#define FLAGS2(mo) ((mo)->flags2)
+#endif
+
+boolean LR_CheckSpot(int playernum, mapthing_t *spot)
+{
+    mobj_t *const mo = players[playernum].mo;
+    int flags, flags2;
+    boolean ok;
+
+    // (Strife's first spawn of a level: G_CheckSpot looks at the players
+    // spawned before)
+    if (mo == NULL)
+    {
+        return G_CheckSpot(playernum, spot);
+    }
+
+    flags = mo->flags & TEST_FLAGS;
+    flags2 = FLAGS2(mo) & TEST_FLAGS2;
+    mo->flags &= ~TEST_FLAGS;
+    FLAGS2(mo) &= ~TEST_FLAGS2;
+
+    ok = G_CheckSpot(playernum, spot);
+
+    mo->flags |= flags;
+    FLAGS2(mo) |= flags2;
+
+    return ok;
+}
+
+//
+// Waiting players (see lr_split.h)
+//
+
+#define WAITING_FLAGS (MF_NOSECTOR | MF_NOBLOCKMAP)
+#if defined(LR_ENGINE_STRIFE)
+#define LIVING_FLAGS  (MF_SOLID | MF_SHOOTABLE)
+#else
+#define LIVING_FLAGS  (MF_SOLID | MF_SHOOTABLE | MF_PICKUP)
+#endif
+
+boolean LR_PlayerWaiting(const player_t *player)
+{
+    const mobj_t *const mo = player->mo;
+
+    return mo != NULL && mo->player == player
+        && (mo->flags & WAITING_FLAGS) == WAITING_FLAGS;
+}
+
+void LR_SpawnWaitingPlayer(mapthing_t *spot)
+{
+    player_t *const p = &players[spot->type - 1];
+    mobj_t *mo;
+    int i;
+
+    P_SpawnPlayer(spot);
+    mo = p->mo;
+
+    P_UnsetThingPosition(mo);
+    mo->flags = (mo->flags & ~LIVING_FLAGS) | WAITING_FLAGS;
+    P_SetThingPosition(mo); // its subsector only
+
+    // no weapon in its view
+    for (i = 0; i < NUMPSPRITES; i++)
+    {
+        p->psprites[i].state = NULL;
+    }
+
+    p->viewz = p->oldviewz = mo->z + p->viewheight;
+}
+
+// Room at the spot for the waiting player: things (not over or under
+// them), walls, the height.
+static boolean RoomForWaitingPlayer(int playernum, mapthing_t *spot)
+{
+    mobj_t *const mo = players[playernum].mo;
+    const fixed_t x = spot->x << FRACBITS;
+    const fixed_t y = spot->y << FRACBITS;
+    const fixed_t z = mo->z;
+#if !defined(LR_ENGINE_STRIFE)
+    const int flags2 = mo->flags2 & (TEST_FLAGS2 | MF2_PASSMOBJ);
+#endif
+    boolean room;
+
+#if !defined(LR_ENGINE_STRIFE)
+    mo->flags2 &= ~(TEST_FLAGS2 | MF2_PASSMOBJ);
+#endif
+    // on its floor there
+    mo->z = R_PointInSubsector(x, y)->sector->floorheight;
+    room = P_CheckPosition(mo, x, y) && tmceilingz - tmfloorz >= mo->height;
+    mo->z = z;
+#if !defined(LR_ENGINE_STRIFE)
+    mo->flags2 |= flags2;
+#endif
+
+    return room;
+}
+
+// The waiting player spawns at the spot, in a teleport fog, as players
+// respawn.
+static void EndWaiting(int playernum, const mapthing_t *spot)
+{
+    player_t *const p = &players[playernum];
+    mobj_t *const mo = p->mo;
+    mobj_t *fog;
+    unsigned int an;
+
+    // (out of the blockmap and the sectors: nothing to unlink)
+    mo->flags = (mo->flags & ~WAITING_FLAGS) | LIVING_FLAGS;
+    mo->x = spot->x << FRACBITS;
+    mo->y = spot->y << FRACBITS;
+    P_SetThingPosition(mo);
+    mo->floorz = mo->subsector->sector->floorheight;
+    mo->ceilingz = mo->subsector->sector->ceilingheight;
+    mo->z = mo->floorz;
+    mo->momx = mo->momy = mo->momz = 0;
+    mo->angle = ANG45 * (spot->angle / 45);
+
+    // its feet in the water there, as P_SpawnMobj has them
+#if defined(LR_ENGINE_HEXEN)
+    mo->floorclip = (mo->flags2 & MF2_FLOORCLIP)
+                 && P_GetThingFloorType(mo) >= FLOOR_LIQUID
+                  ? 10 * FRACUNIT : 0;
+#elif defined(LR_ENGINE_HERETIC)
+    if ((mo->flags2 & MF2_FOOTCLIP) && P_GetThingFloorType(mo) != FLOOR_SOLID)
+    {
+        mo->flags2 |= MF2_FEETARECLIPPED;
+    }
+    else
+    {
+        mo->flags2 &= ~MF2_FEETARECLIPPED;
+    }
+#else
+    if (P_GetTerrainType(mo) != FLOOR_SOLID)
+    {
+        mo->flags |= MF_FEETCLIPPED;
+    }
+    else
+    {
+        mo->flags &= ~MF_FEETCLIPPED;
+    }
+#endif
+
+    // not interpolated from where it waited
+    mo->oldx = mo->x;
+    mo->oldy = mo->y;
+    mo->oldz = mo->z;
+    mo->oldangle = mo->angle;
+    mo->interp = false;
+    p->viewz = p->oldviewz = mo->z + p->viewheight;
+
+    P_SetupPsprites(p);
+
+    an = mo->angle >> ANGLETOFINESHIFT;
+#if defined(LR_ENGINE_STRIFE)
+    fog = P_SpawnMobj(mo->x + 20 * finecosine[an], mo->y + 20 * finesine[an],
+                      mo->z, MT_TFOG);
+#else
+    fog = P_SpawnMobj(mo->x + 20 * finecosine[an], mo->y + 20 * finesine[an],
+                      mo->z + TELEFOGHEIGHT, MT_TFOG);
+#endif
+    S_StartSound(fog, SPAWN_SOUND);
+}
+
+// The spots of a local deathmatch: the deathmatch starts, and on a map
+// with fewer than four, the player starts too.
+static int DeathMatchSpots(mapthing_t *spots)
+{
+    const int selections = deathmatch_p - deathmatchstarts;
+    int numspots = 0;
+    int i;
+
+    for (i = 0; i < selections; i++)
+    {
+        spots[numspots++] = deathmatchstarts[i];
+    }
+
+    for (i = 0; i < MAXPLAYERS && selections < 4; i++)
+    {
+        if (REBORN_START(i).type > 0)
+        {
+            spots[numspots++] = REBORN_START(i);
+        }
+    }
+
+    if (numspots == 0)
+    {
+        I_Error("No deathmatch or player starts on this map");
+    }
+
+    return numspots;
+}
+
+#define MAXSPOTS (arrlen(deathmatchstarts) + MAXPLAYERS)
+
+void LR_DeathMatchSpawnPlayer(int playernum)
+{
+    mapthing_t spots[MAXSPOTS];
+    const int numspots = DeathMatchSpots(spots);
+    int i, j;
+
+    for (j = 0; j < 20; j++)
+    {
+        i = P_Random() % numspots;
+
+        if (LR_CheckSpot(playernum, &spots[i]))
+        {
+            break;
+        }
+    }
+
+    if (j == 20)
+    {
+        for (j = 0; j < numspots; j++)
+        {
+            i = (playernum + j) % numspots;
+
+            if (LR_CheckSpot(playernum, &spots[i]))
+            {
+                break;
+            }
+        }
+
+        if (j == numspots)
+        {
+            i = playernum % numspots;
+            spots[i].type = playernum + 1;
+            LR_SpawnWaitingPlayer(&spots[i]);
+            return;
+        }
+    }
+
+    spots[i].type = playernum + 1;
+    P_SpawnPlayer(&spots[i]);
+}
+
+#if !defined(LR_ENGINE_STRIFE)
+// Where a co-op player comes back: see LR_CoopRebornPlayer. A waiting
+// player looks for room (RoomForWaitingPlayer) where a dead one looks with
+// the game's G_CheckSpot; it looks next to the other players less often
+// (it takes time).
+static boolean CoopSpot(int playernum, boolean waiting, boolean nextto,
+                        mapthing_t *spot)
+{
+#define CHECK(s) (waiting ? RoomForWaitingPlayer(playernum, (s))                           : G_CheckSpot(playernum, (s)))
+#define LOCAL_CHECK(s) (waiting ? RoomForWaitingPlayer(playernum, (s))                                 : LR_CheckSpot(playernum, (s)))
+#if defined(LR_ENGINE_HEXEN)
+    const int numstarts = maxplayers;
+#else
+    const int numstarts = LOCALGAME ? localplayers : VANILLA_MAXPLAYERS;
+#endif
+    int i;
+
+    *spot = REBORN_START(playernum);
+    spot->type = playernum + 1;
+
+    if (REBORN_START(playernum).type > 0 && CHECK(spot))
+    {
+        return true;
+    }
+
+    // (the starts there are of this level's players)
+    for (i = 0; i < numstarts; i++)
+    {
+        if (REBORN_START(i).type <= 0)
+        {
+            continue;
+        }
+
+        *spot = REBORN_START(i);
+        spot->type = playernum + 1; // fake as other player
+
+        if (CHECK(spot))
+        {
+            return true;
+        }
+    }
+
+    if (!LOCALGAME || G_DemoRecording())
+    {
+        return false;
+    }
+
+    if (nextto && LR_FindSpotNextToPlayers(playernum, spot)
+     && LOCAL_CHECK(spot))
+    {
+        return true;
+    }
+
+    for (i = 0; i < deathmatch_p - deathmatchstarts; i++)
+    {
+        *spot = deathmatchstarts[i];
+        spot->type = playernum + 1;
+
+        if (LOCAL_CHECK(spot))
+        {
+            return true;
+        }
+    }
+
+    return false;
+#undef CHECK
+#undef LOCAL_CHECK
+}
+
+boolean LR_CoopRebornPlayer(int playernum)
+{
+    mapthing_t spot;
+
+    if (CoopSpot(playernum, false, true, &spot))
+    {
+        P_SpawnPlayer(&spot);
+        return true;
+    }
+
+    if (LOCALGAME && !G_DemoRecording())
+    {
+        spot = REBORN_START(playernum);
+        spot.type = playernum + 1;
+        LR_SpawnWaitingPlayer(&spot);
+        return true;
+    }
+
+    return false;
+}
+#endif
+
+void LR_WaitingPlayerSpawns(int playernum)
+{
+    mapthing_t spot;
+
+    if (deathmatch)
+    {
+        mapthing_t spots[MAXSPOTS];
+        const int numspots = DeathMatchSpots(spots);
+        int j;
+
+        // in turn from the start of its turn (LR_DeathMatchSpawnPlayer)
+        for (j = 0; j < numspots; j++)
+        {
+            spot = spots[(playernum + j) % numspots];
+            spot.type = playernum + 1;
+
+            if (RoomForWaitingPlayer(playernum, &spot))
+            {
+                EndWaiting(playernum, &spot);
+                return;
+            }
+        }
+    }
+#if !defined(LR_ENGINE_STRIFE)
+    else if (CoopSpot(playernum, true, (leveltime & 7) == 0, &spot))
+    {
+        EndWaiting(playernum, &spot);
+    }
+#endif
 }
 
 void AM_Start(void);
@@ -470,7 +865,117 @@ void D_SplitRefreshMessage(int playernum)
         split_messagetics[playernum] = HU_MSGTIMEOUT;
     }
 }
+#else
+// Heretic's and Hexen's: the player's own message, which stays after it
+// is gone (messageTics), shows again for a message's time.
+void D_SplitRefreshMessage(int playernum)
+{
+    player_t *p;
+
+    if (playernum < 0 || playernum >= MAXPLAYERS)
+    {
+        return;
+    }
+
+    p = &players[playernum];
+
+#if defined(LR_ENGINE_HEXEN)
+    if (p->message[0] != '\0')
+#else
+    if (p->message != NULL)
 #endif
+    {
+        p->messageTics = MESSAGETICS;
+        BorderTopRefresh = true;
+    }
+}
+#endif
+
+boolean D_SplitMessageShown(int playernum)
+{
+    const player_t *const p = &players[playernum];
+
+    if (crispy->screenshot)
+    {
+        return false;
+    }
+
+#if defined(LR_ENGINE_STRIFE)
+    (void) p;
+
+    return split_messagetics[playernum] > 0
+        && split_messages[playernum][0] != '\0';
+#elif defined(LR_ENGINE_HEXEN)
+    return p->messageTics > 0 && p->message[0] != '\0';
+#else
+    return p->messageTics > 0 && p->message != NULL;
+#endif
+}
+
+boolean D_SplitShortMessages(void)
+{
+    return D_SplitPlayers(NULL) >= 5;
+}
+
+// The short message of a locked door or switch: the name of the key in
+// its color (Heretic's yellow, green and blue keys; Hexen's and Strife's
+// keys, named for what they open or what they are, in gold), with a
+// question mark, as DOOM's "RED KEY?". Each key's is made once, and kept:
+// a message points to it (Heretic, Strife).
+const char *D_SplitKeyMessage(const char *message, int key)
+{
+#if defined(LR_ENGINE_HERETIC)
+    static const struct
+    {
+        const char *name;
+        int color;
+    } keys[NUM_KEY_TYPES] = {
+        { "YELLOW", CR_GOLD },
+        { "GREEN",  CR_GREEN },
+        { "BLUE",   CR_BLUE },
+    };
+    static char texts[NUM_KEY_TYPES][32];
+#elif defined(LR_ENGINE_HEXEN)
+    static char texts[NUM_KEY_TYPES][32];
+#else
+    static char texts[NUMCARDS][32];
+#endif
+
+    if (!D_SplitShortMessages() || key < 0 || key >= (int) arrlen(texts))
+    {
+        return message;
+    }
+
+    if (texts[key][0] == '\0')
+    {
+#if defined(LR_ENGINE_HERETIC)
+        M_snprintf(texts[key], sizeof(texts[key]), "%c%c%s%c%c KEY?",
+                   cr_esc, '0' + keys[key].color, keys[key].name,
+                   cr_esc, '0' + CR_NONE);
+#else
+        char name[24];
+#if defined(LR_ENGINE_HEXEN)
+        // ("STEEL KEY")
+        M_StringCopy(name, TextKeyMessages[key], sizeof(name));
+#else
+        // (the key's item: "Prison_Key", "ID_Card"...)
+        const char *const item = mobjinfo[MT_KEY_BASE + key].name;
+        char *c;
+
+        M_StringCopy(name, item != NULL ? item : "KEY", sizeof(name));
+
+        for (c = name; *c != '\0'; c++)
+        {
+            *c = *c == '_' ? ' ' : toupper((unsigned char) *c);
+        }
+#endif
+        M_snprintf(texts[key], sizeof(texts[key]), "%c%c%s%c%c?",
+                   cr_esc, '0' + CR_GOLD, name, cr_esc, '0' + CR_NONE);
+#endif
+    }
+
+    return texts[key];
+}
 
 //
 // The players on the screen
@@ -824,12 +1329,34 @@ static int LineHeight(void)
 
 #endif
 
+// A color code in a text (cr_esc and the color's digit, as Crispy's
+// crstr[]: the short key messages): the color, else -1. The text goes on
+// in it, or in the color it started with (CR_NONE).
+static int TextColor(const char *s)
+{
+    return s[0] == cr_esc && s[1] >= '0' && s[1] < '0' + CRMAX
+         ? s[1] - '0' : -1;
+}
+
+static byte *text_translation;
+
 static void DrawSpan(int x, int y, int maxx, const char *s, const char *end)
 {
     for (; s < end && *s != '\0'; s++)
     {
-        patch_t *const patch = FontPatch((unsigned char) *s);
-        const int w = CharWidth((unsigned char) *s);
+        const int color = TextColor(s);
+        patch_t *patch;
+        int w;
+
+        if (color >= 0)
+        {
+            dp_translation = color == CR_NONE ? text_translation : cr[color];
+            s++;
+            continue;
+        }
+
+        patch = FontPatch((unsigned char) *s);
+        w = CharWidth((unsigned char) *s);
 
         if (x + w > maxx)
         {
@@ -855,6 +1382,8 @@ static int WrapText(int x, int y, int maxx, int maxy, boolean center,
     const int lineheight = LineHeight();
     const char *s = text;
     int lines = 0;
+
+    text_translation = dp_translation;
 
     while (*s != '\0' && y + lineheight - 1 <= maxy)
     {
@@ -883,6 +1412,13 @@ static int WrapText(int x, int y, int maxx, int maxy, boolean center,
                 next = p + 1;
             }
 
+            // (a color code takes no room)
+            if (TextColor(p) >= 0)
+            {
+                p++;
+                continue;
+            }
+
             w += CharWidth((unsigned char) *p);
 
             if (w > maxx - x)
@@ -908,6 +1444,8 @@ static int WrapText(int x, int y, int maxx, int maxy, boolean center,
         lines++;
     }
 
+    dp_translation = text_translation;
+
     return lines;
 }
 
@@ -918,20 +1456,21 @@ static int WrapText(int x, int y, int maxx, int maxy, boolean center,
 static void DrawMessages(const player_t *p, int vx, int vy, int vw, int vh,
                          int msgmaxx)
 {
-#if defined(LR_ENGINE_STRIFE)
     const int playernum = p - players;
 
+#if defined(LR_ENGINE_STRIFE)
     (void) vw;
 
-    if (split_messagetics[playernum] > 0
-     && split_messages[playernum][0] != '\0' && !crispy->screenshot)
+    if (D_SplitMessageShown(playernum))
     {
         WrapText(vx + 2, vy + 2, msgmaxx, vy + vh - 2, false,
                  split_messages[playernum], true);
     }
 #elif defined(LR_ENGINE_HEXEN)
     // (Hexen's messages are yellow or not, and none is centered)
-    if (p->messageTics > 0 && p->message[0] != '\0' && !crispy->screenshot)
+    (void) vw;
+
+    if (D_SplitMessageShown(playernum))
     {
         font_yellow = p->yellowMessage != 0;
         WrapText(vx + 2, vy + 2, msgmaxx, vy + vh - 2, false, p->message,
@@ -939,7 +1478,7 @@ static void DrawMessages(const player_t *p, int vx, int vy, int vw, int vh,
         font_yellow = false;
     }
 #else
-    if (p->messageTics > 0 && p->message != NULL && !crispy->screenshot)
+    if (D_SplitMessageShown(playernum))
     {
         WrapText(vx + 2, vy + 2, msgmaxx, vy + vh - 2, false, p->message,
                  true);
@@ -953,6 +1492,25 @@ static void DrawMessages(const player_t *p, int vx, int vy, int vw, int vh,
         dp_translation = NULL;
     }
 #endif
+}
+
+// The view of a player waiting for room to spawn (see LR_PlayerWaiting).
+static void DrawWaiting(int vx, int vy, int vw, int vh, boolean small)
+{
+    if (small)
+    {
+        WrapText(vx + 2, vy + 2, vx + vw - 2, vy + vh - 2, false,
+                 "RESPAWNING", true);
+    }
+    else
+    {
+        const char *const text = "WAITING TO RESPAWN";
+        const int lines = WrapText(vx + 2, 0, vx + vw - 2, vh, true, text,
+                                   false);
+
+        WrapText(vx + 2, vy + (vh - lines * LineHeight()) / 2, vx + vw - 2,
+                 vy + vh - 2, true, text, true);
+    }
 }
 
 //
@@ -1045,11 +1603,21 @@ void D_SplitDrawer(void)
             }
         }
 
-        msgmaxx = SB_DrawSplitHUD(playernum, vx, vy, vw, vh,
-                                  numplayers > 5 ? SPLITHUD_NONE
-                                  : numviews >= 5 ? SPLITHUD_SMALL
-                                  : SPLITHUD_FULL);
-        DrawMessages(p, vx, vy, vw, vh, msgmaxx);
+        // A player waiting for room to spawn: that alone, in the middle,
+        // or as a message with five views or more; else the HUD and the
+        // messages.
+        if (LR_PlayerWaiting(p))
+        {
+            DrawWaiting(vx, vy, vw, vh, numviews >= 5);
+        }
+        else
+        {
+            msgmaxx = SB_DrawSplitHUD(playernum, vx, vy, vw, vh,
+                                      numplayers > 5 ? SPLITHUD_NONE
+                                      : numviews >= 5 ? SPLITHUD_SMALL
+                                      : SPLITHUD_FULL);
+            DrawMessages(p, vx, vy, vw, vh, msgmaxx);
+        }
 
         palettes[i].palette = view_palettes[playernum];
     }

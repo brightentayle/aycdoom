@@ -1025,7 +1025,15 @@ static void UpdateR3(void)
     else if (r3_tap)
     {
         r3_tap = false;
-        TapKey(key_message_refresh);
+
+        if (lr_game->RefreshMessage != NULL)
+        {
+            lr_game->RefreshMessage();
+        }
+        else
+        {
+            TapKey(key_message_refresh);
+        }
     }
 }
 

@@ -43,6 +43,9 @@
 #include "w_wad.h"
 #include "f_finale.h"
 #include "p_inter.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h"
+#endif
 
 // Forward Declarations:
 void A_RandomWalk(mobj_t *);
@@ -846,6 +849,12 @@ P_LookForPlayers
 
         if (player->health <= 0)
             continue;           // dead
+
+#ifdef __LIBRETRO__
+        // [AYCDoom] nor for players waiting for room to spawn
+        if (LR_PlayerWaiting(player))
+            continue;
+#endif
 
         if (!P_CheckSight (actor, player->mo))
             continue;           // out of sight

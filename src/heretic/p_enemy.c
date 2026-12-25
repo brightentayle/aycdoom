@@ -24,6 +24,9 @@
 #include "p_local.h"
 #include "s_sound.h"
 #include "v_video.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h"
+#endif
 
 // Macros
 
@@ -561,6 +564,11 @@ boolean P_LookForPlayers(mobj_t * actor, boolean allaround)
 
         if (player->health <= 0)
             continue;           // dead
+#ifdef __LIBRETRO__
+        // [AYCDoom] nor for players waiting for room to spawn
+        if (LR_PlayerWaiting(player))
+            continue;
+#endif
         if (!P_CheckSight(actor, player->mo))
             continue;           // out of sight
 

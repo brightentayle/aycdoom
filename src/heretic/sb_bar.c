@@ -2202,8 +2202,10 @@ int SB_DrawSplitHUD(int playernum, int vx, int vy, int vw, int vh,
         return topright;
     }
 
-    // Frags, top right.
-    if (deathmatch)
+    // Frags, top right; with five views, not while a message shows (it
+    // takes the line, as in DOOM).
+    if (deathmatch
+     && !(style == SPLITHUD_SMALL && D_SplitMessageShown(playernum)))
     {
         int frags = 0;
 

@@ -591,7 +591,11 @@ void A_RestoreSpecialThing2(mobj_t * thing, player_t *player, pspdef_t *psp)
 //
 //---------------------------------------------------------------------------
 
+#ifdef __LIBRETRO__
+static void TouchSpecialThing(mobj_t * special, mobj_t * toucher)
+#else
 void P_TouchSpecialThing(mobj_t * special, mobj_t * toucher)
+#endif
 {
     int i;
     player_t *player;
@@ -930,6 +934,25 @@ void P_TouchSpecialThing(mobj_t * special, mobj_t * toucher)
         S_StartSound(NULL, sound);
     }
 }
+
+#ifdef __LIBRETRO__
+// [AYCDoom] With five players or more on the split screen, no messages
+// about pickups (the player keeps the one they had), as in DOOM.
+void P_TouchSpecialThing(mobj_t * special, mobj_t * toucher)
+{
+    player_t *const player = toucher->player;
+    const char *const message = player != NULL ? player->message : NULL;
+    const int messageTics = player != NULL ? player->messageTics : 0;
+
+    TouchSpecialThing(special, toucher);
+
+    if (player != NULL && D_SplitShortMessages())
+    {
+        player->message = message;
+        player->messageTics = messageTics;
+    }
+}
+#endif
 
 //---------------------------------------------------------------------------
 //

@@ -24,6 +24,9 @@
 #include "s_sound.h"
 #ifdef __LIBRETRO__
 #include "lr_split.h" // [AYCDoom] local multiplayer
+#else
+// [AYCDoom] (a locked door's message, as it is: see lr_split.h)
+#define D_SplitKeyMessage(message, key) (message)
 #endif
 
 // MACROS ------------------------------------------------------------------
@@ -425,7 +428,8 @@ static boolean CheckedLockedDoor(mobj_t * mo, byte lock)
     {
         M_snprintf(LockedBuffer, sizeof(LockedBuffer),
                    "YOU NEED THE %s\n", TextKeyMessages[lock - 1]);
-        P_SetMessage(mo->player, LockedBuffer, true);
+        P_SetMessage(mo->player, D_SplitKeyMessage(LockedBuffer, lock - 1),
+                     true);
         S_StartSound(mo, SFX_DOOR_LOCKED);
         return false;
     }

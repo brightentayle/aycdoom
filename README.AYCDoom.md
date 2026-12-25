@@ -450,7 +450,9 @@ them where it is said below, and the rest of this README is about DOOM.
 * Hexen loads Deathkings of the Dark Citadel (`hexdd.wad`) with `hexen.wad`
   when it is in the IWAD's folder, as Crispy Hexen does (its name in any
   case: `hexdd.wad`, `HEXDD.WAD`...). The title screen shows both games'
-  demos (see Title screen demos). Strife plays the
+  demos (see Title screen demos). New Game then asks which of the two to
+  play, in a menu without Crispy Hexen's "CHOOSE EPISODE:" title (as
+  Heretic's episode menu). Strife plays the
   voices of `voices.wad` when it is in the folder of `strife1.wad`.
 * Quick Menu > Restart goes back to the title screen, as in DOOM.
 
@@ -464,7 +466,7 @@ The gamepad works as in DOOM's table above, with these differences:
 | L3 | Toggle always run (running comes from it and from Input > Always Run) |
 | D-Pad left/right | Turn (as the arrow keys do, at the game's speed) |
 | Y | Jump in Hexen and Strife; nothing in Heretic |
-| R3 | Nothing (no SR50 modifier); pressed alone in Strife: show the last message (a local player's own) |
+| R3 | Show the last message again (a local player's own); no SR50 modifier |
 
 While **Shift** (L2) is held:
 
@@ -625,10 +627,10 @@ local deathmatch (see [Local deathmatch in Strife](#local-deathmatch-in-strife))
 * Player 1 plays with the keyboard, mouse and gamepad of port 1, players 2
   to 16 with the gamepads of ports 2 to 16, all with the buttons of these
   games (see Controls above): Shift (L2) moves through their own inventory,
-  uses their item and flies or looks, Select opens their own automap
-  (zoomed with their previous and next weapon buttons), L3 toggles always
-  run for them alone, Start opens the menu. Cheats typed on the keyboard
-  are player 1's; there is no chat.
+  uses their item and flies or looks, R3 shows their last message again,
+  Select opens their own automap (zoomed with their previous and next
+  weapon buttons), L3 toggles always run for them alone, Start opens the
+  menu. Cheats typed on the keyboard are player 1's; there is no chat.
 * Each view has its player's weapon and a HUD in its corners: health
   (Hexen: red below 25) with armor above it (Hexen: the armor class) at the
   bottom left; at the bottom right the item ready to use with, above it,
@@ -647,10 +649,27 @@ local deathmatch (see [Local deathmatch in Strife](#local-deathmatch-in-strife))
   entrance they came by; players 5 to 8 on Hexen's starts 9100 to 9103).
   Those without one (players 5 to 16 in Heretic, 9 to 16 in Hexen, or a
   PWAD's map with fewer starts) start next to player 1, or next to
-  another player where there is no room, else on a free deathmatch start,
-  and come back there. In deathmatch, players start and come back on the
-  deathmatch starts, as in the games' network games, or next to another
-  player when none is free (more players than starts).
+  another player where there is no room, else on a free deathmatch start.
+  A dead co-op player comes back at their start, else another player's
+  start, else next to another player or on a free deathmatch start. In
+  deathmatch, players start and come back on the deathmatch starts as in
+  DOOM: at random, and when the random ones are taken, taking turns over
+  the starts (with four starts, player 5 gets start 1, player 6 start 2,
+  and so on), or the next free one after it.
+* A player with no room to spawn (every spot taken, by other players or
+  monsters) waits as in DOOM (see [Local
+  multiplayer](#local-multiplayer-splitscreen)): only "WAITING TO RESPAWN"
+  in their view ("RESPAWNING" with five views or more), unseen and left
+  alone by monsters, until one of their spots is free. Savegames keep
+  waiting players waiting, and in Hexen they go on waiting in the hub's
+  next map.
+* With five players or more, messages are short as in DOOM: none for
+  pickups; a locked door says the key it needs ("BLUE KEY?" in Heretic,
+  in the key's color; "STEEL KEY?" in Hexen); in Heretic a secret found
+  (Report Revealed Secrets on, in the game's Crispness menu) is "SECRET
+  FOUND", an ordinary message instead of one in the middle of the view. In
+  deathmatch, a message takes the place of the frags at the top right
+  while it shows.
 * Savegames keep the players, in the games' own format; one with players
   after the game's own (5 to 16 in Heretic, 9 to 16 in Hexen, 5 to 16 in
   the Hexen demo) saves in the same format with all 16 and a version of
@@ -682,10 +701,13 @@ its local games, with the game types of crispy-strife-setup.
   **Frag limit** end the level as in the other games (see Setup), the next
   level being the map that comes next in number (MAP03 after MAP02...,
   back to the first after the last).
-* Players start and come back on the map's deathmatch starts; on a map
-  with fewer than 4 of them (the story's maps, a PWAD's), on a free spot
-  among its deathmatch and player starts; where there is none, next to
-  another player.
+* Players start and come back on the map's deathmatch starts (on a map
+  with fewer than 4 of them, the story's maps or a PWAD's, the player
+  starts too) as in DOOM: at random, and when the random ones are taken,
+  taking turns over the starts, or the next free one after it. A player
+  with no room to spawn waits until one is free, with only "WAITING TO
+  RESPAWN" ("RESPAWNING" with five views or more) in their view, unseen;
+  savegames keep them waiting.
 * Another map starts afresh each time (the hub's saves are for single
   player), the players keeping what they carry. What restarts the level
   keeps the players; New Game in the main menu starts a single-player game
@@ -707,6 +729,10 @@ its local games, with the game types of crispy-strife-setup.
   inventory bar while it is open. Each player has their own messages, crosshair and
   screen tints (damage, pickups, nukage). The keys and mission objectives
   popups are not shown in split views.
+* With five players or more, messages are short as in DOOM: none for
+  pickups (Strife's deathmatch gives every key, so no door is locked to
+  anyone), and with five views a message takes the place of the frags at
+  the top right while it shows.
 * The screen layouts are DOOM's (2P Screen Layout for two players).
   Sounds are heard from the player nearest to them.
 * Savegames keep the players, and the game mode in Crispy Strife's extended
@@ -719,7 +745,7 @@ its local games, with the game types of crispy-strife-setup.
 
 * Strife: co-operative local games (Strife's network games have none).
 * Heretic and Hexen: Deathmatch 2.0 and 3.0; in these games and Strife,
-  DOOM's short messages, waiting players and intermission changes.
+  DOOM's intermission changes.
 * Double-Tap for 180 Turn and Double-Tap Sensitivity, Arrow/D-Pad Turn
   Sensitivity, Shorttic Turning and the SR50 modifier.
 * DOOM's Crispness core options (the game's own Crispness menu has them),

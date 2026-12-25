@@ -36,6 +36,12 @@
 // [STRIFE]
 #include "p_dialog.h"
 #include "i_system.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] short messages
+#else
+// [AYCDoom] (a locked door's message, as it is: see lr_split.h)
+#define D_SplitKeyMessage(message, key) (message)
+#endif
 
 
 //
@@ -231,7 +237,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 133:
         if(!p->cards[key_IDCard])
         {
-            p->message = DEH_String("You need an id card");
+            p->message = D_SplitKeyMessage(DEH_String("You need an id card"),
+                                           key_IDCard);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -241,7 +248,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 135:
         if(!p->cards[key_IDBadge])
         {
-            p->message = DEH_String("You need an id badge");
+            p->message = D_SplitKeyMessage(DEH_String("You need an id badge"),
+                                           key_IDBadge);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -251,7 +259,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 137:
         if(!p->cards[key_Passcard])
         {
-            p->message = DEH_String("You need a pass card");
+            p->message = D_SplitKeyMessage(DEH_String("You need a pass card"),
+                                           key_Passcard);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -261,7 +270,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 164:
         if(!p->cards[key_GoldKey])
         {
-            p->message = DEH_String("You need a gold key");
+            p->message = D_SplitKeyMessage(DEH_String("You need a gold key"),
+                                           key_GoldKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -271,7 +281,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 163:
         if(!p->cards[key_SilverKey])
         {
-            p->message = DEH_String("You need a silver key");
+            p->message = D_SplitKeyMessage(DEH_String("You need a silver key"),
+                                           key_SilverKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -281,7 +292,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 162:
         if(!p->cards[key_BrassKey])
         {
-            p->message = DEH_String("You need a brass key");
+            p->message = D_SplitKeyMessage(DEH_String("You need a brass key"),
+                                           key_BrassKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -291,7 +303,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 168:
         if(!p->cards[key_SeveredHand])
         {
-            p->message = DEH_String("Hand print not on file");
+            p->message = D_SplitKeyMessage(DEH_String("Hand print not on file"),
+                                           key_SeveredHand);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -300,7 +313,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 171:
         if(!p->cards[key_PrisonKey])
         {
-            p->message = DEH_String("You don't have the key to the prison");
+            p->message = D_SplitKeyMessage(DEH_String("You don't have the key to the prison"),
+                                           key_PrisonKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -309,7 +323,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 172:
         if(!p->cards[key_Power1Key])
         {
-            p->message = DEH_String("You don't have the key");
+            p->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                           key_Power1Key);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -318,7 +333,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 173:
         if(!p->cards[key_Power2Key])
         {
-            p->message = DEH_String("You don't have the key");
+            p->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                           key_Power2Key);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -327,7 +343,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 176:
         if(!p->cards[key_Power3Key])
         {
-            p->message = DEH_String("You don't have the key");
+            p->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                           key_Power3Key);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -336,7 +353,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 189:
         if(!p->cards[key_OracleKey])
         {
-            p->message = DEH_String("You don't have the key");
+            p->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                           key_OracleKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -345,7 +363,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 191:
         if(!p->cards[key_MilitaryID])
         {
-            p->message = DEH_String("You don't have the key");
+            p->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                           key_MilitaryID);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -354,7 +373,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 192:
         if(!p->cards[key_WarehouseKey])
         {
-            p->message = DEH_String("You don't have the key");
+            p->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                           key_WarehouseKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -363,7 +383,8 @@ int EV_DoLockedDoor(line_t* line, vldoor_e type, mobj_t* thing)
     case 223:
         if(!p->cards[key_MineKey])
         {
-            p->message = DEH_String("You don't have the key");
+            p->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                           key_MineKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return 0;
         }
@@ -559,7 +580,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 32:  // D1 ID Card door
         if(!player->cards[key_IDCard])
         {
-            player->message = DEH_String("You need an id card to open this door");
+            player->message = D_SplitKeyMessage(DEH_String("You need an id card to open this door"),
+                                                key_IDCard);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }
@@ -569,7 +591,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 34:  // D1 Pass Card door
         if(!player->cards[key_Passcard])
         {
-            player->message = DEH_String("You need a pass card key to open this door");
+            player->message = D_SplitKeyMessage(DEH_String("You need a pass card key to open this door"),
+                                                key_Passcard);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }
@@ -579,7 +602,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 33:  // D1 ID Badge door
         if(!player->cards[key_IDBadge])
         {
-            player->message = DEH_String("You need an id badge to open this door");
+            player->message = D_SplitKeyMessage(DEH_String("You need an id badge to open this door"),
+                                                key_IDBadge);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }
@@ -589,7 +613,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 161: // DR brass key door
         if(!player->cards[key_BrassKey])
         {
-            player->message = DEH_String("You need a brass key");
+            player->message = D_SplitKeyMessage(DEH_String("You need a brass key"),
+                                                key_BrassKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }
@@ -599,7 +624,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 160: // DR silver key door
         if(!player->cards[key_SilverKey])
         {
-            player->message = DEH_String("You need a silver key");
+            player->message = D_SplitKeyMessage(DEH_String("You need a silver key"),
+                                                key_SilverKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }
@@ -609,7 +635,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 159: // DR gold key door
         if(!player->cards[key_GoldKey])
         {
-            player->message = DEH_String("You need a gold key");
+            player->message = D_SplitKeyMessage(DEH_String("You need a gold key"),
+                                                key_GoldKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }
@@ -624,7 +651,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 166: // DR Hand Print door
         if(!player->cards[key_SeveredHand])
         {
-            player->message = DEH_String("Hand print not on file");
+            player->message = D_SplitKeyMessage(DEH_String("Hand print not on file"),
+                                                key_SeveredHand);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }
@@ -633,7 +661,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 169: // DR Base key door
         if(!player->cards[key_BaseKey])
         {
-            player->message = DEH_String("You don't have the key");
+            player->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                                key_BaseKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }
@@ -642,7 +671,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 170: // DR Gov's Key door
         if(!player->cards[key_GovsKey])
         {
-            player->message = DEH_String("You don't have the key");
+            player->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                                key_GovsKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }
@@ -651,7 +681,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 190: // DR Order Key door
         if(!player->cards[key_OrderKey])
         {
-            player->message = DEH_String("You don't have the key");
+            player->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                                key_OrderKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }
@@ -675,7 +706,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 217: // DR Core Key door
         if(!player->cards[key_CoreKey])
         {
-            player->message = DEH_String("You don't have the key");
+            player->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                                key_CoreKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }
@@ -684,7 +716,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 221: // DR Mauler Key door
         if(!player->cards[key_MaulerKey])
         {
-            player->message = DEH_String("You don't have the key");
+            player->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                                key_MaulerKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }
@@ -693,7 +726,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 224: // DR Chapel Key door
         if(!player->cards[key_ChapelKey])
         {
-            player->message = DEH_String("You don't have the key");
+            player->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                                key_ChapelKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }
@@ -702,7 +736,8 @@ void EV_VerticalDoor(line_t* line, mobj_t* thing)
     case 225: // DR Catacomb Key door
         if(!player->cards[key_CatacombKey])
         {
-            player->message = DEH_String("You don't have the key");
+            player->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                                key_CatacombKey);
             S_StartSound(crispy->soundfix ? pmo : NULL, sfx_oof); // [crispy]
             return;
         }

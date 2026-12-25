@@ -1865,6 +1865,12 @@ void AM_drawPlayers(void)
 	if(!playeringame[i])
 	    continue;
 
+#ifdef __LIBRETRO__
+        // [AYCDoom] nor players waiting for room to spawn
+        if (LR_PlayerWaiting(p))
+            continue;
+#endif
+
         // villsa [STRIFE] change to 27
 	if(p->powers[pw_invisibility])
 	    color = 27; // *close* to black

@@ -1474,6 +1474,12 @@ void G_BuildLocalTiccmd(ticcmd_t *cmd, int maketic, int playernum)
         D_SplitToggleAutomap(playernum);
     }
 
+    // Show Last Message (R3).
+    if (pressed & LP_MESSAGE)
+    {
+        D_SplitRefreshMessage(playernum);
+    }
+
     strafe = (pad->held & LP_STRAFE) != 0;
     speed = autorun[playernum];
     turnleft = (pad->held & LP_TURNLEFT) != 0;
@@ -2121,6 +2127,12 @@ void G_Ticker(void)
     for (i = 0; i < maxplayers; i++)
         if (playeringame[i] && players[i].playerstate == PST_REBORN)
             G_DoReborn(i);
+#ifdef __LIBRETRO__
+        // [AYCDoom] and players waiting for room to spawn, in the same turn
+        else if (playeringame[i] && gamestate == GS_LEVEL && !paused
+              && LR_PlayerWaiting(&players[i]))
+            LR_WaitingPlayerSpawns(i);
+#endif
 
 //
 // do things to change the game state
@@ -2527,43 +2539,10 @@ boolean G_CheckSpot(int playernum, mapthing_t * mthing)
 ====================
 */
 
-#ifdef __LIBRETRO__
-// [AYCDoom] A local game with no room at the spots the game tries (not
-// while recording a demo, for the demo's sake): a free deathmatch start,
-// then a spot next to a player (lr_split.c).
-static boolean G_LocalSpot(int playernum, mapthing_t *spot)
-{
-    const int selections = deathmatch_p - deathmatchstarts;
-    int i;
-
-    if (!LOCALGAME || demorecording)
-    {
-        return false;
-    }
-
-    for (i = 0; i < selections; i++)
-    {
-        *spot = deathmatchstarts[(playernum + i) % selections];
-
-        if (G_CheckSpot(playernum, spot))
-        {
-            spot->type = playernum + 1;
-            return true;
-        }
-    }
-
-    return LR_FindSpotNextToPlayers(playernum, spot)
-        && G_CheckSpot(playernum, spot);
-}
-#endif
-
 void G_DeathMatchSpawnPlayer(int playernum)
 {
     int i, j;
     int selections;
-#ifdef __LIBRETRO__
-    mapthing_t spot;
-#endif
 
     selections = deathmatch_p - deathmatchstarts;
 
@@ -2572,11 +2551,33 @@ void G_DeathMatchSpawnPlayer(int playernum)
     //      I_Error ("Only %i deathmatch spots, 8 required", selections);
 
 #ifdef __LIBRETRO__
-    // [AYCDoom] (a local game's level with none, P_LoadThings)
-    for (j = 0; j < 20 && selections > 0; j++)
-#else
-    for (j = 0; j < 20; j++)
+    // [AYCDoom] local games: maps with fewer deathmatch starts than
+    // players too (the player starts with them where there are fewer than
+    // four), and a player without a free start in 20 tries takes the first
+    // free one in turn from the start of its turn, else waits there for
+    // room (LR_DeathMatchSpawnPlayer); while a demo records, only where
+    // vanilla Hexen stops with an error (P_LoadThings; so the demo of one
+    // plays back)
+    {
+        int numplayers = 0;
+        boolean fewer;
+
+        for (i = 0; i < maxplayers; i++)
+        {
+            numplayers += playeringame[i];
+        }
+
+        fewer = selections < numplayers;
+
+        if ((LOCALGAME && (!G_DemoRecording() || fewer))
+         || (netdemo && fewer))
+        {
+            LR_DeathMatchSpawnPlayer(playernum);
+            return;
+        }
+    }
 #endif
+    for (j = 0; j < 20; j++)
     {
         i = P_Random() % selections;
         if (G_CheckSpot(playernum, &deathmatchstarts[i]))
@@ -2586,25 +2587,6 @@ void G_DeathMatchSpawnPlayer(int playernum)
             return;
         }
     }
-
-#ifdef __LIBRETRO__
-    if (G_LocalSpot(playernum, &spot))
-    {
-        P_SpawnPlayer(&spot);
-        return;
-    }
-
-    // (a player with no start of their own: a deathmatch start, or player
-    // 1's start)
-    if (playerstarts[0][playernum].type == 0)
-    {
-        spot = selections > 0 ? deathmatchstarts[playernum % selections]
-                              : playerstarts[0][0];
-        spot.type = playernum + 1;
-        P_SpawnPlayer(&spot);
-        return;
-    }
-#endif
 
 // no good spot, so the player will probably get stuck
     P_SpawnPlayer(&playerstarts[0][playernum]);
@@ -2660,6 +2642,13 @@ void G_DoReborn(int playernum)
         }
 
         foundSpot = false;
+#ifdef __LIBRETRO__
+        // [AYCDoom] the starts there are (none of players 9 to 16 who are
+        // not in the game), then (local games) next to another player or a
+        // deathmatch start, else waiting at its start for room
+        // (LR_CoopRebornPlayer)
+        foundSpot = LR_CoopRebornPlayer(playernum);
+#else
         if (G_CheckSpot(playernum, &playerstarts[RebornPosition][playernum]))
         {                       // Appropriate player start spot is open
             P_SpawnPlayer(&playerstarts[RebornPosition][playernum]);
@@ -2670,14 +2659,6 @@ void G_DoReborn(int playernum)
             // Try to spawn at one of the other player start spots
             for (i = 0; i < maxplayers; i++)
             {
-#ifdef __LIBRETRO__
-                // [AYCDoom] (the starts there are: none of players 9 to
-                // 16 who are not in the game)
-                if (playerstarts[RebornPosition][i].type == 0)
-                {
-                    continue;
-                }
-#endif
                 if (G_CheckSpot(playernum, &playerstarts[RebornPosition][i]))
                 {               // Found an open start spot
 
@@ -2693,20 +2674,8 @@ void G_DoReborn(int playernum)
                 }
             }
         }
-
-#ifdef __LIBRETRO__
-        // [AYCDoom] a local game: a free spot, if there is one
-        if (foundSpot == false)
-        {
-            mapthing_t spot;
-
-            if (G_LocalSpot(playernum, &spot))
-            {
-                P_SpawnPlayer(&spot);
-                foundSpot = true;
-            }
-        }
 #endif
+
         if (foundSpot == false)
         {                       // Player's going to be inside something
             P_SpawnPlayer(&playerstarts[RebornPosition][playernum]);
@@ -3470,6 +3439,11 @@ void G_RecordDemo(skill_t skill, int numplayers, int episode, int map,
 #ifdef __LIBRETRO__
 // [AYCDoom] Something vanilla Hexen would not play back the same is in the
 // demo being recorded, or in the first level of the one that starts.
+boolean G_DemoRecording(void)
+{
+    return demorecording || demo_record_starting;
+}
+
 void G_NotVanillaInDemo(const char *what)
 {
     if (demorecording || demo_record_starting)

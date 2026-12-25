@@ -968,7 +968,11 @@ void A_RestoreSpecialThing2(mobj_t * thing, player_t *player, pspdef_t *psp)
 //
 //---------------------------------------------------------------------------
 
+#ifdef __LIBRETRO__
+static void TouchSpecialThing(mobj_t * special, mobj_t * toucher)
+#else
 void P_TouchSpecialThing(mobj_t * special, mobj_t * toucher)
+#endif
 {
     player_t *player;
     fixed_t delta;
@@ -1288,6 +1292,36 @@ void P_TouchSpecialThing(mobj_t * special, mobj_t * toucher)
         S_StartSound(NULL, sound);
     }
 }
+
+#ifdef __LIBRETRO__
+// [AYCDoom] With five players or more on the split screen, no messages
+// about pickups (the player keeps the one they had), as in DOOM.
+void P_TouchSpecialThing(mobj_t * special, mobj_t * toucher)
+{
+    player_t *const player = toucher->player;
+    char message[sizeof(player->message)];
+    int messageTics = 0;
+    short ultimateMessage = 0, yellowMessage = 0;
+
+    if (player != NULL)
+    {
+        memcpy(message, player->message, sizeof(message));
+        messageTics = player->messageTics;
+        ultimateMessage = player->ultimateMessage;
+        yellowMessage = player->yellowMessage;
+    }
+
+    TouchSpecialThing(special, toucher);
+
+    if (player != NULL && D_SplitShortMessages())
+    {
+        memcpy(player->message, message, sizeof(message));
+        player->messageTics = messageTics;
+        player->ultimateMessage = ultimateMessage;
+        player->yellowMessage = yellowMessage;
+    }
+}
+#endif
 
 // Search thinker list for minotaur
 mobj_t *ActiveMinotaur(player_t * master)

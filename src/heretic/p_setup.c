@@ -79,8 +79,10 @@ void G_NotVanillaInDemo(const char *what);
 // than players (a PWAD's, or sixteen players on Heretic's four starts):
 // those without one start next to player 1, or to another player where
 // there is no room (LR_FindSpotNextToPlayers), else on a free deathmatch
-// start, and respawn there (their start from then on). The players before
-// them first. As in the recording, in a demo of a local game.
+// start, and respawn there (their start from then on); with no room
+// anywhere, they wait at player 1's start (LR_SpawnWaitingPlayer). The
+// players before them first. As in the recording, in a demo of a local
+// game.
 //
 static void P_SpawnMissingPlayers(void)
 {
@@ -111,6 +113,10 @@ static void P_SpawnMissingPlayers(void)
         if (!found)
         {
             spot = playerstarts[0];
+            spot.type = i + 1;
+            playerstarts[i] = spot;
+            LR_SpawnWaitingPlayer(&spot);
+            continue;
         }
 
         spot.type = i + 1;
@@ -978,6 +984,10 @@ void P_SetupLevel(int episode, int map, int playermask, skill_t skill)
     // one (P_SpawnMissingPlayers)
     if (LOCALGAME || netdemo)
     {
+        // (and the starts of this level only: a local deathmatch spawns at
+        // them where it lacks deathmatch starts)
+        memset(playerstarts, 0, sizeof(playerstarts));
+
         for (i = 0; i < MAXPLAYERS; i++)
         {
             players[i].mo = NULL;

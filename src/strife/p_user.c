@@ -388,6 +388,14 @@ void P_PlayerThink (player_t* player)
         memcpy(player->so, player->mo, sizeof(degenmobj_t));
     }
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] a player waiting for room to spawn does nothing
+    if (LR_PlayerWaiting(player))
+    {
+        return;
+    }
+#endif
+
     // villsa [STRIFE] unused code (see ST_Responder)
     /*
     // fixme: do this in the cheat code

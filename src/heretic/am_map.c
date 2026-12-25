@@ -2115,6 +2115,11 @@ void AM_drawPlayers(void)
         }
         if (!playeringame[i])
             continue;
+#ifdef __LIBRETRO__
+        // [AYCDoom] nor players waiting for room to spawn
+        if (LR_PlayerWaiting(p))
+            continue;
+#endif
         if (p->powers[pw_invisibility])
             color = 102;        // *close* to the automap color
         else

@@ -281,4 +281,5 @@ const lr_game_t lr_game_strife =
     LocalPlayers,
     NULL,               // no quick turn
     NULL,
+    NULL,               // key_message_refresh
 };

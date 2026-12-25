@@ -126,8 +126,9 @@ static boolean SpotTaken(int group, const mapthing_t *spot)
 // enter it by), the players without one start next to the start of player
 // 1, or of another player before them where there is no room (a spot they
 // can walk to), else on a free deathmatch start (the level's start only),
-// and respawn there (their start from then on). Those of the level's
-// start are spawned.
+// and respawn there (their start from then on); else they wait at player
+// 1's start for room (LR_SpawnWaitingPlayer; SV_MapTeleport for the other
+// groups). Those of the level's start are spawned.
 //
 extern boolean netdemo;
 void G_NotVanillaInDemo(const char *what);
@@ -201,7 +202,14 @@ static void P_SpawnMissingPlayers(void)
 
             if (group == 0 && players[i].mo == NULL)
             {
-                P_SpawnPlayer(&playerstarts[group][i]);
+                if (found)
+                {
+                    P_SpawnPlayer(&playerstarts[group][i]);
+                }
+                else
+                {
+                    LR_SpawnWaitingPlayer(&playerstarts[group][i]);
+                }
             }
         }
     }
@@ -602,7 +610,8 @@ void P_LoadThings(int lump)
     deathSpotsCount = deathmatch_p - deathmatchstarts;
 #ifdef __LIBRETRO__
     // [AYCDoom] a local game (or a demo of one) on a level with fewer: the
-    // players without one start next to the others (G_DeathMatchSpawnPlayer)
+    // players take turns over the starts, or wait for room
+    // (G_DeathMatchSpawnPlayer)
     if (deathSpotsCount < playerCount && (LOCALGAME || netdemo))
     {
         G_NotVanillaInDemo("fewer deathmatch starts than players (vanilla "

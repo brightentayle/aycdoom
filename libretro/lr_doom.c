@@ -116,4 +116,5 @@ const lr_game_t lr_game_doom =
     LocalPlayers,
     G_TurnTap,
     G_StickTurnTap,
+    NULL,               // key_message_refresh
 };

@@ -24,6 +24,12 @@
 #include "i_swap.h"
 #include "i_system.h"
 #include "p_local.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] short messages
+#else
+// [AYCDoom] (a locked door's message, as it is: see lr_split.h)
+#define D_SplitKeyMessage(message, key) (message)
+#endif
 
 // MACROS ------------------------------------------------------------------
 
@@ -688,7 +694,8 @@ boolean P_StartLockedACS(line_t * line, byte * args, mobj_t * mo, int side)
         {
             M_snprintf(LockedBuffer, sizeof(LockedBuffer),
                        "YOU NEED THE %s\n", TextKeyMessages[lock - 1]);
-            P_SetMessage(mo->player, LockedBuffer, true);
+            P_SetMessage(mo->player, D_SplitKeyMessage(LockedBuffer, lock - 1),
+                     true);
             S_StartSound(mo, SFX_DOOR_LOCKED);
             return false;
         }

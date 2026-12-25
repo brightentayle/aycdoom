@@ -471,6 +471,16 @@ static int LocalPlayers(void)
     return localplayers;
 }
 
+// Show Last Message (R3) for player 1: their last message again (Enter,
+// the key of Show Last Message elsewhere, uses the item here).
+static void RefreshMessage(void)
+{
+    if (gamestate == GS_LEVEL)
+    {
+        D_SplitRefreshMessage(consoleplayer);
+    }
+}
+
 const lr_game_t lr_game_hexen =
 {
     "hexen",
@@ -504,4 +514,5 @@ const lr_game_t lr_game_hexen =
     LocalPlayers,
     NULL,               // no quick turn
     NULL,
+    RefreshMessage,
 };

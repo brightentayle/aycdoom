@@ -2140,8 +2140,11 @@ int SB_DrawSplitHUD(int playernum, int vx, int vy, int vw, int vh,
         return topright;
     }
 
-    // Frags (the player's, less those of their own death), top right.
-    if (deathmatch)
+    // Frags (the player's, less those of their own death), top right;
+    // with five views, not while a message shows (it takes the line, as in
+    // DOOM).
+    if (deathmatch
+     && !(style == SPLITHUD_SMALL && D_SplitMessageShown(playernum)))
     {
         topright = SplitNumber(ST_calcFrags(playernum),
                                vx + vw - 2 - numw, vy + 2, invfonty) - 4;

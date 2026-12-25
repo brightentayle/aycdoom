@@ -29,6 +29,15 @@
 #include "lr_split.h" // [AYCDoom] local multiplayer
 #endif
 
+// [AYCDoom] The savegame files' names: a frontend's save folder can be
+// long, too long for Hexen's 100 characters (the names were cut short:
+// savegames not written, or "Could not load savegame").
+#ifdef __LIBRETRO__
+#define SV_NAMESIZE 4096
+#else
+#define SV_NAMESIZE 100
+#endif
+
 // MACROS ------------------------------------------------------------------
 
 #define MAX_TARGET_PLAYERS 512
@@ -1991,7 +2000,7 @@ static void StreamOut_floorWaggle_t(thinker_t *thinker)
 
 void SV_SaveGame(int slot, const char *description)
 {
-    char fileName[100];
+    char fileName[SV_NAMESIZE];
     char versionText[HXS_VERSION_TEXT_LENGTH];
     unsigned int i;
 
@@ -2062,7 +2071,7 @@ void SV_SaveGame(int slot, const char *description)
 
 void SV_SaveMap(boolean savePlayers)
 {
-    char fileName[100];
+    char fileName[SV_NAMESIZE];
 
     SavingPlayers = savePlayers;
 
@@ -2107,7 +2116,7 @@ void SV_SaveMap(boolean savePlayers)
 void SV_LoadGame(int slot)
 {
     int i;
-    char fileName[100];
+    char fileName[SV_NAMESIZE];
     char version_text[HXS_VERSION_TEXT_LENGTH];
     player_t playerBackup[MAXPLAYERS];
     mobj_t *mobj;
@@ -2263,6 +2272,32 @@ void SV_ClearRebornSlot(void)
     SV_ClearSaveSlot(REBORN_SLOT);
 }
 
+#ifdef __LIBRETRO__
+extern boolean netdemo;
+void G_NotVanillaInDemo(const char *what);
+
+// [AYCDoom] The start of player i at the entrance is that of a player
+// before it (P_SpawnMissingPlayers left it player 1's).
+static boolean SV_StartShared(int position, int i)
+{
+    const mapthing_t *const start = &playerstarts[position][i];
+    int j;
+
+    for (j = 0; j < i; j++)
+    {
+        const mapthing_t *const other = &playerstarts[position][j];
+
+        if (playeringame[j] && other->type != 0
+         && abs(other->x - start->x) < 33 && abs(other->y - start->y) < 33)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+#endif
+
 //==========================================================================
 //
 // SV_MapTeleport
@@ -2273,7 +2308,7 @@ void SV_MapTeleport(int map, int position)
 {
     int i;
     int j;
-    char fileName[100];
+    char fileName[SV_NAMESIZE];
     player_t playerBackup[MAXPLAYERS];
     mobj_t *targetPlayerMobj;
     mobj_t *mobj;
@@ -2375,6 +2410,17 @@ void SV_MapTeleport(int map, int position)
             G_DeathMatchSpawnPlayer(i);
             P_RemoveMobj(mobj);
         }
+#ifdef __LIBRETRO__
+        // [AYCDoom] a local game's player whose start there is another
+        // player's (no room at the hub's entrance for it, P_SpawnMissing-
+        // Players) waits for room instead of spawning in that player
+        else if ((LOCALGAME || netdemo) && SV_StartShared(position, i))
+        {
+            G_NotVanillaInDemo("a player start is missing (vanilla Hexen "
+                               "crashes)");
+            LR_SpawnWaitingPlayer(&playerstarts[position][i]);
+        }
+#endif
         else
         {
             P_SpawnPlayer(&playerstarts[position][i]);
@@ -2420,6 +2466,13 @@ void SV_MapTeleport(int map, int position)
     // Destroy all things touching players
     for (i = 0; i < maxplayers; i++)
     {
+#ifdef __LIBRETRO__
+        // [AYCDoom] (not a player waiting to spawn: nothing touches it)
+        if (playeringame[i] && LR_PlayerWaiting(&players[i]))
+        {
+            continue;
+        }
+#endif
         if (playeringame[i])
         {
             P_TeleportMove(players[i].mo, players[i].mo->x, players[i].mo->y);
@@ -2464,7 +2517,7 @@ int SV_GetRebornSlot(void)
 
 boolean SV_RebornSlotAvailable(void)
 {
-    char fileName[100];
+    char fileName[SV_NAMESIZE];
 
     M_snprintf(fileName, sizeof(fileName), "%shex%d.hxs", SavePath, REBORN_SLOT);
     return ExistingFile(fileName);
@@ -2478,7 +2531,7 @@ boolean SV_RebornSlotAvailable(void)
 
 void SV_LoadMap(void)
 {
-    char fileName[100];
+    char fileName[SV_NAMESIZE];
 
     // Load a base level
     G_InitNew(gameskill, gameepisode, gamemap);
@@ -3358,7 +3411,7 @@ static void AssertSegment(gameArchiveSegment_t segType)
 void SV_ClearSaveSlot(int slot)
 {
     int i;
-    char fileName[100];
+    char fileName[SV_NAMESIZE];
 
     for (i = 0; i < MAX_MAPS; i++)
     {
@@ -3381,8 +3434,8 @@ void SV_ClearSaveSlot(int slot)
 static void CopySaveSlot(int sourceSlot, int destSlot)
 {
     int i;
-    char sourceName[100];
-    char destName[100];
+    char sourceName[SV_NAMESIZE];
+    char destName[SV_NAMESIZE];
 
     for (i = 0; i < MAX_MAPS; i++)
     {

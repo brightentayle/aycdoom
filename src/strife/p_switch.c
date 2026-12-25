@@ -41,6 +41,12 @@
 // State.
 #include "doomstat.h"
 #include "r_state.h"
+#ifdef __LIBRETRO__
+#include "lr_split.h" // [AYCDoom] short messages
+#else
+// [AYCDoom] (a locked door's message, as it is: see lr_split.h)
+#define D_SplitKeyMessage(message, key) (message)
+#endif
 
 //
 // CHANGE THE TEXTURE OF A WALL SWITCH TO ITS OPPOSITE
@@ -864,7 +870,8 @@ boolean P_UseSpecialLine(mobj_t* thing, line_t* line, int side)
         }
         else
         {
-            thing->player->message = DEH_String("You need a gold key");
+            thing->player->message = D_SplitKeyMessage(DEH_String("You need a gold key"),
+                                                       key_GoldKey);
             S_StartSound(thing, sfx_oof);
         }
         break;
@@ -914,7 +921,8 @@ boolean P_UseSpecialLine(mobj_t* thing, line_t* line, int side)
         }
         else
         {
-            thing->player->message = DEH_String("You don't have the key");
+            thing->player->message = D_SplitKeyMessage(DEH_String("You don't have the key"),
+                                                       key_Power3Key);
             S_StartSound(thing, sfx_oof);
         }
         break;
@@ -989,7 +997,8 @@ boolean P_UseSpecialLine(mobj_t* thing, line_t* line, int side)
         // haleyjd 09/25/10: S1 Lower Floor Blue Crystal
         if(!thing->player->cards[key_BlueCrystalKey])
         {
-            thing->player->message = DEH_String("You need the Blue Crystal");
+            thing->player->message = D_SplitKeyMessage(DEH_String("You need the Blue Crystal"),
+                                                       key_BlueCrystalKey);
             S_StartSound(thing, sfx_oof);
         }
         else if(EV_DoFloor(line, lowerFloor))
@@ -1000,7 +1009,8 @@ boolean P_UseSpecialLine(mobj_t* thing, line_t* line, int side)
         // haleyjd 09/25/10: S1 Lower Floor Red Crystal
         if(!thing->player->cards[key_RedCrystalKey])
         {
-            thing->player->message = DEH_String("You need the Red Crystal");
+            thing->player->message = D_SplitKeyMessage(DEH_String("You need the Red Crystal"),
+                                                       key_RedCrystalKey);
             S_StartSound(thing, sfx_oof);
         }
         else if(EV_DoFloor(line, lowerFloor))

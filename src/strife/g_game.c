@@ -1406,80 +1406,10 @@ void G_DeferedInitNewGame(skill_t skill, int map)
     local_gamemode = 0;
 }
 
-boolean G_CheckSpot(int playernum, mapthing_t *mthing);
-void P_SpawnPlayer(mapthing_t *mthing);
-
-// A local deathmatch on a map with fewer than the four deathmatch starts
-// a network game needs (as most of Strife's maps): the players spawn at
-// the deathmatch starts and the player starts there are, a free one at
-// random if there is one, else the first one free in turn, else (not
-// while recording a demo, for the demo's sake) a spot next to another
-// player (lr_split.c).
-static void G_LocalDeathMatchSpawnPlayer(int playernum)
+// (demorecording is set before the first level loads, G_RecordNewDemo)
+boolean G_DemoRecording(void)
 {
-    mapthing_t *spots[MAX_DM_STARTS + MAXPLAYERS];
-    mapthing_t *spot = NULL;
-    mapthing_t near;
-    int numspots = 0;
-    int i, j;
-
-    for (i = 0; i < deathmatch_p - deathmatchstarts; i++)
-    {
-        spots[numspots++] = &deathmatchstarts[i];
-    }
-
-    for (i = 0; i < MAXPLAYERS; i++)
-    {
-        if (playerstarts[i].type > 0)
-        {
-            spots[numspots++] = &playerstarts[i];
-        }
-    }
-
-    if (numspots == 0)
-    {
-        I_Error("No deathmatch or player starts on this map");
-    }
-
-    for (j = 0; j < 20; j++)
-    {
-        spot = spots[P_Random() % numspots];
-
-        if (G_CheckSpot(playernum, spot))
-        {
-            break;
-        }
-    }
-
-    if (j == 20)
-    {
-        // no free spot: the first one free in turn, or the player's own
-        for (i = 0; i < numspots; i++)
-        {
-            spot = spots[(playernum + i) % numspots];
-
-            if (G_CheckSpot(playernum, spot))
-            {
-                break;
-            }
-        }
-
-        if (i == numspots && LOCALGAME && !demorecording
-         && LR_FindSpotNextToPlayers(playernum, &near)
-         && G_CheckSpot(playernum, &near))
-        {
-            P_SpawnPlayer(&near);
-            return;
-        }
-    }
-
-    {
-        const short type = spot->type;
-
-        spot->type = playernum + 1;
-        P_SpawnPlayer(spot);
-        spot->type = type;
-    }
+    return demorecording;
 }
 #endif
 
@@ -1919,6 +1849,12 @@ void G_Ticker (void)
     for (i=0 ; i<MAXPLAYERS ; i++) 
         if (playeringame[i] && players[i].playerstate == PST_REBORN) 
             G_DoReborn (i);
+#ifdef __LIBRETRO__
+        // [AYCDoom] and players waiting for room to spawn, in the same turn
+        else if (playeringame[i] && gamestate == GS_LEVEL && !paused
+              && LR_PlayerWaiting(&players[i]))
+            LR_WaitingPlayerSpawns(i);
+#endif
 
     // do things to change the game state
     while (gameaction != ga_nothing)
@@ -2306,18 +2242,23 @@ void G_DeathMatchSpawnPlayer (int playernum)
 
     selections = deathmatch_p - deathmatchstarts; 
 #ifdef __LIBRETRO__
-    // [AYCDoom] a local deathmatch: on any map, and so the demo of one
-    // (where vanilla Strife stops with an error)
-    if (selections < 4 && (LOCALGAME || netdemo))
+    // [AYCDoom] a local deathmatch: on any map (as most of Strife's maps,
+    // with fewer than four deathmatch starts: the player starts with them),
+    // and a player without a free start in 20 tries takes the first free
+    // one in turn from the start of its turn, else waits there for room
+    // (LR_DeathMatchSpawnPlayer); while a demo records, only where vanilla
+    // Strife stops with an error (so the demo of one plays back)
+    if ((LOCALGAME && (!demorecording || selections < 4))
+     || (netdemo && selections < 4))
     {
-        if (demorecording)
+        if (demorecording && selections < 4)
         {
             LR_DemoNotVanilla(demoname, "fewer than four deathmatch starts "
                                         "(vanilla Strife stops with an "
                                         "error)");
         }
 
-        G_LocalDeathMatchSpawnPlayer(playernum);
+        LR_DeathMatchSpawnPlayer(playernum);
         return;
     }
 #endif
@@ -2336,14 +2277,6 @@ void G_DeathMatchSpawnPlayer (int playernum)
     } 
 
     // no good spot, so the player will probably get stuck 
-#ifdef __LIBRETRO__
-    // [AYCDoom] (a player start the map lacks: the player's own number)
-    if (playerstarts[playernum].type <= 0)
-    {
-        G_LocalDeathMatchSpawnPlayer(playernum);
-        return;
-    }
-#endif
     P_SpawnPlayer (&playerstarts[playernum]); 
 } 
 

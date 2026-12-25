@@ -628,6 +628,14 @@ void P_PlayerThink(player_t * player)
         }
     }
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] a player waiting for room to spawn does nothing else
+    if (LR_PlayerWaiting(player))
+    {
+        return;
+    }
+#endif
+
     if (player->playerstate == PST_DEAD)
     {
         P_DeathThink(player);

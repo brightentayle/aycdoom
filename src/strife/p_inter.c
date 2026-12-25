@@ -456,7 +456,11 @@ static char pickupmsg[80];
 //
 // [STRIFE] Rewritten for Strife collectables.
 //
+#ifdef __LIBRETRO__
+static void TouchSpecialThing(mobj_t* special, mobj_t* toucher)
+#else
 void P_TouchSpecialThing(mobj_t* special, mobj_t* toucher)
+#endif
 {
     player_t*   player;
     int         i;
@@ -768,6 +772,23 @@ void P_TouchSpecialThing(mobj_t* special, mobj_t* toucher)
     if(PLAYER_HEARS(player))
         S_StartSound(NULL, sound);
 }
+
+#ifdef __LIBRETRO__
+// [AYCDoom] With five players or more on the split screen, no messages
+// about pickups (the player keeps the one they had), as in DOOM.
+void P_TouchSpecialThing(mobj_t* special, mobj_t* toucher)
+{
+    player_t *const player = toucher->player;
+    const char *const message = player != NULL ? player->message : NULL;
+
+    TouchSpecialThing(special, toucher);
+
+    if (player != NULL && D_SplitShortMessages())
+    {
+        player->message = message;
+    }
+}
+#endif
 
 // villsa [STRIFE]
 static char plrkilledmsg[80];

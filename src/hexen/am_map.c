@@ -1902,6 +1902,11 @@ void AM_drawPlayers(void)
         if (!playeringame[i])
             continue;
 #ifdef __LIBRETRO__
+        // [AYCDoom] nor players waiting for room to spawn
+        if (LR_PlayerWaiting(p))
+            continue;
+#endif
+#ifdef __LIBRETRO__
         // [AYCDoom] (and those of players 9 to 16)
         color = LR_PlayerColor(their_color);
 #else
