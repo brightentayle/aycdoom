@@ -1265,9 +1265,9 @@ static void WI_drawPortrait(int x, int y, int w, int h, int cx, int cy,
 // The portraits of five to eight players: down the left, the height of the
 // box (its middle part, border all round) and of a row, and the top row
 // in deathmatch (in co-op the top row is under the titles)
-static const int wi_rowh[4] = { 26, 20, 15, 15 };
-static const int wi_rowdy[4] = { 27, 21, 18, 15 };
-static const int wi_dmtop[4] = { 71, 74, 76, 76 };
+static const int wi_rowh[4] = { 25, 20, 15, 15 };
+static const int wi_rowdy[4] = { 26, 21, 18, 15 };
+static const int wi_dmtop[4] = { 70, 74, 76, 76 };
 // the deathmatch table's victims, across the top: the width of the box
 // (five and six players: its middle part, border all round; seven and
 // eight: its left part, no border on the right, the face so far from the
