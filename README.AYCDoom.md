@@ -768,7 +768,13 @@ its local games, with the game types of crispy-strife-setup.
   are drawn; with more than five players there is no HUD, only the
   inventory bar while it is open. Each player has their own messages, crosshair and
   screen tints (damage, pickups, nukage). The keys and mission objectives
-  popups are not shown in split views.
+  popups are not shown in split views. Underscores in messages show as
+  spaces, as Strife's HUD draws them (the item names: "You picked up the
+  energy pod.").
+* A frag is told to the two players it concerns, by number: the killer
+  sees "KILLED 2", the one killed "KILLED BY 1" (and "KILLED YOURSELF"
+  for a player who killed themselves), where Strife told every player
+  "1: KILLED 2:".
 * With five players or more, messages are short as in DOOM: none for
   pickups (Strife's deathmatch gives every key, so no door is locked to
   anyone), and with five views a message takes the place of the frags at

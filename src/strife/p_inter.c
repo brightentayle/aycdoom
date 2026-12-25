@@ -836,15 +836,31 @@ void P_KillMobj(mobj_t* source, mobj_t* target)
                          player_names[target->player->allegiance]);
 
 #ifdef __LIBRETRO__
-            // [AYCDoom] every local player sees it
+            // [AYCDoom] a local game: the killer sees "Killed 2", the one
+            // killed "Killed by 1" (the numbers of the players), and no
+            // one else either
             if (LOCALGAME)
             {
-                int i;
+                static char killermsg[MAXPLAYERS][32];
+                static char victimmsg[MAXPLAYERS][32];
+                const int killer = source->player - players;
+                const int victim = target->player - players;
 
-                for (i = 0; i < localplayers; i++)
+                if (killer == victim)
                 {
-                    players[i].message = plrkilledmsg;
+                    M_StringCopy(victimmsg[victim], "Killed yourself",
+                                 sizeof(victimmsg[victim]));
                 }
+                else
+                {
+                    M_snprintf(killermsg[killer], sizeof(killermsg[killer]),
+                               "Killed %d", victim + 1);
+                    M_snprintf(victimmsg[victim], sizeof(victimmsg[victim]),
+                               "Killed by %d", killer + 1);
+                    players[killer].message = killermsg[killer];
+                }
+
+                players[victim].message = victimmsg[victim];
             }
             else
 #endif

@@ -869,8 +869,21 @@ static void SplitMessagesTicker(int playernum)
 
     if (p->message != NULL)
     {
+        char *c;
+
         M_StringCopy(split_messages[playernum], p->message,
                      sizeof(split_messages[playernum]));
+
+        // Underscores are spaces, as Strife's HUD draws them (the names
+        // of the items: "You picked up the energy_pod.")
+        for (c = split_messages[playernum]; *c != '\0'; c++)
+        {
+            if (*c == '_')
+            {
+                *c = ' ';
+            }
+        }
+
         split_messagetics[playernum] = HU_MSGTIMEOUT;
         p->message = NULL;
     }
