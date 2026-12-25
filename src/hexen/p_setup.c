@@ -597,6 +597,10 @@ void P_LoadThings(int lump)
     P_CreateTIDList();
     P_InitCreatureCorpseQueue(false);   // false = do NOT scan for corpses
     W_ReleaseLumpNum(lump);
+#ifdef __LIBRETRO__
+    deathmatch_p = deathmatchstarts
+                 + LR_UsableDeathmatchStarts(deathmatch_p - deathmatchstarts);
+#endif
 
     if (!deathmatch)
     {                           // Don't need to check deathmatch spots

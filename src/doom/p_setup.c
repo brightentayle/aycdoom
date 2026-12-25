@@ -111,9 +111,7 @@ byte*		rejectmatrix;
 
 
 // Maintain single and multi player starting spots.
-#define MAX_DEATHMATCH_STARTS	10
-
-mapthing_t	deathmatchstarts[MAX_DEATHMATCH_STARTS];
+mapthing_t	deathmatchstarts[MAX_DM_STARTS];
 mapthing_t*	deathmatch_p;
 mapthing_t	playerstarts[MAXPLAYERS];
 boolean     playerstartsingame[MAXPLAYERS];
@@ -1518,6 +1516,25 @@ lumpinfo_t *maplumpinfo;
 //
 // P_SetupLevel
 //
+#ifdef __LIBRETRO__
+// [AYCDoom] The deathmatch starts a level uses of the count it has: those
+// past vanilla's 10 only with more than four players in the game (vanilla
+// DOOM has four at most).
+static int P_UsableDeathmatchStarts(int count)
+{
+    int players = 0;
+    int i;
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        players += playeringame[i] != 0;
+    }
+
+    return count > VANILLA_DM_STARTS && players <= 4 ? VANILLA_DM_STARTS
+                                                     : count;
+}
+#endif
+
 void
 P_SetupLevel
 ( int		episode,
@@ -1677,6 +1694,10 @@ P_SetupLevel
 	P_LoadThings_Hexen (lumpnum+ML_THINGS);
     else
     P_LoadThings (lumpnum+ML_THINGS);
+#ifdef __LIBRETRO__
+    deathmatch_p = deathmatchstarts
+                 + P_UsableDeathmatchStarts(deathmatch_p - deathmatchstarts);
+#endif
     
     // if deathmatch, randomly spawn the active players
     if (deathmatch)

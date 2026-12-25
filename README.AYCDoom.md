@@ -321,7 +321,11 @@ keyboard and mouse off, should they get in the way; only player 1 reads them.
 | L3 | Left stick click | Toggle always run |
 | R3 | Right stick click | SR50 Modifier (while held, see below); pressed alone: show last message (Enter) |
 | Select | View / Share | Automap; in Setup: back |
-| Start | Menu / Options | Game menu |
+| Start | Menu / Options | Game menu; in the menu: close it, back to the game or the demo |
+
+In every game's menu, Y goes back to the previous menu and does nothing on
+the main menu, and Start closes the menu from any of them (in Heretic and
+Hexen too, where Y used to close the main menu and Start did not close it).
 
 B and Y held as a menu closes (B picking a menu item or the answer of a
 Strife dialogue, Y going back) are ignored until they are let go, on every
@@ -687,7 +691,10 @@ local deathmatch (see [Local deathmatch in Strife](#local-deathmatch-in-strife))
   deathmatch, players start and come back on the deathmatch starts as in
   DOOM: at random, and when the random ones are taken, taking turns over
   the starts (with four starts, player 5 gets start 1, player 6 start 2,
-  and so on), or the next free one after it.
+  and so on), or the next free one after it. A limit-removing map's
+  deathmatch starts past the original's limit (10, 16 in Hexen) are used
+  too with more than four players in the game, so that fewer of them wait
+  (see Local multiplayer).
 * A player with no room to spawn (every spot taken, by other players or
   monsters) waits as in DOOM (see [Local
   multiplayer](#local-multiplayer-splitscreen)): only "WAITING TO RESPAWN"
@@ -736,7 +743,8 @@ its local games, with the game types of crispy-strife-setup.
 * Players start and come back on the map's deathmatch starts (on a map
   with fewer than 4 of them, the story's maps or a PWAD's, the player
   starts too) as in DOOM: at random, and when the random ones are taken,
-  taking turns over the starts, or the next free one after it. A player
+  taking turns over the starts, or the next free one after it (with more
+  than four players, past Strife's 10 starts too, as in DOOM). A player
   with no room to spawn waits until one is free, with only "WAITING TO
   RESPAWN" ("RESPAWNING" with five views or more) in their view, unseen;
   savegames keep them waiting.
@@ -929,8 +937,16 @@ players, whatever Setup says.
   than four, the player starts too) and come back on one of them, at
   random as in Doom. When the random ones are taken, the players take turns
   over the starts instead of all piling onto the last one tried: with four
-  starts, player 5 gets start 1, player 6 start 2, and so on (Doom keeps
-  ten starts), or the next free one after it.
+  starts, player 5 gets start 1, player 6 start 2, and so on, or the next
+  free one after it.
+* Doom keeps ten deathmatch starts. With more than four players in the
+  game, a limit-removing map's starts past the tenth are used too (up to
+  64), so that the players after the tenth start at once instead of
+  waiting their turn; with four players or fewer, the game uses the first
+  ten as Doom does. The same goes for Heretic (10 starts), Hexen (16) and
+  Strife (10); in Hexen's and Strife's demos of five to eight players,
+  which the original games play back, only their own number of starts is
+  used.
 * A player with no room to spawn (every spot taken, by other players or
   monsters) waits instead of spawning inside something: their view stays at
   the start of their turn (deathmatch) or at their start (co-op), with only

@@ -30,6 +30,7 @@
 #include "m_bbox.h"
 
 #include "g_game.h"
+#include "lr_split.h" // [AYCDoom] local multiplayer
 
 #include "i_system.h"
 #include "w_wad.h"
@@ -104,9 +105,7 @@ byte*		rejectmatrix;
 
 
 // Maintain single and multi player starting spots.
-#define MAX_DEATHMATCH_STARTS	10
-
-mapthing_t	deathmatchstarts[MAX_DEATHMATCH_STARTS];
+mapthing_t	deathmatchstarts[MAX_DM_STARTS];
 mapthing_t*	deathmatch_p;
 mapthing_t	playerstarts[MAXPLAYERS];
 
@@ -998,6 +997,10 @@ P_SetupLevel
     memset(playerstarts, 0, sizeof(playerstarts));
 #endif
     P_LoadThings (lumpnum+ML_THINGS);
+#ifdef __LIBRETRO__
+    deathmatch_p = deathmatchstarts
+                 + LR_UsableDeathmatchStarts(deathmatch_p - deathmatchstarts);
+#endif
     
     // if deathmatch, randomly spawn the active players
     if (deathmatch)

@@ -65,7 +65,7 @@ mobj_t **blocklinks;            // for thing chains
 
 byte *rejectmatrix;             // for fast sight rejection
 
-mapthing_t deathmatchstarts[10], *deathmatch_p;
+mapthing_t deathmatchstarts[MAX_DM_STARTS], *deathmatch_p;
 mapthing_t playerstarts[MAXPLAYERS];
 
 #ifdef __LIBRETRO__
@@ -995,6 +995,10 @@ void P_SetupLevel(int episode, int map, int playermask, skill_t skill)
     }
 #endif
     P_LoadThings(lumpnum + ML_THINGS);
+#ifdef __LIBRETRO__
+    deathmatch_p = deathmatchstarts
+                 + LR_UsableDeathmatchStarts(deathmatch_p - deathmatchstarts);
+#endif
     P_CloseWeapons();
 
 #ifdef __LIBRETRO__

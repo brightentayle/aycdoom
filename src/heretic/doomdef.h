@@ -623,7 +623,16 @@ extern ticcmd_t *netcmds;
 #define SAVESTRINGSIZE 24
 
 extern mapthing_t *deathmatch_p;
-extern mapthing_t deathmatchstarts[10];
+#ifdef __LIBRETRO__
+// [AYCDoom] room for the deathmatch starts of a limit-removing map: those
+// past vanilla's 10 are used with more than four players in the game
+// (LR_UsableDeathmatchStarts)
+#define MAX_DM_STARTS 64
+#define VANILLA_DM_STARTS 10
+#else
+#define MAX_DM_STARTS 10
+#endif
+extern mapthing_t deathmatchstarts[MAX_DM_STARTS];
 extern mapthing_t playerstarts[MAXPLAYERS];
 extern boolean playerstartsingame[MAXPLAYERS];
 

@@ -2153,6 +2153,16 @@ boolean MN_Responder(event_t * event)
             }
             if (JOY_BUTTON_PRESSED(joybuse))
             {
+#ifdef __LIBRETRO__
+                // [AYCDoom] Back on the main menu stays there, as in
+                // DOOM: Start closes the menu.
+                if (!FileMenuKeySteal && !InfoType
+                 && CurrentMenu->prevMenu == MENU_NONE)
+                {
+                    joywait = I_GetTime() + 5;
+                    return true;
+                }
+#endif
                 // If user was entering a save name, back out
                 if (FileMenuKeySteal)
                 {
@@ -2182,9 +2192,22 @@ boolean MN_Responder(event_t * event)
         }
         if (JOY_BUTTON_PRESSED(joybmenu))
         {
+#ifdef __LIBRETRO__
+            // [AYCDoom] Start in the menu closes it, back to the game or
+            // the demo, as in DOOM (the menu key: also leaves a save
+            // name being typed and the info screens).
+            if (MenuActive)
+            {
+                key = key_menu_activate;
+                joywait = I_GetTime() + 5;
+            }
+            else
+#endif
+            {
             MN_ActivateMenu();
             joywait = I_GetTime() + 5;
             return true;
+            }
         }
     }
     else // [crispy] allow menu control with the mouse

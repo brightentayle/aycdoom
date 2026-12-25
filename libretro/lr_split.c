@@ -625,6 +625,29 @@ static void EndWaiting(int playernum, const mapthing_t *spot)
     S_StartSound(fog, SPAWN_SOUND);
 }
 
+extern boolean netdemo;
+
+int LR_UsableDeathmatchStarts(int count)
+{
+    int players = 0;
+    int i;
+
+    for (i = 0; i < MAXPLAYERS; i++)
+    {
+        players += playeringame[i] != 0;
+    }
+
+    if (count > VANILLA_DM_STARTS
+     && (players <= 4
+      || (players <= VANILLA_MAXPLAYERS
+       && (demoplayback || netdemo || G_DemoRecording()))))
+    {
+        return VANILLA_DM_STARTS;
+    }
+
+    return count;
+}
+
 // The spots of a local deathmatch: the deathmatch starts, and on a map
 // with fewer than four, the player starts too.
 static int DeathMatchSpots(mapthing_t *spots)

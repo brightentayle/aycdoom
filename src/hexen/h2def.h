@@ -699,7 +699,15 @@ extern int leveltime;           // tics in game play for par
 
 extern ticcmd_t *netcmds;
 
+#ifdef __LIBRETRO__
+// [AYCDoom] room for the deathmatch starts of a limit-removing map: those
+// past vanilla's 16 are used with more than four players in the game
+// (LR_UsableDeathmatchStarts)
+#define MAXDEATHMATCHSTARTS 64
+#define VANILLA_DM_STARTS 16
+#else
 #define MAXDEATHMATCHSTARTS 16
+#endif
 extern mapthing_t *deathmatch_p;
 extern mapthing_t deathmatchstarts[MAXDEATHMATCHSTARTS];
 

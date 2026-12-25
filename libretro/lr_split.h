@@ -148,6 +148,13 @@ void LR_WaitingPlayerSpawns(int playernum);
 // player 5 has start 1), else waiting there.
 void LR_DeathMatchSpawnPlayer(int playernum);
 
+// The deathmatch starts a level uses of the count it has (set after its
+// things are loaded): those past vanilla's limit (VANILLA_DM_STARTS) only
+// with more than four players in the game, and not in a demo vanilla
+// could play back the same (vanilla Hexen and Strife have up to eight
+// players).
+int LR_UsableDeathmatchStarts(int count);
+
 #if !defined(LR_ENGINE_STRIFE)
 // Where a dead co-op player comes back (G_DoReborn): its start, the other
 // players' starts (as the game does), then (a local game, not while a demo
