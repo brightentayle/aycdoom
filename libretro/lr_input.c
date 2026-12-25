@@ -1714,7 +1714,7 @@ void LR_InputRegisterControls(void)
 #define ADESC(port, index, axis, text) \
     { port, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_ ## index, \
       RETRO_DEVICE_ID_ANALOG_ ## axis, text }
-#define PORT_DESCRIPTORS(port, l2) \
+#define PORT_DESCRIPTORS(port, l2, r3) \
         DESC(port, UP,     "Move Forward"), \
         DESC(port, DOWN,   "Move Backward"), \
         DESC(port, LEFT,   "Turn Left"), \
@@ -1730,35 +1730,41 @@ void LR_InputRegisterControls(void)
         DESC(port, L2,     l2), \
         DESC(port, R2,     "Fire"), \
         DESC(port, L3,     "Toggle Always Run"), \
-        DESC(port, R3,     "SR50 Modifier"), \
+        DESC(port, R3,     r3), \
         ADESC(port, LEFT,  X, "Strafe Left / Right"), \
         ADESC(port, LEFT,  Y, "Move Forward / Backward"), \
         ADESC(port, RIGHT, X, "Turn Left / Right"), \
         ADESC(port, RIGHT, Y, "Look Up / Down")
 
+#define ALL_PORTS(l2, r3) \
+        PORT_DESCRIPTORS(0, l2, r3),  PORT_DESCRIPTORS(1, l2, r3), \
+        PORT_DESCRIPTORS(2, l2, r3),  PORT_DESCRIPTORS(3, l2, r3), \
+        PORT_DESCRIPTORS(4, l2, r3),  PORT_DESCRIPTORS(5, l2, r3), \
+        PORT_DESCRIPTORS(6, l2, r3),  PORT_DESCRIPTORS(7, l2, r3), \
+        PORT_DESCRIPTORS(8, l2, r3),  PORT_DESCRIPTORS(9, l2, r3), \
+        PORT_DESCRIPTORS(10, l2, r3), PORT_DESCRIPTORS(11, l2, r3), \
+        PORT_DESCRIPTORS(12, l2, r3), PORT_DESCRIPTORS(13, l2, r3), \
+        PORT_DESCRIPTORS(14, l2, r3), PORT_DESCRIPTORS(15, l2, r3)
+
     static const struct retro_input_descriptor descriptors[] =
     {
-        PORT_DESCRIPTORS(0, "Run"),  PORT_DESCRIPTORS(1, "Run"),
-        PORT_DESCRIPTORS(2, "Run"),  PORT_DESCRIPTORS(3, "Run"),
-        PORT_DESCRIPTORS(4, "Run"),  PORT_DESCRIPTORS(5, "Run"),
-        PORT_DESCRIPTORS(6, "Run"),  PORT_DESCRIPTORS(7, "Run"),
-        PORT_DESCRIPTORS(8, "Run"),  PORT_DESCRIPTORS(9, "Run"),
-        PORT_DESCRIPTORS(10, "Run"), PORT_DESCRIPTORS(11, "Run"),
-        PORT_DESCRIPTORS(12, "Run"), PORT_DESCRIPTORS(13, "Run"),
-        PORT_DESCRIPTORS(14, "Run"), PORT_DESCRIPTORS(15, "Run"),
+        ALL_PORTS("Run", "SR50 Modifier"),
         { 0, 0, 0, 0, NULL },
     };
 
-    // The games with an inventory: L2 is Shift (see UpdateShift).
+    // The games with an inventory (Heretic, Hexen, Strife): L2 is Shift
+    // (see UpdateShift), R3 shows the last message (no SR50 modifier), on
+    // the gamepads of all 16 players.
     static const struct retro_input_descriptor shift_descriptors[] =
     {
-        PORT_DESCRIPTORS(0, "Shift"),
+        ALL_PORTS("Shift", "Show Last Message"),
         { 0, 0, 0, 0, NULL },
     };
 
 #undef DESC
 #undef ADESC
 #undef PORT_DESCRIPTORS
+#undef ALL_PORTS
 
     lr_environ_cb(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, (void *) ports);
     lr_environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS,

@@ -499,7 +499,8 @@ off), a view looking up or down centers again by itself once the
 player has walked for about two seconds since looking (with the look keys,
 Shift + D-pad up/down or the right stick).
 
-Quick Menu > Controls lists L2 as Shift. Keyboard and mouse: the game's own
+Quick Menu > Controls lists L2 as Shift and R3 as Show Last Message, for
+the gamepads of all 16 ports (Port 1 to Port 16 Controls). Keyboard and mouse: the game's own
 bindings (Crispy Heretic's, Hexen's and Strife's defaults: `[` and `]` for
 the inventory, Enter to use the item...), changed in the game's own menus
 or configuration files.
