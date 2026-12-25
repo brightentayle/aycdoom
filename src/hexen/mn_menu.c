@@ -1099,8 +1099,8 @@ static void DrawClassMenu(void)
     // [AYCDoom] Player 1's skin walks in the box of every class, in the
     // same place for all three: its feet where the Mage's walking graphics
     // have theirs, three pixels to the left, in the middle of the box. It
-    // has the class's own colors there (the Fighter's gold, the Cleric's
-    // and the Mage's red), as the class's graphics have.
+    // has the Fighter's gold and the Mage's red, as the class's graphics
+    // have, and the Cleric's maroon (player 15's color).
     {
         boolean flipped;
         patch_t *const skin = R_SkinFrontPatch(0, (MenuTime >> 3) & 3,

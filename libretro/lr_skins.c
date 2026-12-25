@@ -706,11 +706,17 @@ spritedef_t *R_ThingSprites(const mobj_t *thing)
 #if defined(LR_ENGINE_HEXEN)
 byte *R_SkinClassColors(int pclass)
 {
-    // The Fighter's gold; the Cleric's and the Mage's red, as their
-    // graphics have it there: the translation of their player 2
+    // The Fighter's gold; the Mage's red, as its graphics have it there
+    // (the translation of its player 2); the Cleric's maroon (that of
+    // player 15, made by the core: see R_InitTranslationTables)
     if (pclass == PCLASS_FIGHTER)
     {
         return fighter_colors;
+    }
+
+    if (pclass == PCLASS_CLERIC)
+    {
+        return translationtables + (pclass * NUMTRANSLATIONS + 13) * 256;
     }
 
     return translationtables + pclass * NUMTRANSLATIONS * 256;

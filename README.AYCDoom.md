@@ -531,9 +531,10 @@ player's sprites and sounds in these games too, with Skins > Player 1 Skin
 * Hexen's class screen shows player 1's skin walking for all three classes,
   unless the skin is Default, in the same place for all three (where the
   Mage's own graphics stand, three pixels to the left, in the middle of the
-  box), and in the colors the class has there with the Default skin: the
-  Fighter's gold, the Cleric's red mantle and the Mage's red robe (their
-  player 2 colors, which the game's own graphics of that screen have).
+  box): the Fighter in gold and the Mage in a red robe, the colors the
+  class has there with the Default skin (its player 2 colors, which the
+  game's own graphics of that screen have), and the Cleric in maroon,
+  player 15's color.
 * The skin's sounds replace the player's pain, death, gibbing and landing
   ("oof") sounds, and in Hexen and Strife the failed-use sound
   (`dsnoway`).
