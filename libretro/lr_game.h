@@ -67,6 +67,7 @@ typedef struct
 {
     boolean quickturn;              // Double-Tap for 180 Turn
     int quickturn_window;           // Double-Tap Sensitivity, ms
+    boolean sr50;                   // Always Run: SR50
     boolean shorttics;              // Shorttic Turning
     boolean vanilla_savegame_limit;
     boolean vanilla_demo_limit;
@@ -99,12 +100,10 @@ enum
     LP_JUMP       = 1 << 4,
     LP_PREVWEAPON = 1 << 5,
     LP_NEXTWEAPON = 1 << 6,
-    LP_MESSAGE    = 1 << 7,  // show the last message again
     LP_AUTORUN    = 1 << 8,
     LP_AUTOMAP    = 1 << 9,
     LP_TURNLEFT   = 1 << 10, // D-pad left and right
     LP_TURNRIGHT  = 1 << 11,
-    LP_SR50       = 1 << 12, // SR50 modifier: the right stick strafes
 
     // L2 held as Shift, in the games with an inventory (Heretic, Hexen):
     // the inventory and flying (or looking), as player 1's (lr_input.c)
@@ -206,10 +205,10 @@ typedef struct
     void (*StickTurnTap)(int playernum, int *side, int turn,
                          boolean strafing);
 
-    // Show Last Message (R3) for player 1, in a game whose key for it is
-    // taken (Heretic and Hexen: Enter uses the item); NULL: the game's
-    // key_message_refresh (DOOM, Strife).
-    void (*RefreshMessage)(void);
+    // The Turn 180 button (R3) of a player (0: player 1, the console
+    // player): the quick turn of a double tap, to the left, whether
+    // Double-Tap for 180 Turn is on or not (G_Turn180).
+    void (*Turn180)(int playernum);
 } lr_game_t;
 
 extern const lr_game_t lr_game_doom;     // lr_doom.c

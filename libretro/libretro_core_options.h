@@ -906,12 +906,21 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Always Run",
         "Run without holding the Run button. The Run button then walks. "
         "Can also be toggled in game with the Toggle Always Run button "
-        "(Caps Lock on the keyboard). In Heretic, Hexen and Strife, L2 is "
-        "Shift (the inventory and flying) rather than Run: running comes "
-        "from this option and Toggle Always Run (L3).",
+        "(Caps Lock on the keyboard). SR50: running, strafing goes up to "
+        "the top speed (50, as vanilla's Strafe On with a strafe key; "
+        "Hexen: the class's) from the running 40, without holding Strafe "
+        "On, so turning still works; a tic that turns strafes at 40, the "
+        "most vanilla controls can while turning. In Heretic, Hexen and "
+        "Strife, L2 is Shift (the inventory and flying) rather than Run: "
+        "running comes from this option and Toggle Always Run (L3).",
         NULL,
         "input",
-        OPT_DISABLED_ENABLED,
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { "sr50",     "SR50" },
+            { NULL, NULL },
+        },
         "disabled"
     },
     {
@@ -983,7 +992,8 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Pressing Turn Left or Turn Right (the arrow keys by default, the "
         "D-pad) twice quickly, or pushing the right stick sideways twice "
         "quickly, turns the player around, not while strafing. How "
-        "quickly: Double-Tap Sensitivity.",
+        "quickly: Double-Tap Sensitivity. The Turn 180 button (R3) turns "
+        "around the same way whether this is on or not.",
         NULL,
         "input",
         OPT_OFF_ON,

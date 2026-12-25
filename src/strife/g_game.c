@@ -490,6 +490,10 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     int		forward;
     int		side;
     player_t *const player = &players[consoleplayer]; // [crispy]
+    boolean turnleft, turnright; // [AYCDoom]
+#ifdef __LIBRETRO__
+    int quickstep; // [AYCDoom]
+#endif
     static char playermessage[48]; // [crispy]
     static unsigned int mbmlookctrl = 0; // [crispy]
     static unsigned int kbdlookctrl = 0; // [crispy]
@@ -593,14 +597,29 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     if (player->health <= 15)
         speed = 0;
     
+    // [AYCDoom] the turn keys (the D-pad too, lr_input.c), which a quick
+    // turn under way leaves out
+    turnleft = gamekeydown[key_left] || mousebuttons[mousebturnleft];
+    turnright = gamekeydown[key_right] || mousebuttons[mousebturnright];
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] a quick turn under way: no other key or stick turning
+    quickstep = LR_QuickTurnStep(consoleplayer);
+
+    if (quickstep)
+    {
+        angle += quickstep;
+        turnleft = turnright = false;
+        joyxmove = 0;
+    }
+#endif
+
     // use two stage accelerative turning
     // on the keyboard and joystick
     if (joyxmove < 0
         || joyxmove > 0  
-        || gamekeydown[key_right]
-        || gamekeydown[key_left]
-        || mousebuttons[mousebturnright]
-        || mousebuttons[mousebturnleft])
+        || turnright
+        || turnleft)
         turnheld += ticdup; 
     else 
         turnheld = 0; 
@@ -661,12 +680,12 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     { 
         if (!cmd->angleturn)
         {
-            if (gamekeydown[key_right] || mousebuttons[mousebturnright])
+            if (turnright)
             {
                 // fprintf(stderr, "strafe right\n");
                 side += sidemove[speed];
             }
-            if (gamekeydown[key_left] || mousebuttons[mousebturnleft])
+            if (turnleft)
             {
                 //	fprintf(stderr, "strafe left\n");
                 side -= sidemove[speed];
@@ -688,9 +707,9 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     } 
     else 
     { 
-        if (gamekeydown[key_right] || mousebuttons[mousebturnright])
+        if (turnright)
             angle -= angleturn[tspeed];
-        if (gamekeydown[key_left] || mousebuttons[mousebturnleft])
+        if (turnleft)
             angle += angleturn[tspeed];
         if (use_analog && joyxmove)
         {
@@ -946,6 +965,12 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
 
     mousex = mousey = 0;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Always Run on SR50, in a tic that does not turn
+    side = LR_SR50Side(side, sidemove[1], MAXPLMOVE, speed,
+                       cmd->angleturn != 0);
+#endif
+
     if (forward > MAXPLMOVE) 
         forward = MAXPLMOVE; 
     else if (forward < -MAXPLMOVE) 
@@ -1086,6 +1111,7 @@ void G_BuildLocalTiccmd(ticcmd_t *cmd, int maketic, int playernum)
     int angle = 0;
     int forward = 0;
     int side = 0;
+    int quickstep;
     fixed_t value;
 
     memset(cmd, 0, sizeof(*cmd));
@@ -1132,11 +1158,6 @@ void G_BuildLocalTiccmd(ticcmd_t *cmd, int maketic, int playernum)
     }
 
     // Show Last Message (R3).
-    if (pressed & LP_MESSAGE)
-    {
-        D_SplitRefreshMessage(playernum);
-    }
-
     strafe = (pad->held & LP_STRAFE) != 0;
     speed = autorun[playernum];
     turnleft = (pad->held & LP_TURNLEFT) != 0;
@@ -1152,6 +1173,16 @@ void G_BuildLocalTiccmd(ticcmd_t *cmd, int maketic, int playernum)
     if (player->health <= 15)
     {
         speed = 0;
+    }
+
+    // A quick turn under way: no other D-pad or stick turning.
+    quickstep = LR_QuickTurnStep(playernum);
+
+    if (quickstep)
+    {
+        angle += quickstep;
+        turnleft = turnright = false;
+        pad->turn = 0;
     }
 
     // The D-pad turns as player 1's turn keys do: slowly at first.
@@ -1332,6 +1363,10 @@ void G_BuildLocalTiccmd(ticcmd_t *cmd, int maketic, int playernum)
         cmd->buttons |= G_NextWeaponFor(player, direction) << BT_WEAPONSHIFT;
     }
 
+    // Always Run on SR50, in a tic that does not turn.
+    side = LR_SR50Side(side, sidemove[1], MAXPLMOVE, speed,
+                       angle != 0);
+
     forward = BETWEEN(-MAXPLMOVE, MAXPLMOVE, forward);
     side = BETWEEN(-MAXPLMOVE, MAXPLMOVE, side);
 
@@ -1419,6 +1454,10 @@ boolean G_DemoRecording(void)
 void G_DoLoadLevel (void) 
 { 
     int             i; 
+
+#ifdef __LIBRETRO__
+    LR_ClearQuickTurns(); // [AYCDoom] no quick turn under way
+#endif
 
     // haleyjd 10/03/10: [STRIFE] This is not done here.
     //skyflatnum = R_FlatNumForName(DEH_String(SKYFLATNAME));
@@ -1678,6 +1717,16 @@ boolean G_Responder (event_t* ev)
         }
         else if (ev->data1 <NUMKEYS) 
         {
+#ifdef __LIBRETRO__
+            // [AYCDoom] quick turn taps (the D-pad too, lr_input.c)
+            if (ev->data1 < NUMKEYS && !gamekeydown[ev->data1]
+             && (ev->data1 == key_left || ev->data1 == key_right))
+            {
+                LR_TurnTap(consoleplayer, ev->data1 == key_left ? 1 : -1,
+                           gamekeydown[key_strafe] || mousebuttons[mousebstrafe]
+                           || (joybstrafe >= 0 && joybuttons[joybstrafe]));
+            }
+#endif
             gamekeydown[ev->data1] = true; 
         }
 
@@ -1695,6 +1744,19 @@ boolean G_Responder (event_t* ev)
         return true;    // eat events 
 
     case ev_joystick: 
+#ifdef __LIBRETRO__
+        // [AYCDoom] the turning stick pushed sideways twice: a quick turn
+        // (it strafes with Strafe On held)
+        {
+            static int stickside;
+            const unsigned int b = (unsigned int) ev->data1;
+
+            LR_StickTurnTap(consoleplayer, &stickside, ev->data2,
+                            gamekeydown[key_strafe]
+                            || mousebuttons[mousebstrafe]
+                            || (joybstrafe >= 0 && (b & (1u << joybstrafe))));
+        }
+#endif
         SetJoyButtons(ev->data1);
         joyxmove = ev->data2; 
         joyymove = ev->data3; 

@@ -213,6 +213,10 @@ static void ApplyOptions(const lr_game_options_t *o)
 {
     int i;
 
+    quickturn_enabled = o->quickturn;
+    quickturn_window = o->quickturn_window;
+    always_run_sr50 = o->sr50;
+
     vanilla_savegame_limit = o->vanilla_savegame_limit;
     vanilla_demo_limit = o->vanilla_demo_limit;
 
@@ -279,7 +283,7 @@ const lr_game_t lr_game_strife =
 
     MenuActiveNow,
     LocalPlayers,
-    NULL,               // no quick turn
-    NULL,
-    NULL,               // key_message_refresh
+    LR_TurnTap,         // the quick turn (lr_turn.c)
+    LR_StickTurnTap,
+    LR_Turn180,
 };

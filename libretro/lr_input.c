@@ -684,7 +684,6 @@ enum
     VB_JUMP       = 8,
     VB_TURNLEFT   = 9,  // D-pad left and right, which turn as the turn
     VB_TURNRIGHT  = 10, // keys do
-    VB_SR50       = 11, // R3 held: SR50 modifier
 
     // L2 held as Shift, in the games with an inventory (see UpdateShift)
     VB_INVLEFT    = 12, // D-pad left
@@ -997,43 +996,14 @@ static int AxisToFixed(int value)
 
 #define DIRECTION_DEADZONE (50 * 32768 / 100)
 
-// R3: held, the SR50 modifier (the right stick slides a mouse that
-// strafes, see G_BuildTiccmd); pressed and let go without the right stick
-// tilted, Show Last Message.
-#define R3_STICK_THRESHOLD (25 * 32768 / 100)
-
-static boolean r3_tap;
-
-static void UpdateR3(void)
+// R3: Turn 180, the quick turn of a double tap (G_Turn180), whether
+// Double-Tap for 180 Turn is on or not.
+static void UpdateTurn180(void)
 {
-    if (menuactive)
+    if (!menuactive && PadJustPressed(RETRO_DEVICE_ID_JOYPAD_R3)
+     && lr_game->Turn180 != NULL)
     {
-        r3_tap = false;
-    }
-    else if (PadPressed(RETRO_DEVICE_ID_JOYPAD_R3))
-    {
-        if (PadJustPressed(RETRO_DEVICE_ID_JOYPAD_R3))
-        {
-            r3_tap = true;
-        }
-
-        if (abs(pad.rx) > R3_STICK_THRESHOLD)
-        {
-            r3_tap = false;
-        }
-    }
-    else if (r3_tap)
-    {
-        r3_tap = false;
-
-        if (lr_game->RefreshMessage != NULL)
-        {
-            lr_game->RefreshMessage();
-        }
-        else
-        {
-            TapKey(key_message_refresh);
-        }
+        lr_game->Turn180(0);
     }
 }
 
@@ -1090,7 +1060,6 @@ static void PostGamepadEvent(void)
         if (PadPressed(RETRO_DEVICE_ID_JOYPAD_A))  vbuttons |= 1u << VB_NEXTWEAPON;
         if (dpad & JOY_DIR_LEFT)  vbuttons |= 1u << VB_TURNLEFT;
         if (dpad & JOY_DIR_RIGHT) vbuttons |= 1u << VB_TURNRIGHT;
-        if (PadPressed(RETRO_DEVICE_ID_JOYPAD_R3)) vbuttons |= 1u << VB_SR50;
 
         // Shift (the games with an inventory).
         if (PadShifted(RETRO_DEVICE_ID_JOYPAD_LEFT))  vbuttons |= 1u << VB_INVLEFT;
@@ -1133,9 +1102,6 @@ typedef struct
     // the menu has seen them, as player 1's.
     unsigned int latched_vbuttons;
 
-    // R3 pressed, not yet with the right stick tilted (see UpdateR3).
-    boolean r3_tap;
-
     // The turning stick pressed sideways (G_StickTurnTap).
     int stickside;
 
@@ -1175,8 +1141,7 @@ static void ResetLocalPort(int player)
 // with it held, D-pad left and right move through the inventory, R2 uses
 // the item, D-pad up and down fly up and down (or look up and down), L3
 // stops flying (or centers the view); without it, D-pad left and right
-// turn, R2 fires, L3 toggles always run. R3 tapped: Show Last Message (as
-// player 1's, Strife's alone).
+// turn, R2 fires, L3 toggles always run. R3 as in DOOM: Turn 180.
 static void UpdateLocalShiftedPad(int player, uint32_t buttons,
                                   uint32_t pressed)
 {
@@ -1214,7 +1179,7 @@ static void UpdateLocalShiftedPad(int player, uint32_t buttons,
     if (SHIFTED(L3))            held |= LP_FLYCENTER;
 
     // D-pad left and right, or the right stick pushed sideways, twice: a
-    // quick turn (not while strafing).
+    // quick turn (not while strafing); R3: Turn 180, whatever the option.
     if (lr_game->TurnTap != NULL)
     {
         if (PRESSED_PLAIN(LEFT))   lr_game->TurnTap(player, 1, HELD(B));
@@ -1225,6 +1190,10 @@ static void UpdateLocalShiftedPad(int player, uint32_t buttons,
         lr_game->StickTurnTap(player, &lport->stickside,
                               AxisToFixed(lpad->rx), HELD(B));
     }
+    if (PRESSED(R3) && lr_game->Turn180 != NULL)
+    {
+        lr_game->Turn180(player);
+    }
 
     // Quick Save and Quick Load are the game's, whoever presses them.
     if (PRESSED(L))      TapKey(key_menu_qsave);
@@ -1234,25 +1203,6 @@ static void UpdateLocalShiftedPad(int player, uint32_t buttons,
     if (PLAIN(DOWN))  dpad_y += FRACUNIT;
     if (PLAIN(LEFT))  held |= LP_TURNLEFT;   // as the turn keys
     if (PLAIN(RIGHT)) held |= LP_TURNRIGHT;
-
-    // R3 tapped without the right stick: Show Last Message (UpdateR3).
-    if (HELD(R3))
-    {
-        if (PRESSED(R3))
-        {
-            lport->r3_tap = true;
-        }
-
-        if (abs(lpad->rx) > R3_STICK_THRESHOLD)
-        {
-            lport->r3_tap = false;
-        }
-    }
-    else if (lport->r3_tap)
-    {
-        lport->r3_tap = false;
-        lp->pressed |= LP_MESSAGE;
-    }
 
 #undef HELD
 #undef PRESSED
@@ -1312,13 +1262,11 @@ static void UpdateLocalPad(int player)
         if (PRESSED(B)) lport->latched_vbuttons |= 1u << VB_FIRE;
         if (PRESSED(Y)) lport->latched_vbuttons |= 1u << VB_USE;
 
-        lport->r3_tap = false;
         ClearLocalPad(player);
         return;
     }
 
-    // The games with an inventory: L2 is Shift (not Run), R3 no SR50, as
-    // for player 1.
+    // The games with an inventory: L2 is Shift (not Run), as for player 1.
     if (lr_game->inventory)
     {
         UpdateLocalShiftedPad(player, buttons, pressed);
@@ -1340,7 +1288,7 @@ static void UpdateLocalPad(int player)
     if (PRESSED(SELECT)) lp->pressed |= LP_AUTOMAP;
 
     // D-pad left and right, or the right stick pushed sideways, twice: a
-    // quick turn (not while strafing: B, or R3 for the stick).
+    // quick turn (not while strafing); R3: Turn 180, whatever the option.
     if (lr_game->TurnTap != NULL)
     {
         if (PRESSED(LEFT))   lr_game->TurnTap(player, 1, HELD(B));
@@ -1349,29 +1297,11 @@ static void UpdateLocalPad(int player)
     if (lr_game->StickTurnTap != NULL)
     {
         lr_game->StickTurnTap(player, &lport->stickside,
-                              AxisToFixed(lpad->rx), HELD(B) || HELD(R3));
+                              AxisToFixed(lpad->rx), HELD(B));
     }
-
-    // R3: held, the SR50 modifier; a tap without the right stick, Show
-    // Last Message (as player 1's, UpdateR3).
-    if (HELD(R3))
+    if (PRESSED(R3) && lr_game->Turn180 != NULL)
     {
-        held |= LP_SR50;
-
-        if (PRESSED(R3))
-        {
-            lport->r3_tap = true;
-        }
-
-        if (abs(lpad->rx) > R3_STICK_THRESHOLD)
-        {
-            lport->r3_tap = false;
-        }
-    }
-    else if (lport->r3_tap)
-    {
-        lport->r3_tap = false;
-        lp->pressed |= LP_MESSAGE;
+        lr_game->Turn180(player);
     }
 
     // Quick Save and Quick Load are the game's, whoever presses them.
@@ -1501,7 +1431,6 @@ static void SetJoystickBindings(void)
     joybstraferight = -1;
     joybturnleft = VB_TURNLEFT;
     joybturnright = VB_TURNRIGHT;
-    joybsr50 = VB_SR50;
     joybinvleft = VB_INVLEFT;
     joybinvright = VB_INVRIGHT;
     joybuseartifact = VB_USEARTIFACT;
@@ -1714,7 +1643,7 @@ void LR_InputRegisterControls(void)
 #define ADESC(port, index, axis, text) \
     { port, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_ ## index, \
       RETRO_DEVICE_ID_ANALOG_ ## axis, text }
-#define PORT_DESCRIPTORS(port, l2, r3) \
+#define PORT_DESCRIPTORS(port, l2) \
         DESC(port, UP,     "Move Forward"), \
         DESC(port, DOWN,   "Move Backward"), \
         DESC(port, LEFT,   "Turn Left"), \
@@ -1730,34 +1659,33 @@ void LR_InputRegisterControls(void)
         DESC(port, L2,     l2), \
         DESC(port, R2,     "Fire"), \
         DESC(port, L3,     "Toggle Always Run"), \
-        DESC(port, R3,     r3), \
+        DESC(port, R3,     "Turn 180"), \
         ADESC(port, LEFT,  X, "Strafe Left / Right"), \
         ADESC(port, LEFT,  Y, "Move Forward / Backward"), \
         ADESC(port, RIGHT, X, "Turn Left / Right"), \
         ADESC(port, RIGHT, Y, "Look Up / Down")
 
-#define ALL_PORTS(l2, r3) \
-        PORT_DESCRIPTORS(0, l2, r3),  PORT_DESCRIPTORS(1, l2, r3), \
-        PORT_DESCRIPTORS(2, l2, r3),  PORT_DESCRIPTORS(3, l2, r3), \
-        PORT_DESCRIPTORS(4, l2, r3),  PORT_DESCRIPTORS(5, l2, r3), \
-        PORT_DESCRIPTORS(6, l2, r3),  PORT_DESCRIPTORS(7, l2, r3), \
-        PORT_DESCRIPTORS(8, l2, r3),  PORT_DESCRIPTORS(9, l2, r3), \
-        PORT_DESCRIPTORS(10, l2, r3), PORT_DESCRIPTORS(11, l2, r3), \
-        PORT_DESCRIPTORS(12, l2, r3), PORT_DESCRIPTORS(13, l2, r3), \
-        PORT_DESCRIPTORS(14, l2, r3), PORT_DESCRIPTORS(15, l2, r3)
+#define ALL_PORTS(l2) \
+        PORT_DESCRIPTORS(0, l2),  PORT_DESCRIPTORS(1, l2), \
+        PORT_DESCRIPTORS(2, l2),  PORT_DESCRIPTORS(3, l2), \
+        PORT_DESCRIPTORS(4, l2),  PORT_DESCRIPTORS(5, l2), \
+        PORT_DESCRIPTORS(6, l2),  PORT_DESCRIPTORS(7, l2), \
+        PORT_DESCRIPTORS(8, l2),  PORT_DESCRIPTORS(9, l2), \
+        PORT_DESCRIPTORS(10, l2), PORT_DESCRIPTORS(11, l2), \
+        PORT_DESCRIPTORS(12, l2), PORT_DESCRIPTORS(13, l2), \
+        PORT_DESCRIPTORS(14, l2), PORT_DESCRIPTORS(15, l2)
 
     static const struct retro_input_descriptor descriptors[] =
     {
-        ALL_PORTS("Run", "SR50 Modifier"),
+        ALL_PORTS("Run"),
         { 0, 0, 0, 0, NULL },
     };
 
     // The games with an inventory (Heretic, Hexen, Strife): L2 is Shift
-    // (see UpdateShift), R3 shows the last message (no SR50 modifier), on
-    // the gamepads of all 16 players.
+    // (see UpdateShift), on the gamepads of all 16 players.
     static const struct retro_input_descriptor shift_descriptors[] =
     {
-        ALL_PORTS("Shift", "Show Last Message"),
+        ALL_PORTS("Shift"),
         { 0, 0, 0, 0, NULL },
     };
 
@@ -1789,7 +1717,7 @@ void LR_InputPoll(void)
         UpdateShift();
         LatchPadButtons();
         UpdatePadKeys(!menuactive);
-        UpdateR3();
+        UpdateTurn180();
         pad_prev_buttons = pad.buttons;
     }
 

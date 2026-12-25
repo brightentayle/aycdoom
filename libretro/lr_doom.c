@@ -39,6 +39,7 @@ static void ApplyOptions(const lr_game_options_t *o)
 
     quickturn_enabled = o->quickturn;
     quickturn_window = o->quickturn_window;
+    always_run_sr50 = o->sr50;
     shorttics_turning = o->shorttics;
 
     vanilla_savegame_limit = o->vanilla_savegame_limit;
@@ -119,5 +120,5 @@ const lr_game_t lr_game_doom =
     LocalPlayers,
     G_TurnTap,
     G_StickTurnTap,
-    NULL,               // key_message_refresh
+    G_Turn180,
 };

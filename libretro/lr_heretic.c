@@ -211,6 +211,10 @@ static void ApplyOptions(const lr_game_options_t *o)
 {
     int i;
 
+    quickturn_enabled = o->quickturn;
+    quickturn_window = o->quickturn_window;
+    always_run_sr50 = o->sr50;
+
     vanilla_savegame_limit = o->vanilla_savegame_limit;
     vanilla_demo_limit = o->vanilla_demo_limit;
 
@@ -249,16 +253,6 @@ static int LocalPlayers(void)
     return localplayers;
 }
 
-// Show Last Message (R3) for player 1: their last message again (Enter,
-// the key of Show Last Message elsewhere, uses the item here).
-static void RefreshMessage(void)
-{
-    if (gamestate == GS_LEVEL)
-    {
-        D_SplitRefreshMessage(consoleplayer);
-    }
-}
-
 const lr_game_t lr_game_heretic =
 {
     "heretic",
@@ -290,7 +284,7 @@ const lr_game_t lr_game_heretic =
 
     MenuActiveNow,
     LocalPlayers,
-    NULL,               // no quick turn
-    NULL,
-    RefreshMessage,
+    LR_TurnTap,         // the quick turn (lr_turn.c)
+    LR_StickTurnTap,
+    LR_Turn180,
 };

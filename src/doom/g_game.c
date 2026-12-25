@@ -449,12 +449,47 @@ static int QuickTurnStep (int playernum)
     return 0;
 }
 
-// [AYCDoom] SR50 modifier held: the right stick slides a mouse that
-// strafes, as vanilla Doom's mouse strafing (the strafe button held) does,
-// which adds to the strafing of the keys and stick up to MAXPLMOVE.
-static int SR50Side (fixed_t stick)
+// [AYCDoom] The Turn 180 button (R3) of a player (0: player 1): the quick
+// turn of a double tap, to the left, whether "Double-Tap for 180 Turn" is
+// on or not, and while strafing too.
+void G_Turn180 (int playernum)
 {
-    return FixedMul(MAXPLMOVE, BETWEEN(-FRACUNIT, FRACUNIT, stick));
+    if (playernum == 0)
+    {
+        playernum = consoleplayer;
+    }
+
+    if (playernum < 0 || playernum >= MAXPLAYERS
+     || gamestate != GS_LEVEL || menuactive || demoplayback
+     || players[playernum].mo == NULL)
+    {
+        return;
+    }
+
+    if (quickturn[playernum] == 0)
+    {
+        quickturn[playernum] = QUICKTURN_TICS;
+    }
+
+    lasttap_dir[playernum] = 0;
+}
+
+// [AYCDoom] Always Run on SR50 ("Always Run" core option): running, the
+// strafing of a tic that does not turn goes up to MAXPLMOVE (50) from the
+// running sidemove (40), as vanilla's Strafe On with a strafe key does
+// (SR50). A tic that turns keeps the running sidemove: vanilla's Strafe On
+// turns no key, mouse or joystick, so no vanilla control turns and strafes
+// past 40 in the same tic.
+boolean always_run_sr50 = false;
+
+static int SR50Side (int side, boolean running, boolean turning)
+{
+    if (!always_run_sr50 || !running || turning)
+    {
+        return side;
+    }
+
+    return side * MAXPLMOVE / sidemove[1];
 }
 #endif
 static int      lookheld;		// [crispy] for accelerative looking
@@ -721,7 +756,6 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     boolean	turnleft, turnright; // [AYCDoom] keys, mouse buttons, D-pad
     boolean	padpans;
     int		quickstep;
-    int		sr50side = 0;
 #endif
     int		forward;
     int		side;
@@ -772,14 +806,6 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     {
         angle += quickstep;
         turnleft = turnright = false;
-        joyxmove = 0;
-    }
-
-    // the SR50 modifier: the right stick strafes as a mouse would, and does
-    // not turn
-    if (joybsr50 >= 0 && joybuttons[joybsr50])
-    {
-        sr50side = SR50Side(joyxmove);
         joyxmove = 0;
     }
 #endif
@@ -1219,10 +1245,6 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     if (strafe && !cmd->angleturn)
 	side += CarryMouseSide(CalcMouseSide(mousex));
 
-#ifdef __LIBRETRO__
-    side += sr50side;
-#endif
-
     mousex_angleturn = cmd->angleturn;
 
     if (mousex_angleturn == 0)
@@ -1241,6 +1263,11 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     }
 
     mousex = mousey = 0;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Always Run on SR50, in a tic that does not turn
+    side = SR50Side(side, speed, cmd->angleturn != 0);
+#endif
 	 
     if (forward > MAXPLMOVE) 
 	forward = MAXPLMOVE; 
@@ -1385,11 +1412,6 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
         D_SplitToggleAutomap(playernum);
     }
 
-    if (pressed & LP_MESSAGE)
-    {
-        D_SplitRefreshMessage(playernum);
-    }
-
     strafe = (pad->held & LP_STRAFE) != 0;
     speed = autorun[playernum] ^ ((pad->held & LP_RUN) != 0);
 
@@ -1421,14 +1443,6 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
     {
         angle += quickstep;
         turnleft = turnright = false;
-        pad->turn = 0;
-    }
-
-    // The SR50 modifier: the right stick strafes as a mouse would, and does
-    // not turn.
-    if (pad->held & LP_SR50)
-    {
-        side += SR50Side(pad->turn);
         pad->turn = 0;
     }
 
@@ -1556,6 +1570,9 @@ void G_BuildLocalTiccmd (ticcmd_t *cmd, int maketic, int playernum)
         cmd->buttons |= BT_CHANGE;
         cmd->buttons |= G_NextWeaponFor(player, direction) << BT_WEAPONSHIFT;
     }
+
+    // Always Run on SR50, in a tic that does not turn.
+    side = SR50Side(side, speed, angle != 0);
 
     forward = BETWEEN(-MAXPLMOVE, MAXPLMOVE, forward);
     side = BETWEEN(-MAXPLMOVE, MAXPLMOVE, side);
@@ -2086,7 +2103,7 @@ boolean G_Responder (event_t* ev)
       case ev_joystick: 
 #ifdef __LIBRETRO__
         // [AYCDoom] the turning stick pushed sideways twice: a quick turn
-        // (it strafes with Strafe On or the SR50 modifier held)
+        // (it strafes with Strafe On held)
         {
             static int stickside;
             const unsigned int b = (unsigned int) ev->data1;
@@ -2094,8 +2111,7 @@ boolean G_Responder (event_t* ev)
             G_StickTurnTap(consoleplayer, &stickside, ev->data2,
                            gamekeydown[key_strafe]
                            || mousebuttons[mousebstrafe]
-                           || (joybstrafe >= 0 && (b & (1u << joybstrafe)))
-                           || (joybsr50 >= 0 && (b & (1u << joybsr50))));
+                           || (joybstrafe >= 0 && (b & (1u << joybstrafe))));
         }
 #endif
         SetJoyButtons(ev->data1);

@@ -901,30 +901,6 @@ void D_SplitRefreshMessage(int playernum)
         split_messagetics[playernum] = HU_MSGTIMEOUT;
     }
 }
-#else
-// Heretic's and Hexen's: the player's own message, which stays after it
-// is gone (messageTics), shows again for a message's time.
-void D_SplitRefreshMessage(int playernum)
-{
-    player_t *p;
-
-    if (playernum < 0 || playernum >= MAXPLAYERS)
-    {
-        return;
-    }
-
-    p = &players[playernum];
-
-#if defined(LR_ENGINE_HEXEN)
-    if (p->message[0] != '\0')
-#else
-    if (p->message != NULL)
-#endif
-    {
-        p->messageTics = MESSAGETICS;
-        BorderTopRefresh = true;
-    }
-}
 #endif
 
 boolean D_SplitMessageShown(int playernum)

@@ -363,7 +363,7 @@ typedef struct
 
     // Input settings
     int keyboard_mouse;
-    int always_run;
+    int always_run;         // 0: off, 1: on, 2: SR50
     lr_menu_layout_t menu_layout;
     boolean black_borders;
     boolean fix_intermission_delay;
@@ -585,7 +585,8 @@ static void ReadCoreOptions(core_options_t *o)
 
     // Input
     o->keyboard_mouse = OptionEnabled("aycdoom_kbm");
-    o->always_run = OptionEnabled("aycdoom_always_run");
+    o->always_run = !strcmp(OptionValue("aycdoom_always_run"), "sr50") ? 2
+                  : OptionEnabled("aycdoom_always_run") ? 1 : 0;
     o->run_centers_view = OptionEnabled("aycdoom_run_centers_view");
     o->arrow_turn_speed = BETWEEN(0, 20, OptionInt("aycdoom_arrow_turn_speed"));
     o->arrow_turn_speed_run = BETWEEN(0, 20, OptionInt("aycdoom_arrow_turn_speed_run"));
@@ -687,6 +688,7 @@ static void ApplyGameOptions(const core_options_t *o)
     memset(&g, 0, sizeof(g));
     g.quickturn = o->quickturn;
     g.quickturn_window = o->quickturn_window;
+    g.sr50 = o->always_run == 2;
     g.shorttics = o->shorttics;
     g.vanilla_savegame_limit = o->vanilla_savegame_limit;
     g.vanilla_demo_limit = o->vanilla_demo_limit;
@@ -1380,6 +1382,8 @@ static const struct
     { "aycdoom_pad_turn_speed",         IN_ALL },
     { "aycdoom_pad_look_speed",         IN_ALL },
     { "aycdoom_pad_invert_look",        IN_ALL },
+    { "aycdoom_quickturn",              IN_ALL },
+    { "aycdoom_quickturn_window",       IN_ALL },
     { "aycdoom_mouse_vertical",         IN_ALL },
     { "aycdoom_mouse_dclick_use",       IN_ALL },
     { "aycdoom_mouse_accel",            IN_ALL },

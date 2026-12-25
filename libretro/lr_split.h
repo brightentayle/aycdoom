@@ -173,6 +173,27 @@ void G_SetLocalPlayers(int players, int gamemode);
 // Builds the ticcmd of a local player after player 1 from its gamepad.
 void G_BuildLocalTiccmd(ticcmd_t *cmd, int maketic, int player);
 
+// lr_turn.c: DOOM's turning and strafing (src/doom/g_game.c). The quick
+// turn ("Double-Tap for 180 Turn", Double-Tap Sensitivity): a turn key or
+// D-pad press (dir 1: left, -1: right), or the turning stick of a player
+// at turn (-FRACUNIT left to FRACUNIT right; *side: which way it is
+// pressed), strafing: it strafes instead; the Turn 180 button (R3) of a
+// player (0: player 1), whatever the option; this tic's part of a quick
+// turn under way, in angleturn units; no quick turns (a new level).
+// Always Run on SR50: a tic's strafing (side), running or not, turning or
+// not, up to maxmove from the running sidemove runside.
+extern boolean quickturn_enabled;
+extern int quickturn_window;
+extern boolean always_run_sr50;
+
+void LR_TurnTap(int playernum, int dir, boolean strafing);
+void LR_StickTurnTap(int playernum, int *side, int turn, boolean strafing);
+void LR_Turn180(int playernum);
+int LR_QuickTurnStep(int playernum);
+void LR_ClearQuickTurns(void);
+int LR_SR50Side(int side, int runside, int maxmove, boolean running,
+                boolean turning);
+
 #if defined(LR_ENGINE_HEXEN)
 // Sets up the players of a loaded game: those of the savegame (sv_save.c).
 void G_SetLocalPlayersFromSave(void);
@@ -242,9 +263,10 @@ void D_SplitLeave(void);
 void D_SplitStart(void);
 void D_SplitTicker(void);
 
-// A player's last message shows again (Show Last Message: R3, Enter in
-// Strife).
+#if defined(LR_ENGINE_STRIFE)
+// A player's last message shows again (Show Last Message: Enter).
 void D_SplitRefreshMessage(int playernum);
+#endif
 
 // Short messages, as DOOM's (d_split.c), with five players or more on the
 // split screen: none for pickups (P_TouchSpecialThing gives the player

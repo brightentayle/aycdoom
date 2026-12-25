@@ -319,7 +319,7 @@ keyboard and mouse off, should they get in the way; only player 1 reads them.
 | L2 | LT / L2 | Run (while held) |
 | R2 | RT / R2 | Fire; with the automap open: follow mode on/off |
 | L3 | Left stick click | Toggle always run |
-| R3 | Right stick click | SR50 Modifier (while held, see below); pressed alone: show last message (Enter) |
+| R3 | Right stick click | Turn 180 (see below) |
 | Select | View / Share | Automap; in Setup: back |
 | Start | Menu / Options | Game menu; in the menu: close it, back to the game or the demo |
 
@@ -347,14 +347,26 @@ Jumping and free look are off by default, as in Crispy Doom: turn on the
 core options Vanilla-Breaking > "Allow Jumping" and Input > "Allow Free
 Look".
 
-**SR50 Modifier** (R3): while it is held, the right stick no longer turns;
-it slides a mouse sideways instead, as if the strafe button were held with
-the mouse moving that way, further the more the stick is tilted. In Doom the
-keys and the mouse add up when both strafe, up to the game's limit, so with
-the left stick pushed forward and to one side (SR40: forward and strafe) and
-R3 held with the right stick tilted the same way, the player moves at SR50,
-the fastest straferunning of the original game. Pressed and let go without
-tilting the right stick, R3 shows the last message again.
+**Turn 180** (R3): turns the player around to the left, in the same four
+tics as a double tap does (see Double-Tap for 180 Turn below), whether
+Double-Tap for 180 Turn is on or off, and while strafing too. Show Last
+Message (Enter) is on the keyboard alone.
+
+**SR50**: with Input > Always Run on **SR50**, a running player strafes at
+the game's top speed, 50, up from the running 40 (the left stick pushed all
+the way to one side, the strafe keys, Strafe On with the D-pad), without
+holding Strafe On. With the left stick pushed forward and to one side, the
+player moves at SR50, the fastest straferunning of the original game, and
+can still turn. A tic in which the player turns (the right stick, the
+D-pad, the turn keys, the mouse, a quick turn) strafes at 40: in the
+original game, strafing past 40 takes Strafe On, which makes the turn keys,
+the mouse and the joystick strafe instead of turning, so no vanilla control
+turns and strafes past 40 in the same tic. The demo format would hold
+both, and a vanilla engine plays such tics back in sync, but no player
+could have made them; with this rule, every tic is one that vanilla
+controls could make. Walking (the Run button held, or Toggle Always Run
+off) strafes at the walking speed, as before. Always Run on ON runs as
+always, strafing at 40.
 
 Quick save first opens Save Game to pick a slot (B on a slot saves at once),
 then saves there straight away; quick load loads that slot (or first opens
@@ -377,8 +389,8 @@ starts ("Detect" does not, as the core polls the keyboard rather than
 registering a keyboard callback).
 
 The keys that gamepad buttons press (Quick Save, Quick Load, Run, Toggle
-Always Run, Show Last Message) are shared with the keyboard: holding Run on
-both and letting go of one keeps running.
+Always Run) are shared with the keyboard: holding Run on both and letting
+go of one keeps running.
 
 While the automap is open (its overlay mode too), whatever is bound to
 Previous Weapon and Next Weapon (gamepad X and A, the mouse wheel, keys if
@@ -401,7 +413,8 @@ them twice quickly turns the player around (180 degrees, that way) in a few
 tics; not while strafing (Strafe On held). So does pushing the right stick
 sideways twice quickly (each push past halfway, with the stick back under
 halfway in between; halfway of its range outside the dead zone), for every
-player; not with Strafe On or the SR50 modifier held, which make it strafe.
+player; not with Strafe On held, which makes it strafe. The Turn 180 button
+(R3) turns the player around the same way whatever this option.
 Input > **Double-Tap Sensitivity** sets how quickly: the second press or
 push must come within 100, 150, 200 (the default), 250 or 300 ms of the
 first, for the keys, the D-pad and the stick alike. A longer time catches
@@ -477,7 +490,6 @@ The gamepad works as in DOOM's table above, with these differences:
 | L3 | Toggle always run (running comes from it and from Input > Always Run) |
 | D-Pad left/right | Turn (as the arrow keys do, at the game's speed) |
 | Y | Jump in Hexen and Strife; nothing in Heretic |
-| R3 | Show the last message again (a local player's own); no SR50 modifier |
 
 While **Shift** (L2) is held:
 
@@ -499,8 +511,16 @@ off), a view looking up or down centers again by itself once the
 player has walked for about two seconds since looking (with the look keys,
 Shift + D-pad up/down or the right stick).
 
-Quick Menu > Controls lists L2 as Shift and R3 as Show Last Message, for
-the gamepads of all 16 ports (Port 1 to Port 16 Controls). Keyboard and mouse: the game's own
+R3 is Turn 180, Double-Tap for 180 Turn and Double-Tap Sensitivity work,
+and Input > Always Run on SR50 strafes as in DOOM (a tic that turns
+strafes at the running speed): Heretic and Strife at 50 from 40; Hexen up
+to each class's top speed, the Fighter at 60 from 59, the Cleric at 50
+from 40, the Mage at 45 from 37. These games have no Show Last Message on
+the gamepad, and in Heretic and Hexen none on the keyboard either (Enter
+uses the item).
+
+Quick Menu > Controls lists L2 as Shift, for the gamepads of all 16 ports
+(Port 1 to Port 16 Controls). Keyboard and mouse: the game's own
 bindings (Crispy Heretic's, Hexen's and Strife's defaults: `[` and `]` for
 the inventory, Enter to use the item...), changed in the game's own menus
 or configuration files.
@@ -591,7 +611,8 @@ Ratio Correction, Framerate Limit, Gamma Correction and the accessibility
 options that the game has (see Visuals: accessibility), the Audio options
 Sound Effects, Music and Sample Rate (and Pitch-Shifted Sounds in Heretic
 and Hexen), the Input options for the keyboard, mouse and gamepad sticks,
-Always Run (and Run Centers View in Strife), the Skins of the players
+Always Run (and Run Centers View in Strife), Double-Tap for 180 Turn and
+Double-Tap Sensitivity, the Skins of the players
 (players 1 to 16), Multiplayer > 2P
 Screen Layout (and Keep Keys on Death and Keep Weapons on Death in Heretic)
 and Vanilla Savegame Limit. They apply immediately, as in DOOM. DOOM's Vanilla-Breaking
@@ -640,7 +661,7 @@ local deathmatch (see [Local deathmatch in Strife](#local-deathmatch-in-strife))
 * Player 1 plays with the keyboard, mouse and gamepad of port 1, players 2
   to 16 with the gamepads of ports 2 to 16, all with the buttons of these
   games (see Controls above): Shift (L2) moves through their own inventory,
-  uses their item and flies or looks, R3 shows their last message again,
+  uses their item and flies or looks, R3 turns them around (Turn 180),
   Select opens their own automap (zoomed with their previous and next
   weapon buttons), L3 toggles always run for them alone, Start opens the
   menu. Cheats typed on the keyboard are player 1's; there is no chat.
@@ -756,8 +777,8 @@ its local games, with the game types of crispy-strife-setup.
 * Player 1 plays with the keyboard, mouse and gamepad of port 1, players 2
   to 16 with the gamepads of ports 2 to 16, all with Strife's buttons (see
   Controls above): Shift (L2) moves through their own inventory and uses
-  their item, Y jumps, the right stick looks up and down, R3 shows their
-  last message again, Select opens their own automap (zoomed with their
+  their item, Y jumps, the right stick looks up and down, R3 turns them
+  around (Turn 180), Select opens their own automap (zoomed with their
   previous and next weapon buttons), L3 toggles always run for them alone,
   Start opens the menu. Cheats typed on the keyboard are player 1's; there
   is no chat.
@@ -794,8 +815,7 @@ its local games, with the game types of crispy-strife-setup.
 * Strife: co-operative local games (Strife's network games have none).
 * Heretic and Hexen: Deathmatch 2.0 and 3.0; in these games and Strife,
   DOOM's intermission changes.
-* Double-Tap for 180 Turn and Double-Tap Sensitivity, Arrow/D-Pad Turn
-  Sensitivity, Shorttic Turning and the SR50 modifier.
+* Arrow/D-Pad Turn Sensitivity and Shorttic Turning.
 * DOOM's Crispness core options (the game's own Crispness menu has them),
   Preserve Original PLAYPAL, Default Difficulty, the Vanilla-Breaking and
   Demos options.
@@ -835,8 +855,8 @@ players, whatever Setup says.
   default). They have the buttons of the table above, reassignable there,
   and follow the same Input core options (dead zone, sensitivities, invert
   look, free look, always run). L3 toggles always run for that player alone,
-  R3 is their SR50 Modifier and, pressed alone, shows that player's last
-  message again; quick save and quick load work from any player's gamepad.
+  R3 turns that player around (Turn 180); quick save and quick load work
+  from any player's gamepad.
 * Any player's Start opens the game's menu, which pauses the game. Players
   2 to 16 move through it with the D-Pad or the left stick, B selects, Y goes
   back. Cheats typed on the keyboard are player 1's. There is no chat, and
@@ -1241,7 +1261,7 @@ M_SCRNSZ shows what the IWAD has there. All options but "Boot Into Setup" and
 | | Sound Channels | 8, 16, 32 |
 | | Mono SFX | OFF, ON |
 | Input | Keyboard and Mouse Controls | ON, OFF |
-| | Always Run | Disabled, Enabled |
+| | Always Run | OFF, ON, SR50 |
 | | Allow Free Look | OFF, Spring, Lock |
 | | Permanent Mouse Look | OFF, ON |
 | | Run Centers View | Enabled, Disabled |

@@ -80,11 +80,13 @@ void M_LibretroStopGame(void);                          // m_menu.c
 extern boolean shorttics_turning;                       // g_game.c
 extern boolean quickturn_enabled;                       // g_game.c
 extern int quickturn_window;                            // g_game.c
+extern boolean always_run_sr50;                         // g_game.c
 void G_SetGameParms(boolean respawn, boolean fast,
                     boolean nomonsters);                // g_game.c
 void G_TurnTap(int playernum, int dir, boolean strafing); // g_game.c
 void G_StickTurnTap(int playernum, int *side, int turn,
                     boolean strafing);                     // g_game.c
+void G_Turn180(int playernum);                          // g_game.c
 void S_LibretroStopSounds(void);                        // s_sound.c
 
 // What setup starts the game with (lr_setup.c): Level Warp, "Record a

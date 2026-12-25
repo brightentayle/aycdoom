@@ -223,16 +223,19 @@ GAME_SOURCES_heretic := \
    $(filter-out src/heretic/heretic_icon.c,$(wildcard src/heretic/*.c)) \
    libretro/lr_heretic.c \
    libretro/lr_split.c \
+   libretro/lr_turn.c \
    libretro/lr_skins.c
 GAME_SOURCES_hexen := \
    $(filter-out src/hexen/hexen_icon.c,$(wildcard src/hexen/*.c)) \
    libretro/lr_hexen.c \
    libretro/lr_split.c \
+   libretro/lr_turn.c \
    libretro/lr_skins.c
 GAME_SOURCES_strife := \
    $(filter-out src/strife/strife_icon.c,$(wildcard src/strife/*.c)) \
    libretro/lr_strife.c \
    libretro/lr_split.c \
+   libretro/lr_turn.c \
    libretro/lr_skins.c
 
 # Heretic, Hexen and Strife leave some standard headers to SDL's
