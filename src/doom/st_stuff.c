@@ -2266,6 +2266,59 @@ patch_t *ST_FaceBackground (int playernum)
     return faceback[BETWEEN(0, MAXPLAYERS - 1, playernum)];
 }
 
+void ST_DrawFaceBox (int x, int y, int w, int h, int cx, int cy,
+                     patch_t *back, patch_t *face, byte *translation,
+                     int facedy, int borders)
+{
+    const int bw = SHORT(back->width);
+    const int bh = SHORT(back->height);
+    const int fx = x + ((borders & FACEBOX_LEFT) != 0);
+    const int fy = y + ((borders & FACEBOX_TOP) != 0);
+    const int fw = x + w - ((borders & FACEBOX_RIGHT) != 0) - fx;
+    const int fh = y + h - ((borders & FACEBOX_BOTTOM) != 0) - fy;
+
+    // the background, then its border on the sides given
+    V_SetPatchClip(x, y, w, h);
+    V_DrawPatch(x - cx, y - cy, back);
+
+    if (borders & FACEBOX_LEFT)
+    {
+        V_SetPatchClip(x, y, 1, h);
+        V_DrawPatch(x, y - cy, back);
+    }
+
+    if (borders & FACEBOX_RIGHT)
+    {
+        V_SetPatchClip(x + w - 1, y, 1, h);
+        V_DrawPatch(x + w - bw, y - cy, back);
+    }
+
+    if (borders & FACEBOX_TOP)
+    {
+        V_SetPatchClip(x, y, w, 1);
+        V_DrawPatch(x - cx, y, back);
+    }
+
+    if (borders & FACEBOX_BOTTOM)
+    {
+        V_SetPatchClip(x, y + h - 1, w, 1);
+        V_DrawPatch(x - cx, (borders & FACEBOX_TOPATBOTTOM) ? y + h - 1
+                                                           : y + h - bh,
+                    back);
+    }
+
+    // the face inside
+    if (face != NULL && fw > 0 && fh > 0)
+    {
+        V_SetPatchClip(fx, fy, fw, fh);
+        dp_translation = translation;
+        V_DrawPatch(x - cx, y - cy + facedy, face);
+        dp_translation = NULL;
+    }
+
+    V_ClearPatchClip();
+}
+
 // [AYCDoom] redraw the whole status bar in the next frame: the video mode
 // can change outside of the menus, which would otherwise take care of it
 void ST_Refresh (void)

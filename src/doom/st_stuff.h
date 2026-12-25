@@ -76,6 +76,25 @@ void ST_Refresh (void);
 
 // The face background of a player's color (STFB0...).
 patch_t *ST_FaceBackground (int playernum);
+
+// The sides of a cropped face box that keep the background's border.
+#define FACEBOX_LEFT    1
+#define FACEBOX_RIGHT   2
+#define FACEBOX_TOP     4
+#define FACEBOX_BOTTOM  8
+#define FACEBOX_BORDERS (FACEBOX_LEFT | FACEBOX_RIGHT | FACEBOX_TOP \
+                         | FACEBOX_BOTTOM)
+// a background with no border at the bottom (the status bar's STFB): its
+// top row there
+#define FACEBOX_TOPATBOTTOM 16
+
+// A face on its background (the background drawn at x - cx, y - cy, the
+// face facedy below it) in a box of w by h at x, y: the part of them from
+// cx, cy, with the background's border on the sides given (borders). The
+// face (with its translation) may be NULL.
+void ST_DrawFaceBox (int x, int y, int w, int h, int cx, int cy,
+                     patch_t *back, patch_t *face, byte *translation,
+                     int facedy, int borders);
 #endif
 
 // Called by startup code.

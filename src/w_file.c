@@ -25,6 +25,10 @@
 
 #include "w_file.h"
 
+#ifdef __LIBRETRO__
+#include "lr_builtin.h" // [AYCDoom] the core's own WAD files
+#endif
+
 
 static wad_file_class_t *wad_file_classes[] = 
 {
@@ -41,6 +45,16 @@ wad_file_t *W_OpenFile(const char *path)
 {
     wad_file_t *result;
     int i;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] a WAD file built into the core
+    result = LR_OpenBuiltinWad(path);
+
+    if (result != NULL)
+    {
+        return result;
+    }
+#endif
 
     //!
     // @category obscure

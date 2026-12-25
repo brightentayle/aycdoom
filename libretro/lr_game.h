@@ -49,11 +49,16 @@ typedef enum
                              // Files (Load Game, Save Game), Info, Quit Game
 } lr_menu_layout_t;
 
-// Core option Multiplayer > 2P Screen Layout.
+// Core options Multiplayer > 2P, 3P, 4P and 8P Screen Layout (DOOM's
+// d_split.c, lr_splitview.h).
 typedef enum
 {
-    LR_SPLIT_HORIZONTAL,     // player 1 above, player 2 below
-    LR_SPLIT_VERTICAL,       // player 1 on the left, player 2 on the right
+    LR_SPLIT_HORIZONTAL,     // 2P: player 1 above, player 2 below; 3P:
+                             // player 1 above, the others below; 4P:
+                             // quarters
+    LR_SPLIT_VERTICAL,       // side by side
+    LR_SPLIT_HEADTOHEAD,     // 4P and 8P: the faces in the middle
+    LR_SPLIT_BOXED,          // 8P: two rows of four
 } lr_split_layout_t;
 
 // The core options that a game applies itself (ApplyOptions); a game
@@ -71,6 +76,9 @@ typedef struct
     char skin[LR_MAXLOCALPLAYERS][LR_SKIN_NAME_LEN];
     boolean skin_doompal;           // Preserve Original PLAYPAL
     lr_split_layout_t split2p;
+    lr_split_layout_t split3p;      // DOOM: 3P, 4P, 8P Screen Layout
+    lr_split_layout_t split4p;
+    lr_split_layout_t split8p;
     boolean spawn_shotgun;          // Spawn With Shotgun
     boolean keep_keys;              // Keep Keys on Death
     boolean keep_weapons;           // Keep Weapons on Death

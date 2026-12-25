@@ -55,6 +55,9 @@ static void ApplyOptions(const lr_game_options_t *o)
     R_SetSkinDoomPalette(o->skin_doompal);
 
     split_layout_2p = o->split2p;
+    split_layout_3p = o->split3p;
+    split_layout_4p = o->split4p;
+    split_layout_8p = o->split8p;
     spawn_with_shotgun = o->spawn_shotgun;
     keep_keys_on_death = o->keep_keys;
     keep_weapons_on_death = o->keep_weapons;

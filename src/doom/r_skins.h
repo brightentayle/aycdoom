@@ -39,6 +39,8 @@ void R_SetPlayerSkin(int player, const char *name);
 // same while the player keeps that skin.
 int R_PlayerSkinId(int player);
 
+// The name of a player's skin (in lower case), or NULL for the game's own.
+const char *R_PlayerSkinName(int player);
 // The player whose skin a thing shows (-1: none): the player of a player's
 // body or voodoo doll, or the player who left a corpse behind.
 int R_MobjSkinPlayer(const struct mobj_s *mo);

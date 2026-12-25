@@ -13,6 +13,7 @@
 //
 
 #include <math.h>
+#include <string.h>
 
 #include "crispy.h"
 #include "i_video.h"
@@ -150,3 +151,115 @@ int LR_SplitViews(int numviews, lr_split_layout_t layout2p,
 
     return numviews;
 }
+
+// A row of cols views, from x0 to x1 (the dividers between them), at
+// y, h high.
+static void SplitRow(lr_splitview_t *views, int cols, int x0, int x1,
+                     int y, int h)
+{
+    const int divider = 1 << crispy->hires;
+    // an even width for the low detail mode's double columns
+    const int w = ((x1 - x0 - (cols - 1) * divider) / cols) & ~1;
+    // the room left between the views, shared by the dividers (the outer
+    // views reach the edges), the views at even columns
+    const int gaps = x1 - x0 - cols * w;
+    int i;
+
+    for (i = 0; i < cols; i++)
+    {
+        views[i].x = i == 0 ? x0
+                   : i == cols - 1 ? x1 - w
+                   : (x0 + i * w + gaps * i / (cols - 1)) & ~1;
+        views[i].y = y;
+        views[i].w = w;
+        views[i].h = h;
+    }
+}
+
+int LR_SplitGridViews(int numviews, const lr_split_layouts_t *layouts,
+                      lr_splitview_t *views, lr_splitgrid_t *grid)
+{
+    const int divider = 1 << crispy->hires;
+    int rowviews[4];
+    int rows, row, i, h, y;
+
+    memset(grid, 0, sizeof(*grid));
+
+    numviews = MAX(2, MIN(numviews, LR_MAXSPLITVIEWS));
+
+    // the views in each row, top to bottom
+    if (numviews == 2)
+    {
+        rows = layouts->layout2p == LR_SPLIT_VERTICAL ? 1 : 2;
+        rowviews[0] = rowviews[1] = 3 - rows;
+    }
+    else if (numviews == 3 && layouts->layout3p == LR_SPLIT_VERTICAL)
+    {
+        rows = 1;
+        rowviews[0] = 3;
+    }
+    else if (numviews == 3)
+    {
+        rows = 2;
+        rowviews[0] = 1;
+        rowviews[1] = 2;
+    }
+    else if (numviews == 4 && layouts->layout4p == LR_SPLIT_VERTICAL)
+    {
+        rows = 1;
+        rowviews[0] = 4;
+    }
+    else if (numviews == 8 && layouts->layout8p == LR_SPLIT_HEADTOHEAD)
+    {
+        // three rows of three, the middle one's middle left to the faces
+        rows = 3;
+        rowviews[0] = rowviews[1] = rowviews[2] = 3;
+        grid->headtohead = true;
+    }
+    else
+    {
+        const int base = numviews <= 8 ? 2 : numviews <= 15 ? 3 : 4;
+
+        rows = numviews <= 4 ? 2 : base;
+
+        // as many in each row as can be, the fuller rows at the bottom
+        for (row = 0; row < rows; row++)
+        {
+            rowviews[row] = numviews / rows
+                          + (row >= rows - numviews % rows);
+        }
+
+        grid->headtohead = numviews == 4
+                        && layouts->layout4p == LR_SPLIT_HEADTOHEAD;
+    }
+
+    grid->rows = rows;
+    h = (SCREENHEIGHT - (rows - 1) * divider) / rows;
+    y = (SCREENHEIGHT - (rows * h + (rows - 1) * divider)) / 2;
+
+    for (row = 0, i = 0; row < rows; row++)
+    {
+        lr_splitview_t cells[LR_MAXSPLITVIEWS];
+        const int cols = rowviews[row];
+        int col;
+
+        SplitRow(cells, cols, 0, SCREENWIDTH, y + row * (h + divider), h);
+
+        for (col = 0; col < cols; col++)
+        {
+            // eight players head-to-head: the middle for the faces
+            if (grid->headtohead && rows == 3 && row == 1 && col == 1)
+            {
+                grid->center = cells[col];
+                continue;
+            }
+
+            views[i] = cells[col];
+            grid->cols[i] = cols;
+            i++;
+        }
+    }
+
+    return i;
+}
+

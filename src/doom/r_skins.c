@@ -528,6 +528,13 @@ static const skin_t *PlayerSkin(int player)
     return &skins[player_skin[player] - 1];
 }
 
+const char *R_PlayerSkinName(int player)
+{
+    const skin_t *const skin = PlayerSkin(player);
+
+    return skin != NULL ? skin->name : NULL;
+}
+
 int R_MobjSkinPlayer(const mobj_t *mo)
 {
     if (mo->player != NULL)

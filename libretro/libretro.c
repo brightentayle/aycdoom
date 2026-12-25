@@ -395,6 +395,9 @@ typedef struct
 
     // Multiplayer
     lr_split_layout_t split2p;
+    lr_split_layout_t split3p;
+    lr_split_layout_t split4p;
+    lr_split_layout_t split8p;
     int spawn_shotgun;
     int keep_keys;
     int keep_weapons;
@@ -623,6 +626,14 @@ static void ReadCoreOptions(core_options_t *o)
     // Multiplayer
     o->split2p = !strcmp(OptionValue("aycdoom_split2p"), "vertical")
                ? LR_SPLIT_VERTICAL : LR_SPLIT_HORIZONTAL;
+    o->split3p = !strcmp(OptionValue("aycdoom_split3p"), "vertical")
+               ? LR_SPLIT_VERTICAL : LR_SPLIT_HORIZONTAL;
+    value = OptionValue("aycdoom_split4p");
+    o->split4p = !strcmp(value, "vertical") ? LR_SPLIT_VERTICAL
+               : !strcmp(value, "headtohead") ? LR_SPLIT_HEADTOHEAD
+               : LR_SPLIT_HORIZONTAL;
+    o->split8p = !strcmp(OptionValue("aycdoom_split8p"), "headtohead")
+               ? LR_SPLIT_HEADTOHEAD : LR_SPLIT_BOXED;
     o->spawn_shotgun = OptionEnabled("aycdoom_spawn_shotgun");
     o->keep_keys = OptionEnabled("aycdoom_keep_keys");
     o->keep_weapons = OptionEnabled("aycdoom_keep_weapons");
@@ -688,6 +699,9 @@ static void ApplyGameOptions(const core_options_t *o)
     }
     g.skin_doompal = o->skin_doompal;
     g.split2p = o->split2p;
+    g.split3p = o->split3p;
+    g.split4p = o->split4p;
+    g.split8p = o->split8p;
     g.spawn_shotgun = o->spawn_shotgun;
     g.keep_keys = o->keep_keys;
     g.keep_weapons = o->keep_weapons;
@@ -1390,6 +1404,10 @@ static const struct
     { "aycdoom_skin_p15",               IN_ALL },
     { "aycdoom_skin_p16",               IN_ALL },
     { "aycdoom_split2p",                IN_ALL },
+    // (DOOM's layouts of three, four and eight players)
+    { "aycdoom_split3p",                IN_DOOM },
+    { "aycdoom_split4p",                IN_DOOM },
+    { "aycdoom_split8p",                IN_DOOM },
     // (Hexen's co-op players keep their keys and weapons as it is; Strife
     // has no co-op)
     { "aycdoom_spawn_shotgun",          IN_DOOM },

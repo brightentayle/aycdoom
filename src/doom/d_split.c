@@ -56,6 +56,9 @@
 #include "lr_splitview.h"
 
 split_layout_t split_layout_2p = SPLIT_HORIZONTAL;
+split_layout_t split_layout_3p = SPLIT_HORIZONTAL;
+split_layout_t split_layout_4p = SPLIT_HORIZONTAL;
+split_layout_t split_layout_8p = LR_SPLIT_BOXED;
 
 void AM_Start (void);
 
@@ -154,12 +157,18 @@ int D_SplitFirstPlayer(void)
     return D_SplitPlayers(list) > 0 ? list[0] : consoleplayer;
 }
 
-// The views of the players on the screen, and the gaps between them
-// (lr_splitview.c, the same in every game).
-static int SplitViews(int numviews, splitview_t *views, splitview_t *gaps,
-                      int *numgaps)
+// The views of the players on the screen, in rows (lr_splitview.c), the
+// screen black under them.
+static int SplitViews(int numviews, splitview_t *views, lr_splitgrid_t *grid)
 {
-    return LR_SplitViews(numviews, split_layout_2p, views, gaps, numgaps);
+    lr_split_layouts_t layouts;
+
+    layouts.layout2p = split_layout_2p;
+    layouts.layout3p = split_layout_3p;
+    layouts.layout4p = split_layout_4p;
+    layouts.layout8p = split_layout_8p;
+
+    return LR_SplitGridViews(numviews, &layouts, views, grid);
 }
 
 static void FillBlack(const splitview_t *r)
@@ -385,8 +394,27 @@ static patch_t *TallNum(int digit)
     return CachePatch(name);
 }
 
-// Draws a number with its last digit ending at x; returns where it starts.
-static int DrawTallNum(int x, int y, int num)
+static patch_t *MinusPatch(boolean big)
+{
+    return big ? CachePatch("STTMINUS") : hu_font['-' - HU_FONTSTART];
+}
+
+static patch_t *DigitPatch(boolean big, int digit)
+{
+    return big ? TallNum(digit) : hu_font['0' + digit - HU_FONTSTART];
+}
+
+// [AYCDoom] With smaller views, the numbers of the HUD are in the HUD font
+// (STCFN), not the status bar's (STTNUM), which would hide too much of the
+// view.
+static patch_t *PercentPatch(boolean big)
+{
+    return big ? CachePatch("STTPRCNT") : hu_font['%' - HU_FONTSTART];
+}
+
+// Draws a number, big or small, with its last digit ending at x; returns
+// where it starts.
+static int DrawNum(boolean big, int x, int y, int num)
 {
     const boolean negative = num < 0;
 
@@ -399,7 +427,7 @@ static int DrawTallNum(int x, int y, int num)
 
     do
     {
-        patch_t *const digit = TallNum(num % 10);
+        patch_t *const digit = DigitPatch(big, num % 10);
 
         x -= SHORT(digit->width);
         V_DrawPatch(x, y, digit);
@@ -408,7 +436,7 @@ static int DrawTallNum(int x, int y, int num)
 
     if (negative)
     {
-        patch_t *const minus = CachePatch("STTMINUS");
+        patch_t *const minus = MinusPatch(big);
 
         x -= SHORT(minus->width);
         V_DrawPatch(x, y, minus);
@@ -417,57 +445,108 @@ static int DrawTallNum(int x, int y, int num)
     return x;
 }
 
-// [AYCDoom] The numbers of the HUD in the HUD font (STCFN), not the status
-// bar's: with five views or more, whose play area the big digits would
-// hide too much of. Right-aligned at x; returns where they start.
-static int DrawSmallNum(int x, int y, int num)
+// The empty columns at the left of a patch.
+static int PatchLead(const patch_t *patch)
 {
-    const boolean negative = num < 0;
+    const int w = SHORT(patch->width);
+    int x;
 
-    if (negative)
+    for (x = 0; x < w; x++)
     {
-        num = -num;
+        const column_t *const column = (const column_t *)
+            ((const byte *) patch + LONG(patch->columnofs[x]));
+
+        if (column->topdelta != 0xff)
+        {
+            return x;
+        }
     }
 
-    num = MIN(num, 999);
-
-    do
-    {
-        patch_t *const digit = hu_font['0' + num % 10 - HU_FONTSTART];
-
-        x -= SHORT(digit->width);
-        V_DrawPatch(x, y, digit);
-        num /= 10;
-    } while (num > 0);
-
-    if (negative)
-    {
-        patch_t *const minus = hu_font['-' - HU_FONTSTART];
-
-        x -= SHORT(minus->width);
-        V_DrawPatch(x, y, minus);
-    }
-
-    return x;
+    return 0;
 }
 
-// The views on the screen (D_SplitDrawer): five or more have the small
-// numbers, more than eight one number for health and armor.
-static int hud_numviews;
+// The sizes of the HUD's numbers, big or small.
+typedef struct
+{
+    boolean big;
+    int height;         // a digit's
+    int digitw;         // a 0's
+    int percentw;       // the percent sign's
+    int lead;           // the empty columns at the left of a 1
+} hudfont_t;
 
-// [AYCDoom] More than five players on the screen: no HUD in their views,
-// but for the crosshair and the messages.
+static void GetHUDFont(hudfont_t *font, boolean big)
+{
+    patch_t *const digit0 = DigitPatch(big, 0);
+
+    font->big = big;
+    font->height = SHORT(digit0->height);
+    font->digitw = SHORT(digit0->width);
+    font->percentw = SHORT(PercentPatch(big)->width);
+    font->lead = PatchLead(DigitPatch(big, 1));
+}
+
+// Where a number ends (its percent sign starts) for a full health of 100
+// to start at x.
+static int NumberEnd(const hudfont_t *font, int x)
+{
+    return x + 3 * font->digitw - font->lead;
+}
+
+// The players on the screen (D_SplitDrawer).
 static int hud_numplayers;
 
-#define HUD_NONE (hud_numplayers > 5)
+// The HUD of a view, as the screen layouts have it (the size of its view,
+// the views of its row and the rows of the screen).
+typedef enum
+{
+    // the status bar's numbers and keys: the face at the bottom left with
+    // armor above health next to it, the keys above the ammo at the bottom
+    // right
+    HUD_BIG,
+    // the same, keys, armor and health at the bottom left, the face at
+    // the bottom right with the ammo above it
+    HUD_BIGNARROW,
+    // the HUD font's numbers, the tiny keys: keys, armor and health at the
+    // bottom left, the face at the bottom right with the ammo above it
+    HUD_SMALL,
+    // the health (and armor, in one number) at the bottom left, a strip of
+    // the face in the middle, the keys above the ammo at the bottom right
+    HUD_TINY,
+    // the keys above a strip of the face at the bottom left, the ammo above
+    // the health (and armor) at the bottom right
+    HUD_TINYNARROW,
+    // four players head-to-head: the face in the corner at the middle of
+    // the screen, the frags on it and the status bar's keys beyond it;
+    // armor, health and ammo along the bottom in the HUD font
+    HUD_HEADTOHEAD,
+} hudstyle_t;
 
-#define HUD_SMALL (hud_numviews >= 5)
-#define HUD_COMBINED (hud_numviews > 8)
+static hudstyle_t HUDStyle(const lr_splitgrid_t *grid, int numviews, int view)
+{
+    const int cols = grid->cols[view];
 
-// [AYCDoom] More than five views: no faces, and health and ammo in the
-// player's color instead (whatever the Colored HUD setting), which tells
-// the views apart.
-#define HUD_PLAYERCOLORS (hud_numviews > 5)
+    if (grid->headtohead && numviews == 4)
+    {
+        return HUD_HEADTOHEAD;
+    }
+
+    switch (grid->rows)
+    {
+        case 1:
+            return cols <= 2 ? HUD_BIG : cols == 3 ? HUD_BIGNARROW : HUD_SMALL;
+
+        case 2:
+            return cols <= 2 ? HUD_BIG : HUD_SMALL;
+
+        case 3:
+            return cols <= 3 ? HUD_SMALL
+                 : cols == 4 ? HUD_TINY : HUD_TINYNARROW;
+
+        default:
+            return cols <= 4 ? HUD_TINY : HUD_TINYNARROW;
+    }
+}
 
 static byte hud_player_colors[MAXPLAYERS][256];
 
@@ -475,6 +554,19 @@ static byte hud_player_colors[MAXPLAYERS][256];
 static int PaletteValue(const byte *playpal, int c)
 {
     return MAX(playpal[3 * c], MAX(playpal[3 * c + 1], playpal[3 * c + 2]));
+}
+
+byte *D_SplitPlayerColors(int playernum)
+{
+    static boolean built;
+
+    if (!built)
+    {
+        BuildHUDPlayerColors();
+        built = true;
+    }
+
+    return hud_player_colors[BETWEEN(0, MAXPLAYERS - 1, playernum)];
 }
 
 // The HUD's player colors: each color of the palette as the shade of the
@@ -515,17 +607,6 @@ static void BuildHUDPlayerColors(void)
             hud_player_colors[player][c] = ramp[best];
         }
     }
-}
-
-static int DrawHUDNum(int x, int y, int num)
-{
-    return HUD_SMALL ? DrawSmallNum(x, y, num) : DrawTallNum(x, y, num);
-}
-
-static void DrawHUDPercent(int x, int y)
-{
-    V_DrawPatch(x, y, HUD_SMALL ? hu_font['%' - HU_FONTSTART]
-                                : CachePatch("STTPRCNT"));
 }
 
 static byte *HUDColor(byte *color)
@@ -724,46 +805,160 @@ static void DrawWrappedText(int x, int y, int maxx, int maxy, boolean center,
     WrapText(x, y, maxx, maxy, center, text, true);
 }
 
-// The key cards and skull keys of a player, in a row ending at x.
-static void DrawKeys(int x, int y, const player_t *p)
+// The key cards and skull keys of a player: the status bar's (big) or the
+// tiny ones of the smaller views (AYKEYS0 to AYKEYS5, the core's own, in
+// the same order, lr_builtin.h). Returns how many.
+static int PlayerKeys(const player_t *p, boolean big, patch_t **keys)
 {
-    int i;
+    int i, n = 0;
 
-    for (i = NUMCARDS / 2 - 1; i >= 0; i--)
+    for (i = 0; i < NUMCARDS / 2; i++)
     {
         const boolean card = p->cards[i];
         const boolean skull = p->cards[i + 3];
         char name[9];
         int num;
-        patch_t *patch;
 
         if (!card && !skull)
         {
             continue;
         }
 
-        // [crispy] combined card and skull keys, if the PWAD has them
         num = card ? i : i + 3;
 
+        // [crispy] combined card and skull keys, if the PWAD has them (the
+        // skull key otherwise)
         if (card && skull)
         {
+            num = i + 3;
             M_snprintf(name, sizeof(name), "STKEYS%d", i + 6);
 
-            if (W_CheckNumForName(DEH_String(name)) >= 0)
+            if (big && W_CheckNumForName(DEH_String(name)) >= 0)
             {
                 num = i + 6;
             }
-            else
-            {
-                num = i + 3;
-            }
         }
 
-        M_snprintf(name, sizeof(name), "STKEYS%d", num);
-        patch = CachePatch(name);
-        x -= SHORT(patch->width) + 2;
-        V_DrawPatch(x, y, patch);
+        M_snprintf(name, sizeof(name), "AYKEYS%d", num);
+
+        if (big || W_CheckNumForName(DEH_String(name)) < 0)
+        {
+            M_snprintf(name, sizeof(name), "STKEYS%d", num);
+        }
+
+        keys[n++] = CachePatch(name);
     }
+
+    return n;
+}
+
+typedef enum
+{
+    ALIGN_LEFT,
+    ALIGN_RIGHT,
+    ALIGN_CENTER,
+} align_t;
+
+// The keys of a player in a row at x (its left, right or middle), 2 pixels
+// apart (the tiny ones 1).
+static void DrawKeys(int x, int y, align_t align, boolean big,
+                     const player_t *p)
+{
+    const int gap = big ? 2 : 1;
+    patch_t *keys[NUMCARDS / 2];
+    const int n = PlayerKeys(p, big, keys);
+    int i, w = 0;
+
+    for (i = 0; i < n; i++)
+    {
+        w += SHORT(keys[i]->width) + (i > 0 ? gap : 0);
+    }
+
+    x = align == ALIGN_LEFT ? x : align == ALIGN_RIGHT ? x - w : x - w / 2;
+
+    for (i = 0; i < n; i++)
+    {
+        V_DrawPatch(x, y, keys[i]);
+        x += SHORT(keys[i]->width) + gap;
+    }
+}
+
+// The face and its background (STFB), as on the status bar, and the tiny
+// key icons'.
+#define FACEW 35
+#define FACEH 31
+#define TINYKEYH 5
+#define BIGKEYH 7
+
+// The height of a strip of the face (its eyes), in the smallest views.
+#define FACESTRIPH 10
+
+// The face of a player on its background in a box of w by h, at most the
+// background's size: the middle of the face (its eyes when shorter), the
+// box keeping the background's border all round. The face is drawn a row
+// above the background, as on the status bar.
+static void DrawFaceBox(int playernum, int x, int y, int w, int h)
+{
+    patch_t *const back = ST_FaceBackground(playernum);
+    const int bw = SHORT(back->width);
+    const int bh = SHORT(back->height);
+    byte *translation = NULL;
+    patch_t *const face = ST_LocalFacePatch(playernum, &translation);
+
+    w = MIN(w, bw);
+    h = MIN(h, bh);
+
+    // the status bar's background has no border at the bottom: none at
+    // its full height, else its top row
+    ST_DrawFaceBox(x, y, w, h, (bw - w) / 2, (bh - h + 1) / 2, back, face,
+                   translation, -1,
+                   h == bh ? FACEBOX_LEFT | FACEBOX_RIGHT | FACEBOX_TOP
+                           : FACEBOX_BORDERS | FACEBOX_TOPATBOTTOM);
+}
+
+// A number in the status bar's small yellow digits (STYSNUM, those of the
+// weapons owned and the automap's marks), its last digit ending at x.
+static void DrawYellowNum(int x, int y, int num)
+{
+    const boolean negative = num < 0;
+
+    if (negative)
+    {
+        num = -num;
+    }
+
+    num = MIN(num, 999);
+
+    do
+    {
+        char name[9];
+        patch_t *digit;
+
+        M_snprintf(name, sizeof(name), "STYSNUM%d", num % 10);
+        digit = CachePatch(name);
+        x -= SHORT(digit->width);
+        V_DrawPatch(x, y, digit);
+        num /= 10;
+    } while (num > 0);
+
+    if (negative)
+    {
+        patch_t *const minus = hu_font['-' - HU_FONTSTART];
+
+        dp_translation = cr[CR_GOLD];
+        x -= SHORT(minus->width);
+        V_DrawPatch(x, y, minus);
+        dp_translation = NULL;
+    }
+}
+
+// The frags of a player on their face (the face in a box of w by h at x,
+// y), at its bottom right.
+static void DrawFaceFrags(int playernum, int x, int y, int w, int h)
+{
+    const int digith = SHORT(CachePatch("STYSNUM0")->height);
+
+    DrawYellowNum(x + w - 2, y + h - 2 - digith, Frags(playernum));
 }
 
 static void DrawCrosshair(int cx, int cy, const player_t *p)
@@ -792,7 +987,11 @@ static void DrawCrosshair(int cx, int cy, const player_t *p)
     dp_translation = NULL;
 }
 
-static void DrawHUD(int playernum, const splitview_t *view)
+// The HUD of a view, in its style (HUDStyle); viewindex for the corner of
+// the face head-to-head; noface: the face is elsewhere (eight players
+// head-to-head).
+static void DrawHUD(int playernum, int viewindex, const splitview_t *view,
+                    hudstyle_t style, boolean noface)
 {
     const player_t *const p = &players[playernum];
     const splitmessage_t *const m = &messages[playernum];
@@ -800,31 +999,39 @@ static void DrawHUD(int playernum, const splitview_t *view)
     const int vy = view->y >> crispy->hires;
     const int vw = view->w >> crispy->hires;
     const int vh = view->h >> crispy->hires;
-    patch_t *const digit0 = HUD_SMALL ? hu_font['0' - HU_FONTSTART] : TallNum(0);
-    const int numh = SHORT(digit0->height);
-    const int digitw = SHORT(digit0->width);
-    const int bottom = vy + vh - 2 - numh;
-    // A view too short for the face below the messages' line, or a narrow
-    // one too short for health and armor above the face: no face; none
-    // with more than five views either.
-    const boolean noface = HUD_PLAYERCOLORS || vh < 32 + 14
-                        || (vw < 2 * vh && vh < 32 + 2 + 2 * (numh + 2) + 12);
-    byte *const playercolor = HUD_PLAYERCOLORS
+    const boolean big = (style == HUD_BIG || style == HUD_BIGNARROW);
+    const boolean tiny = (style == HUD_TINY || style == HUD_TINYNARROW);
+    // the status bar's keys with its numbers, and head-to-head
+    const boolean bigkeys = big || style == HUD_HEADTOHEAD;
+    const int keyh = bigkeys ? BIGKEYH : TINYKEYH;
+    const int margin = tiny ? 1 : 2;
+    // [AYCDoom] the smaller views of five players or more: health, armor,
+    // ammo and frags in the player's color (whatever the Colored HUD
+    // setting), which tells the views apart
+    byte *const playercolor = (hud_numplayers >= 5 && !big
+                               && style != HUD_HEADTOHEAD)
                             ? hud_player_colors[playernum] : NULL;
-    // More than eight views: health and armor in one number, or the health
-    // alone when it is below the armor.
-    const boolean combined = HUD_COMBINED && p->health >= p->armorpoints;
-    int x, y, msgmaxx;
-    patch_t *patch;
+    const ammotype_t ammo = weaponinfo[p->readyweapon].ammo;
+    // (no keys in deathmatch: all the players have them all)
+    const boolean keys = !deathmatch;
+    hudfont_t font;
+    boolean face = !noface;
+    int facex = 0, facey = 0, faceh = FACEH;
+    int healthx, healthy, armorx = 0, armory = 0, ammox, ammoy;
+    int keysx, keysy;
+    align_t keysalign = ALIGN_LEFT;
+    int msgmaxx = vx + vw - margin;
+
+    GetHUDFont(&font, big);
 
     // A player waiting for room to spawn: that alone, in the middle, or as
-    // a message with five views or more.
+    // a message in the smaller views.
     if (P_PlayerWaiting(p))
     {
-        if (HUD_SMALL)
+        if (!big)
         {
-            DrawWrappedText(vx + 2, vy + 2, vx + vw - 2, vy + vh - 2, false,
-                            "RESPAWNING");
+            DrawWrappedText(vx + margin, vy + margin, vx + vw - margin,
+                            vy + vh - margin, false, "RESPAWNING");
         }
         else
         {
@@ -842,103 +1049,222 @@ static void DrawHUD(int playernum, const splitview_t *view)
     // The crosshair, in the view's center.
     DrawCrosshair(vx + vw / 2, vy + vh / 2, p);
 
-    if (HUD_NONE)
+    // Where everything goes (in the view, the right end of the numbers).
+    healthy = vh - margin - font.height;
+    ammox = vw - margin;
+    ammoy = healthy;
+
+    switch (style)
     {
-        msgmaxx = vx + vw - 2;
-        goto messages;
-    }
+        case HUD_BIG:
+            facex = margin;
+            facey = vh - 3 - FACEH;
+            healthx = NumberEnd(&font, facex + FACEW + 3);
+            armorx = healthx;
+            armory = healthy - font.height - 1;
+            keysx = vw - margin;
+            keysy = ammoy - 4 - keyh;
+            keysalign = ALIGN_RIGHT;
+            break;
 
-    // The face, bottom left, on the player's color (the weapon is in the
-    // middle).
-    if (!noface)
-    {
-        V_DrawPatch(vx + 2, vy + vh - 31, ST_FaceBackground(playernum));
+        case HUD_BIGNARROW:
+        case HUD_SMALL:
+            facex = vw - margin - FACEW;
+            facey = big ? vh - 3 - FACEH : vh - margin - FACEH;
+            healthx = NumberEnd(&font, margin);
+            armorx = healthx;
+            armory = healthy - font.height - (big ? 1 : 2);
+            keysx = margin;
+            keysy = armory - 2 - keyh;
 
-        patch = ST_LocalFacePatch(playernum, &dp_translation);
+            // the face where it does not overlap the left side, the ammo
+            // above it
+            if (facex < healthx + font.percentw + 2)
+            {
+                face = false;
+            }
 
-        if (patch != NULL)
+            if (face)
+            {
+                ammoy = facey - (big ? 3 : 2) - font.height;
+            }
+            break;
+
+        case HUD_TINY:
+            faceh = FACESTRIPH;
+            facex = (vw - FACEW) / 2 + 2;
+            facey = vh - faceh;
+            healthx = NumberEnd(&font, margin);
+            keysx = vw - margin;
+            keysy = ammoy - 1 - keyh;
+            keysalign = ALIGN_RIGHT;
+
+            // between the health and the ammo (or the keys), or none
+            {
+                const int left = healthx + font.percentw + 2;
+                const int right = vw - margin - MAX(3 * font.digitw,
+                                                    3 * 4 + 2) - 2;
+
+                if (facex < left || facex + FACEW > right)
+                {
+                    facex = (left + right - FACEW) / 2;
+                    face = face && facex >= left;
+                }
+            }
+            break;
+
+        case HUD_TINYNARROW:
+            faceh = FACESTRIPH;
+            facex = margin;
+            facey = vh - margin - faceh;
+            healthx = vw - margin - font.percentw;
+            ammoy = healthy - font.height - 1;
+            keysx = margin;
+            keysy = facey - 1 - keyh;
+
+            // the face where it does not overlap the health, or the keys
+            // in its place
+            if (facex + FACEW + 2 > healthx - 3 * font.digitw)
+            {
+                face = false;
+                keysy = vh - margin - keyh;
+            }
+            break;
+
+        case HUD_HEADTOHEAD:
+        default:
         {
-            V_DrawPatch(vx + 2, vy + vh - 32, patch);
+            // the corner at the middle of the screen
+            const boolean right = !(viewindex & 1);
+            const boolean bottom = !(viewindex & 2);
+            // the bottom line beside the face
+            const int x0 = right ? 0 : FACEW;
+            const int x1 = right ? vw - FACEW : vw;
+            int left, rightend;
+
+            facex = right ? vw - FACEW : 0;
+            facey = bottom ? vh - FACEH : 0;
+            keysx = facex + FACEW / 2;
+            keysy = bottom ? facey - 2 - keyh : facey + FACEH + 1;
+            keysalign = ALIGN_CENTER;
+
+            armorx = x0 + NumberEnd(&font, margin);
+            armory = healthy;
+            ammox = x1 - margin;
+
+            // the health in the middle, between the armor and the ammo
+            left = armorx + font.percentw;
+            rightend = ammox - 3 * font.digitw;
+            healthx = (left + rightend - font.percentw) / 2
+                    + 3 * font.digitw / 2;
+            break;
         }
-
-        dp_translation = NULL;
     }
 
-    // Health and armor: next to it, or above it in a narrow view (the
-    // middle of the view's bottom is left to the weapon), or in its place.
-    if (noface)
+    // The face, on the player's color.
+    if (face)
     {
-        x = vx + 2 + 3 * digitw;
-        y = bottom;
-    }
-    else if (vw < 2 * vh)
-    {
-        x = vx + 2 + 3 * digitw;
-        y = vy + vh - 32 - 2 - numh;
-    }
-    else
-    {
-        x = vx + 2 + 32 + 2 + 3 * digitw;
-        y = bottom;
+        DrawFaceBox(playernum, vx + facex, vy + facey, FACEW, faceh);
     }
 
+    // Health; without armor, the health and armor in one number, or the
+    // health alone when below the armor.
     dp_translation = playercolor ? playercolor : HealthColor(p);
-    DrawHUDNum(x, y, combined ? p->health + p->armorpoints : p->health);
+    DrawNum(big, vx + healthx, vy + healthy,
+            (tiny && p->health >= p->armorpoints)
+            ? p->health + p->armorpoints : p->health);
     dp_translation = playercolor;
-    DrawHUDPercent(x, y);
+    V_DrawPatch(vx + healthx, vy + healthy, PercentPatch(big));
     dp_translation = NULL;
 
-    if (!HUD_COMBINED)
+    if (!tiny)
     {
-        dp_translation = ArmorColor(p);
-        DrawHUDNum(x, y - numh - 2, p->armorpoints);
+        dp_translation = playercolor ? playercolor : ArmorColor(p);
+        DrawNum(big, vx + armorx, vy + armory, p->armorpoints);
+        dp_translation = playercolor;
+        V_DrawPatch(vx + armorx, vy + armory, PercentPatch(big));
         dp_translation = NULL;
-        DrawHUDPercent(x, y - numh - 2);
     }
 
-    // Ammo of the weapon in hand, bottom right, keys above it.
-    if (weaponinfo[p->readyweapon].ammo != am_noammo)
+    // Ammo of the weapon in hand.
+    if (ammo != am_noammo)
     {
-        const ammotype_t ammo = weaponinfo[p->readyweapon].ammo;
-
         dp_translation = playercolor ? playercolor
                        : AmmoColor(p->ammo[ammo], p->maxammo[ammo]);
-        DrawHUDNum(vx + vw - 2, bottom, p->ammo[ammo]);
+        DrawNum(big, vx + ammox, vy + ammoy, p->ammo[ammo]);
         dp_translation = NULL;
     }
 
-    // (none in deathmatch: all the players have them all)
-    if (!deathmatch)
+    if (keys)
     {
-        DrawKeys(vx + vw - 2, bottom - 10, p);
+        DrawKeys(vx + keysx, vy + keysy, keysalign, bigkeys, p);
     }
 
-    // Frags, top right; with five views or more, not while a message is
-    // shown (it takes the line).
-    msgmaxx = vx + vw - 2;
-
-    if (deathmatch && !(HUD_SMALL && m->tics > 0))
+    // Frags: on the face head-to-head; otherwise top right, in the smaller
+    // views not while a message is shown (it takes the line).
+    if (deathmatch && style == HUD_HEADTOHEAD)
+    {
+        if (face)
+        {
+            DrawFaceFrags(playernum, vx + facex, vy + facey, FACEW, FACEH);
+        }
+    }
+    else if (deathmatch && !(!big && m->tics > 0))
     {
         const int frags = Frags(playernum);
 
-        dp_translation = HUDColor(frags < 0 ? cr[CR_RED] :
+        dp_translation = playercolor ? playercolor
+                       : HUDColor(frags < 0 ? cr[CR_RED] :
                                   frags == 0 ? cr[CR_GOLD] : cr[CR_GREEN]);
-        msgmaxx = DrawHUDNum(vx + vw - 2, vy + 2, frags) - 4;
+        msgmaxx = DrawNum(big, vx + vw - margin, vy + margin, frags) - 4;
         dp_translation = NULL;
     }
 
-messages:
     // Messages, top left; the centered one (a secret found) in the middle;
     // on as many lines as they need in the view.
     if (m->tics > 0)
     {
-        DrawWrappedText(vx + 2, vy + 2, msgmaxx, vy + vh - 2, false, m->text);
+        DrawWrappedText(vx + margin, vy + margin, msgmaxx,
+                        vy + vh - margin, false, m->text);
     }
 
     if (m->centertics > 0)
     {
         DrawWrappedText(vx + 2, vy + vh / 2 - 24, vx + vw - 2, vy + vh - 2,
                         true, m->center);
+    }
+}
+
+// Eight players head-to-head: the faces in the middle of the screen, four
+// by two, with the players' frags; cut to its width when narrower.
+static void DrawCenterFaces(const splitview_t *center, const int *list, int n)
+{
+    const int cx = (center->x >> crispy->hires) - WIDESCREENDELTA;
+    const int cy = center->y >> crispy->hires;
+    const int cw = center->w >> crispy->hires;
+    const int ch = center->h >> crispy->hires;
+    const int fw = MIN(FACEW, cw / 4);
+    const int fh = MIN(FACEH, ch / 2);
+    const int x0 = cx + (cw - 4 * fw) / 2;
+    const int y0 = cy + (ch - 2 * fh) / 2;
+    int i;
+
+    for (i = 0; i < n && i < 8; i++)
+    {
+        const int x = x0 + (i % 4) * fw;
+        const int y = y0 + (i / 4) * fh;
+
+        if (!playeringame[list[i]])
+        {
+            continue;
+        }
+
+        DrawFaceBox(list[i], x, y, fw, fh);
+
+        if (deathmatch)
+        {
+            DrawFaceFrags(list[i], x, y, fw, fh);
+        }
     }
 }
 
@@ -951,24 +1277,18 @@ void D_SplitDrawer(void)
     static int last_w[MAXSPLITVIEWS], last_h[MAXSPLITVIEWS];
     int list[MAXSPLITVIEWS];
     splitview_t views[MAXSPLITVIEWS];
-    splitview_t gaps[2];
+    lr_splitgrid_t grid;
     i_viewpalette_t palettes[MAXSPLITVIEWS];
     const boolean saved_automapactive = automapactive;
     const int numplayers = D_SplitPlayers(list);
-    int numviews, numgaps;
+    const splitview_t screen = { 0, 0, SCREENWIDTH, SCREENHEIGHT };
+    int numviews;
     int i;
 
-    numviews = SplitViews(numplayers, views, gaps, &numgaps);
-    hud_numviews = numviews;
+    numviews = SplitViews(numplayers, views, &grid);
     hud_numplayers = numplayers;
 
-    if (numgaps < 0)
-    {
-        const splitview_t screen = { 0, 0, SCREENWIDTH, SCREENHEIGHT };
-
-        FillBlack(&screen);
-        numgaps = 0;
-    }
+    FillBlack(&screen);
 
     for (i = 0; i < numviews; i++)
     {
@@ -1028,7 +1348,8 @@ void D_SplitDrawer(void)
             }
         }
 
-        DrawHUD(playernum, view);
+        DrawHUD(playernum, i, view, HUDStyle(&grid, numviews, i),
+                grid.headtohead && numviews == 8);
 
         palettes[i].palette = view_palettes[playernum];
     }
@@ -1036,9 +1357,10 @@ void D_SplitDrawer(void)
     r_viewindex = 0;
     automapactive = saved_automapactive;
 
-    for (i = 0; i < numgaps; i++)
+    // eight players head-to-head: their faces in the middle
+    if (grid.headtohead && numviews == 8)
     {
-        FillBlack(&gaps[i]);
+        DrawCenterFaces(&grid.center, list, MIN(numplayers, numviews));
     }
 
     I_SetViewPalettes(palettes, numviews);

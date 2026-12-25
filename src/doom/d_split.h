@@ -56,12 +56,19 @@ extern int localplayers;
 #define IS_SPLIT_PLAYER(p) \
     (localplayers > 1 && (p) - players >= 0 && (p) - players < localplayers)
 
-// Core option Multiplayer > 2P Screen Layout.
+// Core options Multiplayer > 2P, 3P, 4P and 8P Screen Layout.
 typedef lr_split_layout_t split_layout_t;
 #define SPLIT_HORIZONTAL LR_SPLIT_HORIZONTAL
 #define SPLIT_VERTICAL   LR_SPLIT_VERTICAL
 
-extern split_layout_t split_layout_2p;
+extern split_layout_t split_layout_2p, split_layout_3p, split_layout_4p,
+                      split_layout_8p;
+
+// The colors of the HUD of a player on the split screen with five players
+// or more, and of the player's name and numbers at the intermission: the
+// HUD font's red (and the status bar's) in the shades of the player's
+// color, a translation for dp_translation.
+byte *D_SplitPlayerColors(int playernum);
 
 // g_game.c: core options Multiplayer > Spawn With Shotgun, Keep Keys on
 // Death, Keep Weapons on Death.

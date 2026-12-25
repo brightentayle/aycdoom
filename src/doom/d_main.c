@@ -83,6 +83,7 @@
 
 #ifdef __LIBRETRO__
 #include "lr_private.h"
+#include "lr_builtin.h" // [AYCDoom] the core's own WAD
 #include "r_skins.h"
 #include "i_swap.h" // [AYCDoom] SHORT
 #include "d_split.h"
@@ -1913,6 +1914,14 @@ void D_DoomMain (void)
 #ifdef __LIBRETRO__
     // [AYCDoom] the Crispness settings are core options
     LR_CrispnessStartup();
+
+    // [AYCDoom] the core's own graphics (lr_builtin.h), which the PWADs
+    // loaded after them can replace
+    {
+        static char builtin_wad[] = LR_BUILTIN_DOOM_WAD;
+
+        D_AddFile(builtin_wad);
+    }
 #endif
 
     // Check which IWAD variant we are using.

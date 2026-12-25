@@ -25,6 +25,7 @@
 #include "SDL_version.h" // [crispy]
 #endif
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -262,6 +263,28 @@ static drawpatchpx_t *const drawxlatabpatchpx_a[2] = {drawtrxlatab, drawxlatab};
 
 static fixed_t dx, dxi, dy, dyi;
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The part of the screen V_DrawPatch() draws in (V_SetPatchClip),
+// in pixels: the whole screen when none is set.
+static int clip_x0, clip_y0, clip_x1 = INT_MAX, clip_y1 = INT_MAX;
+
+void V_SetPatchClip(int x, int y, int w, int h)
+{
+    x += WIDESCREENDELTA;
+
+    clip_x0 = (x * dx) >> FRACBITS;
+    clip_y0 = (y * dy) >> FRACBITS;
+    clip_x1 = ((x + w) * dx) >> FRACBITS;
+    clip_y1 = ((y + h) * dy) >> FRACBITS;
+}
+
+void V_ClearPatchClip(void)
+{
+    clip_x0 = clip_y0 = 0;
+    clip_x1 = clip_y1 = INT_MAX;
+}
+#endif
+
 void V_DrawPatch(int x, int y, patch_t *patch)
 { 
     int count;
@@ -324,6 +347,19 @@ void V_DrawPatch(int x, int y, patch_t *patch)
             break;
         }
 
+#ifdef __LIBRETRO__
+        // [AYCDoom] outside V_SetPatchClip()'s part of the screen
+        if (x >= clip_x1)
+        {
+            break;
+        }
+
+        if (x < clip_x0)
+        {
+            continue;
+        }
+#endif
+
         column = (column_t *)((byte *)patch + LONG(patch->columnofs[col >> FRACBITS]));
 
         // step through the posts in a column
@@ -359,10 +395,19 @@ void V_DrawPatch(int x, int y, patch_t *patch)
             while (count--)
             {
                 // [crispy] too high
+#ifdef __LIBRETRO__
+                // [AYCDoom] and V_SetPatchClip()'s rows
+                if (top >= clip_y0 && top < clip_y1)
+                {
+                    *dest = drawpatchpx(*dest, source[srccol >> FRACBITS]);
+                }
+                top++;
+#else
                 if (top++ >= 0)
                 {
                     *dest = drawpatchpx(*dest, source[srccol >> FRACBITS]);
                 }
+#endif
                 srccol += dyi;
                 dest += SCREENWIDTH;
             }

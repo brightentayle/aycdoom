@@ -1550,9 +1550,10 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "2P Screen Layout",
         "How the screen is split in a two-player game (Setup: Level Warp > "
         "Local players) or demo. Horizontal: player 1 above, player 2 below. "
-        "Vertical: player 1 on the left, player 2 on the right. Three "
-        "players have the top half for player 1 and the quarters below for "
-        "players 2 and 3; four players a quarter each.",
+        "Vertical: player 1 on the left, player 2 on the right. In Heretic, "
+        "Hexen and Strife, three players have the top half for player 1 and "
+        "the quarters below for players 2 and 3; four players a quarter "
+        "each.",
         NULL,
         "multiplayer",
         {
@@ -1561,6 +1562,56 @@ static struct retro_core_option_v2_definition option_defs_us[] =
             { NULL, NULL },
         },
         "horizontal"
+    },
+    {
+        "aycdoom_split3p",
+        "Multiplayer > 3P Screen Layout",
+        "3P Screen Layout",
+        "How the screen is split in a three-player game or demo. "
+        "Horizontal: player 1 on the top half, players 2 and 3 on the "
+        "quarters below. Vertical: three columns, side by side.",
+        NULL,
+        "multiplayer",
+        {
+            { "horizontal", "Horizontal" },
+            { "vertical",   "Vertical" },
+            { NULL, NULL },
+        },
+        "horizontal"
+    },
+    {
+        "aycdoom_split4p",
+        "Multiplayer > 4P Screen Layout",
+        "4P Screen Layout",
+        "How the screen is split in a four-player game or demo. Horizontal: "
+        "a quarter each. Vertical: four columns, side by side. "
+        "Head-to-Head: a quarter each, the players' faces together in the "
+        "middle of the screen with their keys and frags.",
+        NULL,
+        "multiplayer",
+        {
+            { "horizontal", "Horizontal" },
+            { "vertical",   "Vertical" },
+            { "headtohead", "Head-to-Head" },
+            { NULL, NULL },
+        },
+        "horizontal"
+    },
+    {
+        "aycdoom_split8p",
+        "Multiplayer > 8P Screen Layout",
+        "8P Screen Layout",
+        "How the screen is split in an eight-player game or demo. Boxed: "
+        "two rows of four views. Head-to-Head: the views around the middle "
+        "of the screen, where the players' faces are, with their frags.",
+        NULL,
+        "multiplayer",
+        {
+            { "boxed",      "Boxed" },
+            { "headtohead", "Head-to-Head" },
+            { NULL, NULL },
+        },
+        "boxed"
     },
     // These change how the game plays: never in a demo (recording or
     // playing) or a network game.

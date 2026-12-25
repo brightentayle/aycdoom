@@ -86,6 +86,7 @@ endif
 # libretro glue, shared by the games
 SOURCES_C := \
    libretro/libretro.c \
+   libretro/lr_builtin.c \
    libretro/lr_content.c \
    libretro/lr_input.c \
    libretro/lr_opl.c \

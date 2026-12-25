@@ -163,6 +163,13 @@ on that IWAD. A folder named after a PWAD (`autoload/scythe.wad/`, made by
 hand) is loaded with that PWAD. Without a system folder from the frontend,
 the autoload folders go in `<savefiles>/AYCDoom/autoload/`.
 
+DOOM also gets a WAD of the core's own, built into it
+(`libretro/data/AYCDOOM_Doom.wad`): graphics that the games lack, for now
+the tiny key icons of the smaller split views (AYKEYS0 to AYKEYS5: the blue,
+yellow and red key cards, then skull keys). It is loaded right after the
+IWAD, before the autoload folders and the PWADs, whose lumps of the same
+names replace its own.
+
 Quick Menu > Restart goes back to the title screen. Loading a different game
 needs a fresh start of the core, as Crispy Doom keeps its state in global
 variables: RetroArch reloads the core when it loads other content, and a
@@ -644,8 +651,32 @@ local deathmatch (see [Local deathmatch in Strife](#local-deathmatch-in-strife))
   own messages (Hexen's yellow ones in yellow), crosshair and screen tints:
   damage and pickups, and in Hexen poison, freezing and the flashes of the
   Bloodscourge and the Wraithverge.
-* The screen layouts are DOOM's (2P Screen Layout for two players).
-  Sounds are heard from the player nearest to them.
+* The screen layouts (DOOM's before its own, see
+  [Local multiplayer](#local-multiplayer-splitscreen)):
+  * 2 players: core option Multiplayer > **2P Screen Layout**, Horizontal
+    (player 1 above, player 2 below) or Vertical (player 1 on the left,
+    player 2 on the right), changed at once.
+  * 3 players: player 1 above, across the screen; players 2 and 3 below, on
+    the left and on the right.
+  * 4 players: a quarter of the screen each, players 1 and 2 above, 3 and 4
+    below.
+  * 5 to 16 players: a grid, in the order of the players, left to right and
+    top to bottom. Its rows and columns are the ones whose views come
+    closest to the shape of a 4:3 screen at the core option Visuals >
+    Aspect Ratio, an empty place counting against them a little; a last row
+    with fewer views is centred, on black. Columns by rows:
+
+    | Players | 4:3, 3:2 | 16:10 | 16:9 | 21:9 |
+    |---|---|---|---|---|
+    | 5, 6 | 3 x 2 | 3 x 2 | 3 x 2 | 3 x 2 |
+    | 7, 8 | 3 x 3 | 3 x 3 | 4 x 2 | 4 x 2 |
+    | 9 | 3 x 3 | 3 x 3 | 3 x 3 | 5 x 2 |
+    | 10 | 4 x 3 | 4 x 3 | 4 x 3 | 5 x 2 |
+    | 11, 12 | 4 x 3 | 4 x 3 | 4 x 3 | 4 x 3 |
+    | 13 to 15 | 4 x 4 | 5 x 3 | 5 x 3 | 5 x 3 |
+    | 16 | 4 x 4 | 4 x 4 | 4 x 4 | 6 x 3 |
+
+* Sounds are heard from the player nearest to them.
 * Players start on the map's player starts (Hexen: those of the hub's
   entrance they came by; players 5 to 8 on Hexen's starts 9100 to 9103).
   Those without one (players 5 to 16 in Heretic, 9 to 16 in Hexen, or a
@@ -734,8 +765,9 @@ its local games, with the game types of crispy-strife-setup.
   pickups (Strife's deathmatch gives every key, so no door is locked to
   anyone), and with five views a message takes the place of the frags at
   the top right while it shows.
-* The screen layouts are DOOM's (2P Screen Layout for two players).
-  Sounds are heard from the player nearest to them.
+* The screen layouts are those of Heretic and Hexen (see
+  [above](#local-multiplayer-in-heretic-and-hexen)). Sounds are heard
+  from the player nearest to them.
 * Savegames keep the players, and the game mode in Crispy Strife's extended
   savegame data: a local deathmatch loads as it was saved. One with players
   9 to 16 saves in Strife's format with all 16 and a version of its own,
@@ -794,42 +826,66 @@ players, whatever Setup says.
   2 to 16 move through it with the D-Pad or the left stick, B selects, Y goes
   back. Cheats typed on the keyboard are player 1's. There is no chat, and
   the spy key (F12) does nothing.
-* The screen layouts:
-  * 2 players: core option Multiplayer > **2P Screen Layout**, Horizontal
-    (player 1 above, player 2 below) or Vertical (player 1 on the left,
-    player 2 on the right), changed at once.
-  * 3 players: player 1 above, across the screen; players 2 and 3 below, on
-    the left and on the right.
-  * 4 players: a quarter of the screen each, players 1 and 2 above, 3 and 4
-    below.
-  * 5 to 16 players: a grid, in the order of the players, left to right and
-    top to bottom. Its rows and columns are the ones whose views come
-    closest to the shape of a 4:3 screen at the core option Visuals >
-    Aspect Ratio, an empty place counting against them a little; a last row
-    with fewer views is centred, on black. Columns by rows:
+* The screen layouts, in rows of views in the order of the players, left
+  to right and top to bottom, the fuller rows at the bottom; the core
+  options Multiplayer > **2P Screen Layout**, **3P Screen Layout**, **4P
+  Screen Layout** and **8P Screen Layout** change them at once:
+  * 2 players: Horizontal (player 1 above, player 2 below) or Vertical
+    (player 1 on the left, player 2 on the right).
+  * 3 players: Horizontal (player 1 above, across the screen; players 2
+    and 3 below, on the left and on the right) or Vertical (three columns).
+  * 4 players: Horizontal (a quarter of the screen each, players 1 and 2
+    above, 3 and 4 below), Vertical (four columns) or Head-to-Head (the
+    quarters, with the players' faces together in the middle of the
+    screen).
+  * 5 to 8 players: two rows: 2 and 3 views, 3 and 3, 3 and 4; for 8,
+    Boxed (4 and 4) or Head-to-Head (three rows of three, the faces of the
+    eight players in the middle of the screen in place of a view).
+  * 9 to 15 players: three rows (3, 3 and 3 views; 3, 3, 4; 3, 4, 4; 4, 4,
+    4; 4, 4, 5; 4, 5, 5; 5, 5, 5).
+  * 16 players: four rows of four.
 
-    | Players | 4:3, 3:2 | 16:10 | 16:9 | 21:9 |
-    |---|---|---|---|---|
-    | 5, 6 | 3 x 2 | 3 x 2 | 3 x 2 | 3 x 2 |
-    | 7, 8 | 3 x 3 | 3 x 3 | 4 x 2 | 4 x 2 |
-    | 9 | 3 x 3 | 3 x 3 | 3 x 3 | 5 x 2 |
-    | 10 | 4 x 3 | 4 x 3 | 4 x 3 | 5 x 2 |
-    | 11, 12 | 4 x 3 | 4 x 3 | 4 x 3 | 4 x 3 |
-    | 13 to 15 | 4 x 4 | 5 x 3 | 5 x 3 | 5 x 3 |
-    | 16 | 4 x 4 | 4 x 4 | 4 x 4 | 6 x 3 |
-
+  The views keep these rows at every Visuals > Aspect Ratio (narrower at
+  4:3). Heretic, Hexen and Strife have the layouts of
+  [their own section](#local-multiplayer-in-heretic-and-hexen).
   In every layout the sky reaches the top of each view, as on a full
   screen.
-* Each view has its player's weapon and a HUD in its corners: the face on
-  the player's color (the face of their skin), health, armor, the ammo of
-  the weapon in hand, the keys (not in deathmatch, where every player has
-  them all), and the frags in deathmatch. With five views its numbers are
-  in the small font of the messages (STCFN) instead of the status bar's
-  big digits (STTNUM), which would hide too much of the view. A view too
-  short for all of it leaves the face out: health with armor above it at
-  the bottom left, the ammo with the keys above it at the bottom right.
-  With more than five players there is no HUD: the views are too small for
-  it, and show only the player's crosshair and messages.
+* Each view has its player's weapon and a HUD in its corners, laid out for
+  the size of the view: the face on the player's color (the face of their
+  skin), health, armor, the ammo of the weapon in hand, the keys (not in
+  deathmatch, where every player has them all), and the frags in
+  deathmatch.
+  * The larger views (two players, three and four in rows, the top row of
+    five) have the status bar's big numbers (STTNUM) and keys: the face
+    at the bottom left with armor above health beside it, the keys above
+    the ammo at the bottom right, the frags at the top right. Three
+    players in columns have the face at the bottom right with the ammo
+    above it, and the keys above armor and health at the bottom left.
+  * The smaller views (four players in columns, the bottom row of five,
+    six to eight players, the top rows of nine to eleven) have the
+    numbers of the small font of the messages (STCFN) and tiny keys
+    (AYKEYS0 to AYKEYS5, the core's own: see
+    [Loading games](#loading-games)): the keys above armor and health at
+    the bottom left, the face at the bottom right with the ammo above it,
+    the frags at the top right.
+  * The smallest views (rows of four, with nine players or more) have no
+    armor: health and armor in one number (or the health alone when it is
+    below the armor) at the bottom left, a strip of the face (its eyes)
+    in the middle of the bottom, the keys above the ammo at the bottom
+    right; in rows of five, the keys above the strip of the face at the
+    bottom left, the ammo above the health at the bottom right.
+  * Four players head-to-head: each face in the corner at the middle of
+    the screen, with the player's frags on it in the status bar's small
+    yellow digits (STYSNUM, those of the weapons owned) and the status
+    bar's keys beyond it; armor, health and ammo along the bottom of the
+    view in the small font. Eight players head-to-head: their faces in the
+    middle of the screen, four by two, with their frags, the views with
+    the small font's numbers and no face.
+
+  A face with no room left beside the numbers (at narrower aspect ratios)
+  is left out. With five players or more, the views with the small font
+  show health, armor, ammo and frags in the player's color, whatever the
+  Colored HUD setting.
 * Core options Multiplayer > **Spawn With Shotgun**, **Keep Keys on Death**
   and **Keep Weapons on Death**, all OFF by default:
   * Spawn With Shotgun (deathmatch): every player starts, and comes back,
@@ -848,7 +904,7 @@ players, whatever Setup says.
   "YELLOW KEY?"); a secret found (core option Report Revealed Secrets on) is
   "SECRET FOUND", an ordinary message instead of one in the middle of the
   view. In deathmatch, a message takes the place of the frags at the top
-  right while it shows.
+  right of the views with the small font while it shows.
 * The players' colors are Doom's green, gray (indigo), brown and red for
   players 1 to 4, and for players 5 to 16, which Doom never had, blue,
   yellow, purple, white, orange, pink, lime, black, sky blue, tan, olive and
@@ -878,8 +934,8 @@ players, whatever Setup says.
 * A player with no room to spawn (every spot taken, by other players or
   monsters) waits instead of spawning inside something: their view stays at
   the start of their turn (deathmatch) or at their start (co-op), with only
-  "WAITING TO RESPAWN" in it ("RESPAWNING" with five views or more), no
-  weapon and no HUD. No one sees or hits a waiting player, and monsters
+  "WAITING TO RESPAWN" in it ("RESPAWNING" at the top left of the views
+  with the small font), no weapon and no HUD. No one sees or hits a waiting player, and monsters
   leave them alone. They spawn, in a teleport fog, as soon as one of their
   spots is free, at the first free one in the order above (in deathmatch,
   the start of their turn first). When several players wait, the lower
@@ -895,15 +951,22 @@ players, whatever Setup says.
 * The intermission screen marks every local player as "you", with the face
   of the player's skin on each portrait (the dead face atop the deathmatch
   table). At the end of a deathmatch map it shows the map's name without
-  "Finished!" (WIF). With five players or more its tallies fit their rows
-  (and the deathmatch table its columns) closer together, and where the
-  columns are too narrow for the big digits the deathmatch table's frags
-  are in the small font. With more than eight players the portraits are
-  half their size, the numbers in the small font, the deathmatch table
-  starts where "Finished!" was, and where the rows come closer than a
-  portrait's height the portraits down the left zig-zag in two columns;
-  with columns too narrow for two digits each, every other column of frags
-  is in gold.
+  "Finished!" (WIF).
+  * With five to eight players the portraits are cut to fit: the victims
+    across the top of the deathmatch table narrower (with seven or eight,
+    their left part), and the portraits down the left (the killers, and
+    the players of the co-op tally) to the middle rows of the face. The
+    numbers are in the big digits up to six players (a deathmatch frag of
+    two digits in the small font where the column is too narrow for the
+    big ones), in the small font with seven or eight.
+  * With more than eight players the tally is a list of the players under
+    the map's name, in the small font and in the players' colors: the name
+    of each player's skin (PLAYER 1 to PLAYER 16 with the game's own) and,
+    in deathmatch, the frags (K.: the other players killed, less the
+    player's own deaths, as Doom's total) and the deaths (D.: by any
+    player, the player included, or by the world), the most frags first,
+    then the fewest deaths. In co-op the kills, items and secrets (K., I.,
+    S.) and the frags (F.), the most kills first, then items and secrets.
 * **Demos** of more than one player (co-operative or deathmatch demos, as
   recorded by the games' network games or by Setup's "Record a demo"; up
   to four players in DOOM and Heretic, eight in Hexen and Strife) play back
@@ -1183,6 +1246,9 @@ M_SCRNSZ shows what the IWAD has there. All options but "Boot Into Setup" and
 | | Player 1 Skin | Default, then the skins found (see Skins) |
 | | Player 2 to Player 16 Skin | Default, then the skins found |
 | Multiplayer | 2P Screen Layout | Horizontal, Vertical |
+| | 3P Screen Layout (DOOM) | Horizontal, Vertical |
+| | 4P Screen Layout (DOOM) | Horizontal, Vertical, Head-to-Head |
+| | 8P Screen Layout (DOOM) | Boxed, Head-to-Head |
 | | Spawn With Shotgun | OFF, ON |
 | | Keep Keys on Death | OFF, ON |
 | | Keep Weapons on Death | OFF, ON |
@@ -1269,6 +1335,9 @@ games use (see [Heretic, Hexen and Strife](#heretic-hexen-and-strife)).
 
 ## Credits
 
+* The tiny key icons of DOOM's split views (`libretro/data/AYCDOOM_Doom.wad`)
+  and the designs of DOOM's split views, HUDs and intermission tallies
+  were made for AYCDoom.
 * [Crispy Doom](https://github.com/fabiangreffrath/crispy-doom), by Fabian
   Greffrath and contributors, on [Chocolate Doom](https://www.chocolate-doom.org/),
   by Simon Howard and contributors (GNU GPL, version 2 or later).
