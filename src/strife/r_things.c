@@ -971,8 +971,11 @@ void R_DrawPSprite (pspdef_t* psp, psprnum_t psprnum) // [crispy] read psprnum
     }
 
     // [crispy] free look
-    // [AYCDoom] and the place of the weapon in a split screen view
-    vis->texturemid += FixedMul(pspriteiscale, (centery - pspr_centery) << FRACBITS);
+    // [AYCDoom] and the place of the weapon in a split screen view, by
+    // the vertical step (pspriteiscale is the horizontal one, as large
+    // in High detail only: the weapon moved two or four times as far as
+    // the view in Low and Potato detail), as in DOOM
+    vis->texturemid += FixedMul(pspriteiscale, (centery - pspr_centery) << FRACBITS) >> detailshift;
 #else
     if (crispy->uncapped && psprnum < ps_targcenter)
     {

@@ -503,9 +503,13 @@ void R_DrawVisSprite(vissprite_t * vis, int x1, int x2)
     {
 #ifdef __LIBRETRO__
         // [AYCDoom] the place of the weapon in a split screen view
-        // (pspr_centery is viewheight / 2 in any other)
+        // (pspr_centery is viewheight / 2 in any other). The picture moves
+        // by the column's vertical step, dc_iscale: the horizontal one
+        // (xiscale) is as large in High detail only, and with it the
+        // weapon's pixels slid inside its outline in Low and Potato
+        // detail, while looking up or down.
         dc_texturemid += FixedMul(((centery - pspr_centery) << FRACBITS),
-                                  vis->xiscale);
+                                  dc_iscale);
         sprtopscreen += (pspr_centery - centery) << FRACBITS;
 #else
         dc_texturemid += FixedMul(((centery - viewheight / 2) << FRACBITS),
