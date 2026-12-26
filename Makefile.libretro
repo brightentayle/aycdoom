@@ -90,6 +90,7 @@ SOURCES_C := \
    libretro/lr_content.c \
    libretro/lr_input.c \
    libretro/lr_opl.c \
+   libretro/lr_render.c \
    libretro/lr_sound.c \
    libretro/lr_limiter.c \
    libretro/lr_skinwad.c \

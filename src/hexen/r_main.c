@@ -21,6 +21,7 @@
 #include "m_bbox.h"
 #include "p_mapformat.h"
 #include "r_local.h"
+#include "lr_render.h" // [AYCDoom] Textureless Flats, Low and Potato detail
 #include "a11y.h" // [crispy] A11Y
 #ifdef __LIBRETRO__
 #include "lr_split.h" // [AYCDoom] local multiplayer
@@ -835,6 +836,12 @@ static void R_SetViewTables(void)
 #endif
 
     detailshift = setdetail;
+#ifdef __LIBRETRO__
+    if (detailshift < 0 || detailshift > LR_DETAIL_POTATO)
+    {
+        detailshift = 0;
+    }
+#endif
     viewwidth = scaledviewwidth >> detailshift;
     viewwidth_nonwide = scaledviewwidth_nonwide >> detailshift;
 
@@ -845,7 +852,15 @@ static void R_SetViewTables(void)
     centerxfrac_nonwide = (viewwidth_nonwide / 2) << FRACBITS;
     projection = centerxfrac_nonwide;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Low and Potato detail: the high detail drawers draw the
+    // view two or four times narrower, widened when it is done
+    // (R_RenderPlayerView), as the translucent and translated columns have
+    // no low detail drawers
+    if (1)
+#else
     if (!detailshift)
+#endif
     {
         colfunc = basecolfunc = R_DrawColumn;
         tlcolfunc = R_DrawTLColumn;
@@ -1233,5 +1248,13 @@ void R_RenderPlayerView(player_t * player)
     R_DrawPlanes();
     NetUpdate();                // check for new console commands
     R_DrawMasked();
+#ifdef __LIBRETRO__
+    // [AYCDoom] Low and Potato detail: the narrow view made as wide as it is
+    if (detailshift)
+    {
+        LR_WidenView(ylookup, columnofs[0], viewwidth, scaledviewwidth,
+                     viewheight, detailshift);
+    }
+#endif
     NetUpdate();                // check for new console commands
 }

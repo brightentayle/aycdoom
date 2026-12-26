@@ -968,6 +968,15 @@ void InitMapInfo(void);
 void P_Init(void);
 // called by startup code
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Visuals > Alt. Gauntlet Animation (p_pspr.c): the Fighter's
+// one-two-three punch swings the right fist, then the left, then the
+// right, and the other way round after three hits in a row
+extern boolean alt_gauntlet;
+boolean P_PunchMirrored(player_t *player, pspdef_t *psp);
+void P_PunchReset(player_t *player);
+#endif
+
 int P_GetMapCluster(int map);
 int P_TranslateMap(int map);
 int P_GetMapCDTrack(int map);

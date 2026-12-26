@@ -35,6 +35,7 @@
 
 #include "p_mapformat.h"
 #include "r_local.h"
+#include "lr_render.h" // [AYCDoom] Textureless Flats, Low and Potato detail
 #include "r_sky.h"
 #include "st_stuff.h" // [crispy]
 #ifdef __LIBRETRO__
@@ -967,6 +968,12 @@ static void R_SetViewTables (void)
 #endif
 
     detailshift = setdetail;
+#ifdef __LIBRETRO__
+    if (detailshift < 0 || detailshift > LR_DETAIL_POTATO)
+    {
+	detailshift = 0;
+    }
+#endif
     viewwidth = scaledviewwidth>>detailshift;
     viewwidth_nonwide = scaledviewwidth_nonwide>>detailshift;
 	
@@ -1314,6 +1321,20 @@ void R_RenderPlayerView (player_t* player)
     NetUpdate ();
     
     R_DrawMasked ();
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Low and Potato detail: the high detail drawers (Strife's
+    // only ones) draw the view two or four times narrower, made as wide as
+    // it is here
+    if (detailshift)
+    {
+	extern pixel_t *ylookup[MAXHEIGHT]; // r_draw.c
+	extern int columnofs[MAXWIDTH];
+
+	LR_WidenView(ylookup, columnofs[0], viewwidth, scaledviewwidth,
+	             viewheight, detailshift);
+    }
+#endif
 
     // Check for new console commands.
     NetUpdate ();				

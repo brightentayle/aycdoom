@@ -62,6 +62,9 @@
 #include "sounds.h"
 
 #include "m_menu.h"
+#ifdef __LIBRETRO__
+#include "lr_render.h" // [AYCDoom] LR_DETAIL_POTATO
+#endif
 #include "m_crispy.h" // [crispy] Crispness menu
 
 #include "v_trans.h" // [crispy] colored "invert mouse" message
@@ -1561,6 +1564,18 @@ void M_DrawOptions(void)
          && detail_x - SHORT(high->leftoffset) + SHORT(high->width) <= ORIGWIDTH
          && detail_x - SHORT(low->leftoffset) + SHORT(low->width) <= ORIGWIDTH)
         {
+            if (detailLevel == LR_DETAIL_POTATO)
+            {
+                // Potato has no patch: the word where LOW starts, in the
+                // middle of its height
+                const int top = OptionsDef.y + LINEHEIGHT * detail
+                              - SHORT(low->topoffset);
+
+                M_WriteText(detail_x - SHORT(low->leftoffset),
+                            top + (SHORT(low->height) - M_StringHeight("POTATO")) / 2,
+                            "POTATO");
+            }
+            else
             V_DrawPatchDirect(detail_x, OptionsDef.y + LINEHEIGHT * detail,
                               detailLevel ? low : high);
         }
@@ -1571,7 +1586,8 @@ void M_DrawOptions(void)
 
             M_WriteText(OptionsDef.x - SHORT(label->leftoffset) + SHORT(label->width) + 6,
                         OptionsDef.y + LINEHEIGHT * detail + 8 - (M_StringHeight("HIGHLOW")/2),
-                        detailLevel ? "LOW" : "HIGH");
+                        detailLevel == LR_DETAIL_POTATO ? "POTATO"
+                        : detailLevel ? "LOW" : "HIGH");
         }
     }
     else
@@ -1588,6 +1604,9 @@ void M_DrawOptions(void)
     {
     M_WriteText(OptionsDef.x + M_StringWidth("Graphic Detail: "),
                 OptionsDef.y + LINEHEIGHT * detail + 8 - (M_StringHeight("HighLow")/2),
+#ifdef __LIBRETRO__
+                detailLevel == LR_DETAIL_POTATO ? "Potato" :
+#endif
                 detailLevel ? "Low" : "High");
     }
 
@@ -2182,12 +2201,22 @@ static void M_MouseInvert(int choice)
 void M_ChangeDetail(int choice)
 {
     choice = 0;
+#ifdef __LIBRETRO__
+    // [AYCDoom] High, Low, then FastDoom's Potato (columns four pixels wide)
+    detailLevel = detailLevel >= 0 && detailLevel < LR_DETAIL_POTATO
+                ? detailLevel + 1 : 0;
+#else
     detailLevel = 1 - detailLevel;
+#endif
 
     R_SetViewSize (screenblocks, detailLevel);
 
     if (!detailLevel)
 	players[consoleplayer].message = DEH_String(DETAILHI);
+#ifdef __LIBRETRO__
+    else if (detailLevel == LR_DETAIL_POTATO)
+	players[consoleplayer].message = DEH_String("Potato detail.");
+#endif
     else
 	players[consoleplayer].message = DEH_String(DETAILLO);
 }

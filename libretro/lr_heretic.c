@@ -227,6 +227,13 @@ static void ApplyOptions(const lr_game_options_t *o)
     split_layout_2p = o->split2p;
     keep_keys_on_death = o->keep_keys;
     keep_weapons_on_death = o->keep_weapons;
+
+    // Visuals > Graphic Detail (DOOM's Options menu item)
+    if (detailLevel != o->detail)
+    {
+        detailLevel = o->detail;
+        R_SetViewSize(BETWEEN(3, 11, screenblocks), detailLevel);
+    }
 }
 
 // Gamma Correction: as the gamma key (mn_menu.c), the tints kept.

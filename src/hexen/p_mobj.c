@@ -1392,6 +1392,9 @@ void P_SpawnPlayer(mapthing_t * mthing)
     mobj->player = p;
     mobj->health = p->health;
     p->mo = mobj;
+#ifdef __LIBRETRO__
+    P_PunchReset(p); // [AYCDoom] a new mobj starts a new combo
+#endif
     p->playerstate = PST_LIVE;
     p->refire = 0;
     P_ClearMessage(p);

@@ -220,6 +220,54 @@ static int WeaponManaUse[NUMCLASSES][NUMWEAPONS] = {
 //
 //---------------------------------------------------------------------------
 
+#ifdef __LIBRETRO__
+//---------------------------------------------------------------------------
+//
+// [AYCDoom] Visuals > Alt. Gauntlet Animation
+//
+// The Fighter's punches count the hits in a row in his mobj's special1:
+// the third one is the big punch. With the option on, the second of three
+// swings shows the left fist (his punch sprites mirrored), so that the
+// three go right, left, right; after a big punch, the next three go left,
+// right, left, until a punch misses. Only the drawing changes: the game
+// does not see it, demos and saved games are the same.
+//
+//---------------------------------------------------------------------------
+
+boolean alt_gauntlet = false;
+
+static boolean punch_mirrored[MAXPLAYERS]; // the swing under way
+static boolean punch_lefty[MAXPLAYERS];    // the combo starts on the left
+
+void P_PunchReset(player_t *player)
+{
+    int i = player - players;
+
+    punch_mirrored[i] = punch_lefty[i] = false;
+}
+
+// A swing starts: hits 0 and 2 of a combo on one side, hit 1 the other.
+static void PunchSwing(player_t *player)
+{
+    int i = player - players;
+
+    punch_mirrored[i] = ((player->mo->special1.i & 1) != 0) != punch_lefty[i];
+}
+
+boolean P_PunchMirrored(player_t *player, pspdef_t *psp)
+{
+    if (!alt_gauntlet || player == NULL || player->mo == NULL
+     || psp != &player->psprites[ps_weapon] || psp->state == NULL)
+    {
+        return false;
+    }
+
+    return psp->state >= &states[S_PUNCHATK1_1]
+        && psp->state <= &states[S_PUNCHATK2_9]
+        && punch_mirrored[player - players];
+}
+#endif
+
 void P_SetPsprite(player_t * player, int position, statenum_t stnum)
 {
     pspdef_t *psp;
@@ -233,6 +281,12 @@ void P_SetPsprite(player_t * player, int position, statenum_t stnum)
             psp->state = NULL;
             break;
         }
+#ifdef __LIBRETRO__
+        if (stnum == S_PUNCHATK1_1 && position == ps_weapon && player->mo)
+        {
+            PunchSwing(player); // [AYCDoom] Alt. Gauntlet Animation
+        }
+#endif
         state = &states[stnum];
         psp->state = state;
         psp->tics = state->tics;        // could be 0
@@ -1406,6 +1460,9 @@ void A_FPunchAttack(mobj_t *actor, player_t *player, pspdef_t *psp)
     }
     // didn't find any creatures, so try to strike any walls
     pmo->special1.i = 0;
+#ifdef __LIBRETRO__
+    punch_lefty[player - players] = false; // [AYCDoom] the combo is over
+#endif
 
     angle = pmo->angle;
     slope = P_AimLineAttack(pmo, angle, MELEERANGE);
@@ -1415,6 +1472,10 @@ void A_FPunchAttack(mobj_t *actor, player_t *player, pspdef_t *psp)
     if (pmo->special1.i == 3)
     {
         pmo->special1.i = 0;
+#ifdef __LIBRETRO__
+        // [AYCDoom] the next three punches start with the other fist
+        punch_lefty[player - players] = !punch_lefty[player - players];
+#endif
         P_SetPsprite(player, ps_weapon, S_PUNCHATK2_1);
         S_StartSound(pmo, SFX_FIGHTER_GRUNT);
     }

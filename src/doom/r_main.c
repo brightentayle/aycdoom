@@ -36,6 +36,7 @@
 #include "i_system.h" // [crispy] I_Realloc()
 #include "p_local.h" // [crispy] MLOOKUNIT
 #include "r_local.h"
+#include "lr_render.h" // [AYCDoom] Textureless Flats, Low and Potato detail
 #include "r_sky.h"
 #include "st_stuff.h" // [crispy] ST_refreshBackground()
 #include "a11y.h" // [crispy] A11Y
@@ -955,6 +956,12 @@ static void R_SetViewTables (void)
 #endif
     
     detailshift = setdetail;
+#ifdef __LIBRETRO__
+    if (detailshift < 0 || detailshift > LR_DETAIL_POTATO)
+    {
+	detailshift = 0;
+    }
+#endif
     viewwidth = scaledviewwidth>>detailshift;
     viewwidth_nonwide = scaledviewwidth_nonwide>>detailshift;
 	
@@ -965,7 +972,13 @@ static void R_SetViewTables (void)
     centerxfrac_nonwide = (viewwidth_nonwide/2)<<FRACBITS;
     projection = centerxfrac_nonwide;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Potato detail: the high detail drawers draw the view four
+    // times narrower, widened when it is done (R_RenderPlayerView)
+    if (detailshift != 1)
+#else
     if (!detailshift)
+#endif
     {
 	colfunc = basecolfunc = R_DrawColumn;
 	fuzzcolfunc = R_DrawFuzzColumn;
@@ -1050,7 +1063,13 @@ static void R_SetViewTables (void)
 	flipscreenwidth[i] = crispy->fliplevels ? j : i;
     }
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] (a Potato view is mirrored while it is narrow)
+    flipviewwidth = flipscreenwidth + (crispy->fliplevels ? (SCREENWIDTH -
+                    (detailshift == LR_DETAIL_POTATO ? viewwidth : scaledviewwidth)) : 0);
+#else
     flipviewwidth = flipscreenwidth + (crispy->fliplevels ? (SCREENWIDTH - scaledviewwidth) : 0);
+#endif
 
     // [crispy] forcefully initialize the status bar backing screen
 #ifdef __LIBRETRO__
@@ -1312,6 +1331,18 @@ void R_RenderPlayerView (player_t* player)
     // [crispy] draw fuzz effect independent of rendering frame rate
     R_SetFuzzPosDraw();
     R_DrawMasked ();
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Potato detail: the narrow view made as wide as it is
+    if (detailshift == LR_DETAIL_POTATO)
+    {
+	extern pixel_t *ylookup[MAXHEIGHT]; // r_draw.c
+	extern int columnofs[MAXWIDTH];
+
+	LR_WidenView(ylookup, columnofs[0], viewwidth, scaledviewwidth,
+	             viewheight, detailshift);
+    }
+#endif
 
     // Check for new console commands.
     NetUpdate ();				

@@ -49,6 +49,7 @@
 
 #include "lr_game.h"
 #include "lr_private.h"
+#include "lr_render.h"
 #include "lr_txt.h"
 #include "libretro_core_options.h"
 
@@ -344,6 +345,9 @@ typedef struct
     int aspect_correction;
     unsigned fps;
     int gamma;              // crispy->gamma: 0 to 17, 9 off
+    int flat_surfaces;      // LR_FLATS_*: Textureless Flats
+    int detail;             // Heretic, Hexen, Strife: Graphic Detail
+    int alt_gauntlet;       // Hexen: Alt. Gauntlet Animation
 
     // Visuals: Chocolate Doom's accessibility settings
     int sector_lighting;
@@ -553,6 +557,14 @@ static void ReadCoreOptions(core_options_t *o)
     }
 
     o->gamma = GammaLevel(OptionValue("aycdoom_gamma"));
+    value = OptionValue("aycdoom_flat_surfaces");
+    o->flat_surfaces = !strcmp(value, "fullbright") ? LR_FLATS_FULLBRIGHT
+                     : !strcmp(value, "lit") ? LR_FLATS_LIT
+                     : LR_FLATS_TEXTURED;
+    value = OptionValue("aycdoom_detail");
+    o->detail = !strcmp(value, "potato") ? LR_DETAIL_POTATO
+              : !strcmp(value, "low") ? 1 : 0;
+    o->alt_gauntlet = OptionEnabled("aycdoom_alt_gauntlet");
 
     o->sector_lighting = OptionEnabled("aycdoom_a11y_sector_lighting");
     o->weapon_flash = OptionEnabled("aycdoom_a11y_weapon_flash");
@@ -708,6 +720,8 @@ static void ApplyGameOptions(const core_options_t *o)
     g.keep_keys = o->keep_keys;
     g.keep_weapons = o->keep_weapons;
     g.graphical_startup = o->graphical_startup;
+    g.detail = o->detail;
+    g.alt_gauntlet = o->alt_gauntlet;
 
     if (lr_game->ApplyOptions != NULL)
     {
@@ -727,6 +741,7 @@ static void ApplySimpleOptions(const core_options_t *o)
     a11y_invul_colormap = o->invul_colormap;
     a11y_weapon_palette = o->weapon_palette;
     a11y_extra_lighting = o->extra_lighting;
+    lr_flat_surfaces = o->flat_surfaces;
 
     runcentering = o->run_centers_view;
     arrowturn_sensitivity = o->arrow_turn_speed;
@@ -1363,6 +1378,10 @@ static const struct
     { "aycdoom_aspect_correction",      IN_ALL },
     { "aycdoom_framerate",              IN_ALL },
     { "aycdoom_gamma",                  IN_ALL },
+    // (DOOM's Graphic Detail is in its Options menu)
+    { "aycdoom_detail",                 IN_HERETIC | IN_HEXEN | IN_STRIFE },
+    { "aycdoom_flat_surfaces",          IN_ALL },
+    { "aycdoom_alt_gauntlet",           IN_HEXEN },
     { "aycdoom_a11y_sector_lighting",   IN_ALL },
     { "aycdoom_a11y_weapon_flash",      IN_ALL },
     { "aycdoom_a11y_weapon_pspr",       IN_DOOM | IN_RAVEN },
@@ -1920,6 +1939,7 @@ void retro_unload_game(void)
     }
 
     endoom_pending = false;
+    LR_ResetFlatColors();
 }
 
 unsigned retro_get_region(void)

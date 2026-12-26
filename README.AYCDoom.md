@@ -607,7 +607,8 @@ Visuals.
 
 Core Options shows only the options these games use: Boot Into Setup (and
 Graphical Startup in Hexen), Main Menu Layout, the Visuals options Hi-Res Rendering, Aspect Ratio, Aspect
-Ratio Correction, Framerate Limit, Gamma Correction and the accessibility
+Ratio Correction, Framerate Limit, Gamma Correction, Graphic Detail,
+Textureless Flats (and Alt. Gauntlet Animation in Hexen) and the accessibility
 options that the game has (see Visuals: accessibility), the Audio options
 Sound Effects, Music and Sample Rate (and Pitch-Shifted Sounds in Heretic
 and Hexen), the Input options for the keyboard, mouse and gamepad sticks,
@@ -1209,7 +1210,9 @@ Detail's HIGH / LOW and the "Screen Size" label from the IWAD's own graphics
 (M_GDHIGH, M_GDLOW, M_SCRNSZ) as in Doom, also with the BFG Edition IWADs,
 for which Crispy Doom shows ON / OFF and "Display" instead. With those IWADs
 M_GDHIGH is not a "HIGH" graphic, so the menu writes HIGH / LOW, and
-M_SCRNSZ shows what the IWAD has there. All options but "Boot Into Setup" and
+M_SCRNSZ shows what the IWAD has there. Graphic Detail's third value,
+POTATO, has no graphic in any IWAD: the menu writes it (see Graphic Detail
+below). All options but "Boot Into Setup" and
 "Graphical Startup" apply immediately.
 
 | Category | Option | Values (default first) |
@@ -1240,11 +1243,14 @@ M_SCRNSZ shows what the IWAD has there. All options but "Boot Into Setup" and
 | | Aspect Ratio Correction | Enabled, Disabled |
 | | Framerate Limit | 60 fps, 35 fps (original), 70 to 240 fps |
 | | Gamma Correction | OFF, -4 to -0.8, 0.5 to 4 |
+| | Graphic Detail | High, Low, Potato (Heretic, Hexen and Strife only) |
+| | Textureless Flats | OFF, ON, Fullbright |
 | | Enable Translucency | OFF, Projectiles, Items, Both |
 | | Smooth Diminishing Lighting | OFF, ON (ON in the `TRUECOLOR=1` build) |
 | | Apply Brightmaps to | None, Walls, Items, Both |
 | | Colored Blood | OFF, Blood, All |
 | | Randomly Mirrored Corpses | OFF, ON |
+| | Alt. Gauntlet Animation | OFF, ON (Hexen only) |
 | | Flickering Sector Lighting | ON, OFF |
 | | Weapon Flash Lighting | ON, OFF |
 | | Weapon Flash Sprite | ON, OFF |
@@ -1340,6 +1346,37 @@ original game's levels 1 to 4 and the half levels between them) or darkens
 it (-0.8 to -4), as Crispy Doom's gamma key (F11) does. F11 still cycles
 through the levels; the option sets the level again when it changes, and
 when the game starts (or comes back from Setup).
+
+**Graphic Detail**, as on slow PCs: High draws every column of pixels of
+the view, Low draws columns two pixels wide (the original game's low
+detail), and **Potato** four pixels wide, as [FastDoom](https://github.com/viti95/FastDoom)'s
+Potato detail: 80 columns across a 320-pixel view. With Hi-Res Rendering
+on, the columns are two and four of its pixels, as Crispy Doom's low
+detail is. In DOOM it is the game's own Options > Graphic Detail (and its
+key, F5), which goes High, Low, Potato and around, and is saved with the
+game's settings; Potato has no menu graphic in the IWADs, so the menu
+writes the word in the small font. In Heretic, Hexen and Strife, which
+have no such menu item (Strife has no low detail at all), it is the core
+option Visuals > Graphic Detail. There, Low and Potato draw the view
+narrower with the high detail drawers and widen it once it is drawn, so
+that the translucent and translated sprites, which have no low detail
+drawers in Heretic and Hexen, are as blocky as the rest.
+
+Visuals > **Textureless Flats** draws floors and ceilings without their
+textures, each in the most common color of its flat (of the frame shown,
+for an animated flat), as FastDoom does. ON lights them as the flat would
+be lit, darker in dark places and with distance (FastDoom's Flat
+visplanes); Fullbright draws them at full brightness (its Flatter
+visplanes), though light amplification and invulnerability still color
+them. Walls, sprites and the sky keep their textures. In every game.
+
+Visuals > **Alt. Gauntlet Animation** (Hexen): the Fighter's one-two-three
+punch with the Spiked Gauntlets, the third of three hits in a row being
+the strong one, swings the right fist, then the left, then the right; the
+next three hits in a row go left, right, left, and so on, until a punch
+misses (which starts the count again, as in the game, from the right).
+The left fist is the right one's sprite mirrored. Only the drawing
+changes: demos, saved games and netplay are the same with it on or off.
 
 ### Visuals: accessibility
 

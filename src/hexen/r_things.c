@@ -831,9 +831,22 @@ void R_DrawPSprite(pspdef_t * psp, int translucent) // [crispy] translucency for
 //
 // calculate edges of the shape
 //
+#ifdef __LIBRETRO__
+    // [AYCDoom] Alt. Gauntlet Animation: the left fist, the sprite and its
+    // place mirrored about the middle of the view
+    if (P_PunchMirrored(viewplayer, psp))
+    {
+        flip = !flip;
+        tx = 160 * FRACUNIT - psp->sx2 + spriteoffset[lump]
+           - spritewidth[lump];
+    }
+    else
+#endif
+    {
     tx = psp->sx2 - 160 * FRACUNIT;
 
     tx -= spriteoffset[lump];
+    }
     if (viewangleoffset)
     {
         tempangle =

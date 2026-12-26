@@ -84,6 +84,9 @@ typedef struct
     boolean keep_keys;              // Keep Keys on Death
     boolean keep_weapons;           // Keep Weapons on Death
     boolean graphical_startup;      // Hexen: Graphical Startup
+    int detail;                     // Heretic, Hexen, Strife: Graphic
+                                    // Detail (0 High, 1 Low, 2 Potato)
+    boolean alt_gauntlet;           // Hexen: Alt. Gauntlet Animation
 } lr_game_options_t;
 
 //

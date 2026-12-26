@@ -30,6 +30,7 @@
 #include "doomstat.h"
 
 #include "r_local.h"
+#include "lr_render.h" // [AYCDoom] Textureless Flats, Low and Potato detail
 #include "r_sky.h"
 
 
@@ -175,7 +176,13 @@ R_MapPlane
 	if (index >= MAXLIGHTZ )
 	    index = MAXLIGHTZ-1;
 
+#ifdef __LIBRETRO__
+	// [AYCDoom] Textureless Flats: Fullbright
+	ds_colormap = lr_flat_surfaces == LR_FLATS_FULLBRIGHT
+	            ? colormaps : planezlight[index];
+#else
 	ds_colormap = planezlight[index];
+#endif
     }
 	
     ds_y = y;
@@ -465,6 +472,11 @@ void R_DrawPlanes (void)
 	// regular flat
         lumpnum = firstflat + flattranslation[pl->picnum];
 	ds_source = W_CacheLumpNum(lumpnum, PU_STATIC);
+#ifdef __LIBRETRO__
+	// [AYCDoom] Visuals > Textureless Flats: the flat's most common color
+	if (lr_flat_surfaces)
+	    ds_source = LR_SolidFlat(lumpnum);
+#endif
 	
 	planeheight = abs(pl->height-viewz);
 	light = (pl->lightlevel >> LIGHTSEGSHIFT)+(extralight * LIGHTBRIGHT); // [crispy] smooth diminishing lighting

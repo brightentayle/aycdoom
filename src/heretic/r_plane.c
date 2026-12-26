@@ -21,6 +21,7 @@
 #include "i_system.h"
 #include "r_bmaps.h" // [crispy] R_BrightmapForTexName()
 #include "r_local.h"
+#include "lr_render.h" // [AYCDoom] Textureless Flats, Low and Potato detail
 #include "r_swirl.h" // [crispy] R_DistortedFlat()
 
 planefunction_t floorfunc, ceilingfunc;
@@ -182,7 +183,13 @@ void R_MapPlane(int y, int x1, int x2)
         index = distance >> LIGHTZSHIFT;
         if (index >= MAXLIGHTZ)
             index = MAXLIGHTZ - 1;
+#ifdef __LIBRETRO__
+        // [AYCDoom] Textureless Flats: Fullbright
+        ds_colormap[0] = lr_flat_surfaces == LR_FLATS_FULLBRIGHT
+                       ? colormaps : planezlight[index];
+#else
         ds_colormap[0] = planezlight[index];
+#endif
         ds_colormap[1] = colormaps;
     }
 
@@ -654,6 +661,11 @@ void R_DrawPlanes(void)
             ds_source = R_DistortedFlat(lumpnum);
         }
         ds_brightmap = R_BrightmapForFlatNum(lumpnum-firstflat);
+#ifdef __LIBRETRO__
+        // [AYCDoom] Visuals > Textureless Flats: the flat's most common color
+        if (lr_flat_surfaces)
+            ds_source = LR_SolidFlat(lumpnum);
+#endif
         planeheight = abs(pl->height - viewz);
         light = (pl->lightlevel >> LIGHTSEGSHIFT) + (extralight * LIGHTBRIGHT); // [crispy] smooth diminishing lighting
         if (light >= LIGHTLEVELS)

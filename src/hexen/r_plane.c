@@ -20,6 +20,7 @@
 #include "h2def.h"
 #include "i_system.h"
 #include "r_local.h"
+#include "lr_render.h" // [AYCDoom] Textureless Flats, Low and Potato detail
 #include "p_spec.h"
 
 
@@ -196,7 +197,13 @@ void R_MapPlane(int y, int x1, int x2)
         {
             index = MAXLIGHTZ - 1;
         }
+#ifdef __LIBRETRO__
+        // [AYCDoom] Textureless Flats: Fullbright
+        ds_colormap = lr_flat_surfaces == LR_FLATS_FULLBRIGHT
+                    ? colormaps : planezlight[index];
+#else
         ds_colormap = planezlight[index];
+#endif
     }
 
     ds_y = y;
@@ -769,6 +776,13 @@ void R_DrawPlanes(void)
                 ds_source = tempSource;
                 break;
         }
+#ifdef __LIBRETRO__
+        // [AYCDoom] Visuals > Textureless Flats: the flat's most common color
+        if (lr_flat_surfaces)
+        {
+            ds_source = LR_SolidFlat(firstflat + flattranslation[pl->picnum]);
+        }
+#endif
         planeheight = abs(pl->height - viewz);
         light = (pl->lightlevel >> LIGHTSEGSHIFT) + (extralight * LIGHTBRIGHT); // [crispy] smooth diminishing lighting
         if (light >= LIGHTLEVELS)

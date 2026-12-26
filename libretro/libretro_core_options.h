@@ -606,6 +606,46 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "off"
     },
     {
+        "aycdoom_detail",
+        "Visuals > Graphic Detail",
+        "Graphic Detail",
+        "Heretic, Hexen and Strife: how finely the view is drawn across. "
+        "High draws every column of pixels; Low draws columns two pixels "
+        "wide, as the original DOOM's low detail; Potato, four pixels "
+        "wide, as FastDoom's Potato detail. Blockier and faster, for slow "
+        "devices. In DOOM, Graphic Detail is in the game's Options menu, "
+        "with Potato after High and Low.",
+        NULL,
+        "video",
+        {
+            { "high",   "High" },
+            { "low",    "Low" },
+            { "potato", "Potato" },
+            { NULL, NULL },
+        },
+        "high"
+    },
+    {
+        "aycdoom_flat_surfaces",
+        "Visuals > Textureless Flats",
+        "Textureless Flats",
+        "Draw floors and ceilings without their textures, each in the "
+        "most common color of its flat, as FastDoom does. ON keeps their "
+        "lighting (darker in dark places and with distance), as FastDoom's "
+        "Flat visplanes; Fullbright draws them at full brightness, as its "
+        "Flatter visplanes, though light amplification and invulnerability "
+        "still color them. The sky keeps its texture.",
+        NULL,
+        "video",
+        {
+            { "off",        "OFF" },
+            { "lit",        "ON" },
+            { "fullbright", "Fullbright" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
         "aycdoom_translucency",
         "Visuals > Enable Translucency",
         "Enable Translucency",
@@ -674,6 +714,21 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "Randomly Mirrored Corpses",
         "Mirror corpses, blood and death animations at random, for "
         "variety. Always off in Chex Quest.",
+        NULL,
+        "video",
+        OPT_OFF_ON,
+        "disabled"
+    },
+    {
+        "aycdoom_alt_gauntlet",
+        "Visuals > Alt. Gauntlet Animation",
+        "Alt. Gauntlet Animation",
+        "Hexen: the Fighter's one-two-three punch with his Spiked "
+        "Gauntlets, which takes three hits in a row, swings the right "
+        "fist, then the left, then the right, instead of the right fist "
+        "three times; the next three hits in a row go left, right, left, "
+        "and so on until a punch misses. Only the drawing changes: demos "
+        "and saved games are the same.",
         NULL,
         "video",
         OPT_OFF_ON,

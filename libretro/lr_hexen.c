@@ -449,6 +449,14 @@ static void ApplyOptions(const lr_game_options_t *o)
     MN_SetMainMenuLayout(o->menu_layout);
     split_layout_2p = o->split2p;
     graphical_startup = o->graphical_startup;
+    alt_gauntlet = o->alt_gauntlet;
+
+    // Visuals > Graphic Detail (DOOM's Options menu item)
+    if (detailLevel != o->detail)
+    {
+        detailLevel = o->detail;
+        R_SetViewSize(BETWEEN(3, 11, screenblocks), detailLevel);
+    }
 }
 
 // Gamma Correction: as the gamma key (mn_menu.c), the tints kept.
