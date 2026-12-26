@@ -948,16 +948,27 @@ static void TapKey(int key)
     PostKey(ev_keyup, key, 0);
 }
 
+// Select in the menu: back to the previous menu (the use button: also no
+// to a question, and out of a savegame name being typed), or out of the
+// menu from its main menu or an info screen (the menu button).
+static unsigned int MenuSelect(void)
+{
+    return 1u << (lr_game->MenuAtTop() ? VB_MENU : VB_USE);
+}
+
 static void LatchPadButtons(void)
 {
     if (menuactive)
     {
         // Menu: B accepts, Y goes back. Crispy Doom treats the fire and
-        // use buttons as accept and back.
+        // use buttons as accept and back. Select goes back too, and out of
+        // the menu from its main menu, as in Setup (MenuSelect).
         if (PadJustPressed(RETRO_DEVICE_ID_JOYPAD_B))
             latched_vbuttons |= 1u << VB_FIRE;
         if (PadJustPressed(RETRO_DEVICE_ID_JOYPAD_Y))
             latched_vbuttons |= 1u << VB_USE;
+        if (PadJustPressed(RETRO_DEVICE_ID_JOYPAD_SELECT))
+            latched_vbuttons |= MenuSelect();
     }
     else
     {
@@ -1258,9 +1269,10 @@ static void UpdateLocalPad(int player)
 
     if (menuactive)
     {
-        // B accepts, Y goes back.
+        // B accepts, Y and Select go back (MenuSelect).
         if (PRESSED(B)) lport->latched_vbuttons |= 1u << VB_FIRE;
         if (PRESSED(Y)) lport->latched_vbuttons |= 1u << VB_USE;
+        if (PRESSED(SELECT)) lport->latched_vbuttons |= MenuSelect();
 
         ClearLocalPad(player);
         return;

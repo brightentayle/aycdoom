@@ -37,6 +37,9 @@ boolean M_Responder (event_t *ev);
 #ifdef __LIBRETRO__
 // [AYCDoom] Player 2's gamepad in the menu (ev_localpad).
 void M_LocalPadResponder (event_t *ev);
+
+// [AYCDoom] The menu shows its main menu (no question, no name typed).
+boolean M_LibretroMenuAtTop (void);
 #endif
 
 

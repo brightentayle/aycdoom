@@ -117,6 +117,7 @@ const lr_game_t lr_game_doom =
     SkinWad_List,
 
     MenuActive,
+    M_LibretroMenuAtTop,
     LocalPlayers,
     G_TurnTap,
     G_StickTurnTap,

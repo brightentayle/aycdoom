@@ -198,11 +198,13 @@ typedef struct
     // Lists the skins of the game in a folder; returns their number.
     int (*ListSkins)(const char *dir, lr_skin_list_cb_t callback, void *data);
 
-    // Input: the game's menu is open; the players of the game on this
+    // Input: the game's menu is open; it shows its main menu (or an info
+    // screen), where Select closes it; the players of the game on this
     // machine (1 in single player); the quick turn of a turn key or
     // D-pad press (dir 1: left, -1: right) and of the turning stick
     // (G_TurnTap, G_StickTurnTap).
     boolean (*MenuActive)(void);
+    boolean (*MenuAtTop)(void);
     int (*LocalPlayers)(void);
     void (*TurnTap)(int playernum, int dir, boolean strafing);
     void (*StickTurnTap)(int playernum, int *side, int turn,

@@ -561,6 +561,7 @@ const lr_game_t lr_game_hexen =
     SkinWad_List,
 
     MenuActiveNow,
+    MN_LibretroMenuAtTop,
     LocalPlayers,
     LR_TurnTap,         // the quick turn (lr_turn.c)
     LR_StickTurnTap,

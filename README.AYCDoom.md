@@ -320,12 +320,16 @@ keyboard and mouse off, should they get in the way; only player 1 reads them.
 | R2 | RT / R2 | Fire; with the automap open: follow mode on/off |
 | L3 | Left stick click | Toggle always run |
 | R3 | Right stick click | Turn 180 (see below) |
-| Select | View / Share | Automap; in Setup: back |
+| Select | View / Share | Automap; in the menu and in Setup: back (see below) |
 | Start | Menu / Options | Game menu; in the menu: close it, back to the game or the demo |
 
 In every game's menu, Y goes back to the previous menu and does nothing on
 the main menu, and Start closes the menu from any of them (in Heretic and
 Hexen too, where Y used to close the main menu and Start did not close it).
+Select goes back as Y does (no to a question, out of a savegame name being
+typed) and, on the main menu (or Heretic's and Hexen's F1 info screens),
+closes the menu, as Esc does in Setup. Every player's gamepad works the
+DOOM menu so.
 
 B and Y held as a menu closes (B picking a menu item or the answer of a
 Strife dialogue, Y going back) are ignored until they are let go, on every
@@ -656,8 +660,8 @@ and Hexen), the Input options for the keyboard, mouse and gamepad sticks,
 Always Run (and Run Centers View in Strife), Double-Tap for 180 Turn and
 Double-Tap Sensitivity, the Skins of the players
 (players 1 to 16), Multiplayer > 2P
-Screen Layout (and Keep Keys on Death and Keep Weapons on Death in Heretic)
-and Vanilla Savegame Limit. They apply immediately, as in DOOM. DOOM's Vanilla-Breaking
+Screen Layout (and Keep Keys on Death and Keep Weapons on Death in Heretic),
+Automap Opponent Peek and Vanilla Savegame Limit. They apply immediately, as in DOOM. DOOM's Vanilla-Breaking
 options, Walk Over/Under Monsters among them, are not shown: Heretic and
 Hexen already let the player walk over and under monsters, and so does
 Strife, where things have a height.
@@ -951,6 +955,12 @@ players, whatever Setup says.
     in the middle of the bottom, the keys above the ammo at the bottom
     right; in rows of five, the keys above the strip of the face at the
     bottom left, the ammo above the health at the bottom right.
+  * The weapon stands on the bottom of its view, as large as the view
+    allows; in the smallest views of all, those of sixteen players and the
+    rows of five (all of fifteen players', the bottom rows of thirteen and
+    fourteen), it is larger than that, half its size on the whole screen
+    (a pixel of the 320x200 screen to a pixel, with Hi-Res Rendering on),
+    so that the strip of the face does not hide it.
   * Four players head-to-head: each face in the corner at the middle of
     the screen, with the player's frags on it in the status bar's small
     yellow digits (STYSNUM, those of the weapons owned) and the status
@@ -976,6 +986,14 @@ players, whatever Setup says.
   They change the original game, so they are off while a demo records or
   plays, as they will be in network games. Heretic has the Keep options
   too (Hexen's co-op keeps both already); Strife has no co-op.
+* Core option Multiplayer > **Automap Opponent Peek** (OFF by default, in
+  every game): in deathmatch, the automap shows the other players' arrows
+  in their colors, as it does in co-op, for the players to find their way
+  around the level in the small views. Only the automap changes, so it
+  works in demos too. It is never on in a network game of the games' own
+  netplay (Chocolate Doom's, with players on other computers), where it
+  would be cheating; RetroArch's netplay, which runs the same local game
+  on each computer, is not one.
 * With five players or more, messages are short: none for pickups; a
   locked door or switch says the key it needs ("RED KEY?", "BLUE KEY?",
   "YELLOW KEY?"); a secret found (core option Report Revealed Secrets on) is
@@ -1351,6 +1369,7 @@ below). All options but "Boot Into Setup" and
 | | Spawn With Shotgun | OFF, ON |
 | | Keep Keys on Death | OFF, ON |
 | | Keep Weapons on Death | OFF, ON |
+| | Automap Opponent Peek | OFF, ON |
 | Compatibility | Vanilla Savegame Limit | Enabled, Disabled |
 | | Vanilla Demo Limit | Enabled, Disabled |
 

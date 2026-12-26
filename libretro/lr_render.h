@@ -1,7 +1,8 @@
 //
 // AYCDoom: drawing options that every game's renderer shares
-// (lr_render.c): Visuals > Textureless Visplanes, Walls and Sky, and the
-// views of the Low and Potato detail levels.
+// (lr_render.c): Visuals > Textureless Visplanes, Walls and Sky, the views
+// of the Low and Potato detail levels, and Multiplayer > Automap Opponent
+// Peek.
 //
 
 #ifndef LR_RENDER_H
@@ -29,6 +30,13 @@ extern int lr_textureless_walls;
 // Visuals > Textureless Sky: the sky in the most common color of its
 // texture (of both its layers, in a Hexen sky of two)
 extern boolean lr_textureless_sky;
+
+// Multiplayer > Automap Opponent Peek: the automap shows the other players
+// in deathmatch too, as in co-op. LR_AutomapPeek: whether it does now,
+// never in a network game (net_client_connected: the games' own netplay,
+// players on other computers).
+extern boolean lr_automap_peek;
+boolean LR_AutomapPeek(void);
 
 // The color of a flat lump (its most common color), where a solid span
 // drawer reads it: what a renderer sets ds_source to in place of the

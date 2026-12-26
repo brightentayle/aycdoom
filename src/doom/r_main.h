@@ -216,8 +216,9 @@ extern int r_viewindex;
 extern fixed_t pspr_scale;
 extern fixed_t pspr_iscale;
 extern int pspr_centery;
+extern fixed_t pspr_minscale;
 extern fixed_t r_skyiscale;
-void R_SetSplitViewSize(int width, int height);
+void R_SetSplitViewSize(int width, int height, fixed_t minscale);
 #endif
 
 

@@ -335,6 +335,7 @@ const lr_game_t lr_game_strife =
     SkinWad_List,
 
     MenuActiveNow,
+    M_LibretroMenuAtTop,
     LocalPlayers,
     LR_TurnTap,         // the quick turn (lr_turn.c)
     LR_StickTurnTap,

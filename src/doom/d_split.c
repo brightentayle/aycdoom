@@ -893,6 +893,22 @@ static void DrawKeys(int x, int y, align_t align, boolean big,
 // The height of a strip of the face (its eyes), in the smallest views.
 #define FACESTRIPH 10
 
+// The smallest scale of the weapon sprites of a view (R_SetSplitViewSize).
+// In the smallest views, sixteen players' and those five across (in rows
+// of five, as fifteen players have them), the weapon sprites are as large
+// as half their size on the whole screen (a pixel of the 320x200 screen
+// to a pixel, in hi-res), so that the strip of the face, in the middle of
+// the bottom or at its left, does not hide them.
+static fixed_t WeaponMinScale(const lr_splitgrid_t *grid, hudstyle_t style)
+{
+    if (style == HUD_TINYNARROW || (style == HUD_TINY && grid->rows >= 4))
+    {
+        return (FRACUNIT / 2) << crispy->hires;
+    }
+
+    return 0;
+}
+
 // The face of a player on its background in a box of w by h, at most the
 // background's size: the middle of the face (its eyes when shorter), the
 // box keeping the background's border all round. The face is drawn a row
@@ -1295,6 +1311,8 @@ void D_SplitDrawer(void)
         const int playernum = i < numplayers ? list[i] : -1;
         player_t *const p = playernum >= 0 ? &players[playernum] : NULL;
         const splitview_t *const view = &views[i];
+        const hudstyle_t style = HUDStyle(&grid, numviews, i);
+        const fixed_t minscale = WeaponMinScale(&grid, style);
 
         palettes[i].x = view->x;
         palettes[i].y = view->y;
@@ -1311,9 +1329,10 @@ void D_SplitDrawer(void)
         // The view tables for the view's size (the full screen ones come
         // back with R_ExecuteSetViewSize). A view whose size changed does
         // not interpolate its weapon from its former place.
-        if (!r_splitview || scaledviewwidth != view->w || viewheight != view->h)
+        if (!r_splitview || scaledviewwidth != view->w || viewheight != view->h
+         || pspr_minscale != minscale)
         {
-            R_SetSplitViewSize(view->w, view->h);
+            R_SetSplitViewSize(view->w, view->h, minscale);
         }
 
         if (last_w[i] != view->w || last_h[i] != view->h)
@@ -1348,8 +1367,7 @@ void D_SplitDrawer(void)
             }
         }
 
-        DrawHUD(playernum, i, view, HUDStyle(&grid, numviews, i),
-                grid.headtohead && numviews == 8);
+        DrawHUD(playernum, i, view, style, grid.headtohead && numviews == 8);
 
         palettes[i].palette = view_palettes[playernum];
     }

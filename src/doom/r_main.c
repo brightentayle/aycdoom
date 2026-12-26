@@ -817,10 +817,11 @@ int r_viewindex = 0;
 
 // Weapon sprites: their scale (in columns, as pspritescale), its inverse,
 // and the row of the view that their ORIGHEIGHT/2 line is drawn at when
-// looking straight ahead.
+// looking straight ahead; the smallest scale the view was given.
 fixed_t pspr_scale;
 fixed_t pspr_iscale;
 int pspr_centery;
+fixed_t pspr_minscale;
 
 // The largest step through the sky's columns in a split screen view.
 fixed_t r_skyiscale;
@@ -902,9 +903,10 @@ void R_ExecuteSetViewSize (void)
 // shorter); one as tall as the screen, narrower, is seen at the original
 // 90 degrees across; a quarter of the screen is the full screen view made
 // smaller. The weapon interpolation goes on (each view keeps its own,
-// pspr_interp_view[]).
+// pspr_interp_view[]). The weapon sprites are at least minscale (view
+// pixels to a pixel of the 320x200 screen; 0: no smallest).
 //
-void R_SetSplitViewSize (int width, int height)
+void R_SetSplitViewSize (int width, int height, fixed_t minscale)
 {
     const boolean saved_pspr_interp = pspr_interp;
     const int64_t area = (int64_t) SCREENWIDTH * SCREENHEIGHT;
@@ -939,6 +941,10 @@ void R_SetSplitViewSize (int width, int height)
     {
 	s_v = s_snap;
     }
+
+    // larger in the smallest views, so that the HUD does not hide them
+    pspr_minscale = minscale;
+    s_v = MAX(s_v, minscale);
 
     pspr_scale = s_v >> detailshift;
     pspr_iscale = (fixed_t) (((int64_t) FRACUNIT << FRACBITS) / pspr_scale);

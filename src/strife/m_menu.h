@@ -73,6 +73,11 @@ extern short itemOn;
 // Does all the real work of the menu interaction.
 boolean M_Responder (event_t *ev);
 
+#ifdef __LIBRETRO__
+// [AYCDoom] The menu shows its main menu (no question, no name typed).
+boolean M_LibretroMenuAtTop (void);
+#endif
+
 
 // Called by main loop,
 // only used for menu (skull cursor) animation.

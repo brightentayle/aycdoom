@@ -18,6 +18,7 @@
 
 #include "doomtype.h"
 #include "i_swap.h"
+#include "net_client.h"
 #include "v_patch.h"
 #include "w_wad.h"
 #include "z_zone.h"
@@ -29,6 +30,13 @@
 int lr_textureless_visplanes = LR_TEXTURELESS_OFF;
 int lr_textureless_walls = LR_TEXTURELESS_OFF;
 boolean lr_textureless_sky = false;
+boolean lr_automap_peek = false;
+
+boolean LR_AutomapPeek(void)
+{
+    // never with players on other computers
+    return lr_automap_peek && !net_client_connected;
+}
 
 // The color of each lump drawn as a flat; flat_known[lump] once it is
 // worked out (when the flat is first drawn).

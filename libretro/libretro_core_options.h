@@ -1954,6 +1954,20 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         OPT_OFF_ON,
         "disabled"
     },
+    {
+        "aycdoom_automap_peek",
+        "Multiplayer > Automap Opponent Peek",
+        "Automap Opponent Peek",
+        "In a deathmatch game, the automap shows the other players, as it "
+        "does in co-op, so that the players find their way around the "
+        "level in the small views of a split screen. Never in a network "
+        "game with players on other computers (the games' own netplay), "
+        "where it would be cheating.",
+        NULL,
+        "multiplayer",
+        OPT_OFF_ON,
+        "disabled"
+    },
 
     // -----------------------------------------------------------------
     // Compatibility

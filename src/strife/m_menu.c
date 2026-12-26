@@ -2625,6 +2625,21 @@ static int G_GotoNextLevel(void)
 //
 // M_Responder
 //
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] M_LibretroMenuAtTop
+// The menu shows its main menu, with no question asked and no savegame
+// name being typed: the gamepad's Select (lr_input.c), which goes back to
+// the previous menu as the use button does, closes the menu there, as the
+// menu button does.
+//
+boolean M_LibretroMenuAtTop (void)
+{
+    return menuactive && !messageToPrint && !saveStringEnter
+        && currentMenu != NULL && currentMenu->prevMenu == NULL;
+}
+#endif
+
 boolean M_Responder (event_t* ev)
 {
     int             ch;

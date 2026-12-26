@@ -407,6 +407,7 @@ typedef struct
     int spawn_shotgun;
     int keep_keys;
     int keep_weapons;
+    int automap_peek;
 
     // General
     int graphical_startup;
@@ -661,6 +662,7 @@ static void ReadCoreOptions(core_options_t *o)
     o->spawn_shotgun = OptionEnabled("aycdoom_spawn_shotgun");
     o->keep_keys = OptionEnabled("aycdoom_keep_keys");
     o->keep_weapons = OptionEnabled("aycdoom_keep_weapons");
+    o->automap_peek = OptionEnabled("aycdoom_automap_peek");
     o->graphical_startup = OptionEnabled("aycdoom_graphical_startup");
 
     // HUD/Menus
@@ -755,6 +757,7 @@ static void ApplySimpleOptions(const core_options_t *o)
     lr_textureless_visplanes = o->textureless_visplanes;
     lr_textureless_walls = o->textureless_walls;
     lr_textureless_sky = o->textureless_sky;
+    lr_automap_peek = o->automap_peek;
 
     runcentering = o->run_centers_view;
     arrowturn_sensitivity = o->arrow_turn_speed;
@@ -1480,6 +1483,7 @@ static const struct
     { "aycdoom_spawn_shotgun",          IN_DOOM },
     { "aycdoom_keep_keys",              IN_DOOM | IN_HERETIC },
     { "aycdoom_keep_weapons",           IN_DOOM | IN_HERETIC },
+    { "aycdoom_automap_peek",           IN_ALL },
     { "aycdoom_vanilla_savegame_limit", IN_ALL },
 };
 

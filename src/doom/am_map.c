@@ -52,6 +52,7 @@
 #include "am_map.h"
 #ifdef __LIBRETRO__
 #include "d_split.h" // [AYCDoom] local multiplayer
+#include "lr_render.h" // [AYCDoom] Automap Opponent Peek
 #endif
 extern boolean inhelpscreens; // [crispy]
 
@@ -2323,8 +2324,15 @@ void AM_drawPlayers(void)
 	their_color++;
 	p = &players[i];
 
+#ifdef __LIBRETRO__
+	// [AYCDoom] Multiplayer > Automap Opponent Peek: the other players in
+	// deathmatch too
+	if ( (deathmatch && !singledemo) && p != plr && !LR_AutomapPeek())
+	    continue;
+#else
 	if ( (deathmatch && !singledemo) && p != plr)
 	    continue;
+#endif
 
 	if (!playeringame[i])
 	    continue;

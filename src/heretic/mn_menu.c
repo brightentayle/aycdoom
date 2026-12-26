@@ -2053,6 +2053,21 @@ static void CrispyReturnToMenu()
 //
 //---------------------------------------------------------------------------
 
+#ifdef __LIBRETRO__
+//
+// [AYCDoom] MN_LibretroMenuAtTop
+// The menu shows its main menu or an info screen (F1), with no savegame
+// name being typed: the gamepad's Select (lr_input.c), which goes back to
+// the previous menu as the use button does, closes the menu there, as the
+// menu button does.
+//
+boolean MN_LibretroMenuAtTop(void)
+{
+    return MenuActive && !FileMenuKeySteal
+        && (InfoType || CurrentMenu->prevMenu == MENU_NONE);
+}
+#endif
+
 boolean MN_Responder(event_t * event)
 {
     int charTyped;

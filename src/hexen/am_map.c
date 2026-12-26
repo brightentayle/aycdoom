@@ -30,6 +30,7 @@
 #include "m_misc.h" // [crispy]
 #ifdef __LIBRETRO__
 #include "lr_split.h" // [AYCDoom] local multiplayer
+#include "lr_render.h" // [AYCDoom] Automap Opponent Peek
 #endif
 
 #define NUMALIAS 3              // Number of antialiased lines.
@@ -1895,7 +1896,13 @@ void AM_drawPlayers(void)
     {
         their_color++;
         p = &players[i];
+#ifdef __LIBRETRO__
+        // [AYCDoom] Multiplayer > Automap Opponent Peek: the other players
+        // in deathmatch too
+        if (deathmatch && !singledemo && p != plr && !LR_AutomapPeek())
+#else
         if (deathmatch && !singledemo && p != plr)
+#endif
         {
             continue;
         }
