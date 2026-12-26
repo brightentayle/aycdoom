@@ -571,8 +571,10 @@ void D_DoomMain(void)
 
 #ifdef __LIBRETRO__
     // [AYCDoom] the core options take precedence over the config file
-    // (General > Graphical Startup: graphical_startup, lr_hexen.c)
+    // (General > Graphical Startup: graphical_startup, lr_hexen.c), the
+    // Crispness settings included
     LR_ApplyCoreOptions();
+    LR_CrispnessStartup();
 #endif
 
     D_SetDefaultSavePath();

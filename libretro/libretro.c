@@ -1354,9 +1354,10 @@ static void AddSkinValue(const char *value, const char *label, void *data)
 }
 
 // The core options of the other games: the rest are DOOM's alone (its
-// Crispness options, splitscreen, Walk Over/Under Monsters...), hidden
-// while another game runs. Heretic, Hexen and Strife have their own
-// Crispness menu.
+// own Crispness options, splitscreen, Walk Over/Under Monsters...),
+// hidden while another game runs. The Crispness settings of Heretic,
+// Hexen and Strife are core options too (lr_crispness_<game>.c): DOOM's
+// where they are the same, the game's own where their values are not.
 #define IN_DOOM    (1u << LR_GAME_DOOM)
 #define IN_HERETIC (1u << LR_GAME_HERETIC)
 #define IN_HEXEN   (1u << LR_GAME_HEXEN)
@@ -1373,6 +1374,23 @@ static const struct
     { "aycdoom_boot_setup",             IN_ALL },
     { "aycdoom_graphical_startup",      IN_HEXEN },
     { "aycdoom_menulayout",             IN_ALL },
+    // (the Crispness settings: Gameplay, HUD/Menus, Automap)
+    { "aycdoom_bobfactor",              IN_ALL },
+    { "aycdoom_centerweapon",           IN_ALL },
+    { "aycdoom_crosshair_raven",        IN_RAVEN },
+    { "aycdoom_crosshair_strife",       IN_STRIFE },
+    { "aycdoom_crosshairtype_raven",    IN_RAVEN },
+    { "aycdoom_crosshaircolor_heretic", IN_HERETIC },
+    { "aycdoom_crosshaircolor_hexen",   IN_HEXEN },
+    { "aycdoom_crosshairhealth",        IN_DOOM | IN_STRIFE },
+    { "aycdoom_automapstats",           IN_DOOM | IN_HERETIC },
+    { "aycdoom_leveltime",              IN_DOOM | IN_HERETIC | IN_STRIFE },
+    { "aycdoom_secretmessage",          IN_DOOM | IN_HERETIC },
+    { "aycdoom_defaultskill_heretic",   IN_HERETIC },
+    { "aycdoom_defaultskill_hexen",     IN_HEXEN },
+    { "aycdoom_defaultskill_strife",    IN_STRIFE },
+    { "aycdoom_smoothmap",              IN_DOOM | IN_STRIFE },
+    { "aycdoom_playercoords",           IN_ALL },
     { "aycdoom_hires",                  IN_ALL },
     { "aycdoom_widescreen",             IN_ALL },
     { "aycdoom_aspect_correction",      IN_ALL },
@@ -1381,6 +1399,10 @@ static const struct
     // (DOOM's Graphic Detail is in its Options menu)
     { "aycdoom_detail",                 IN_HERETIC | IN_HEXEN | IN_STRIFE },
     { "aycdoom_flat_surfaces",          IN_ALL },
+    { "aycdoom_translucency_raven",     IN_RAVEN },
+    { "aycdoom_translucency_strife",    IN_STRIFE },
+    { "aycdoom_smoothlight",            IN_ALL },
+    { "aycdoom_brightmaps",             IN_DOOM | IN_RAVEN },
     { "aycdoom_alt_gauntlet",           IN_HEXEN },
     { "aycdoom_a11y_sector_lighting",   IN_ALL },
     { "aycdoom_a11y_weapon_flash",      IN_ALL },
@@ -1393,8 +1415,15 @@ static const struct
     { "aycdoom_pitchshift",             IN_DOOM | IN_RAVEN },
     { "aycdoom_music",                  IN_ALL },
     { "aycdoom_samplerate",             IN_ALL },
+    { "aycdoom_soundfull",              IN_DOOM | IN_STRIFE },
+    { "aycdoom_soundfix",               IN_DOOM | IN_STRIFE },
+    { "aycdoom_sndchannels",            IN_ALL },
+    { "aycdoom_soundmono",              IN_ALL },
+    { "aycdoom_lvlwpnsnd",              IN_HERETIC },
     { "aycdoom_kbm",                    IN_ALL },
     { "aycdoom_always_run",             IN_ALL },
+    { "aycdoom_freelook_hh",            IN_RAVEN | IN_STRIFE },
+    { "aycdoom_mouselook",              IN_ALL },
     { "aycdoom_run_centers_view",       IN_DOOM | IN_STRIFE },
     { "aycdoom_pad_deadzone",           IN_ALL },
     { "aycdoom_pad_move_speed",         IN_ALL },

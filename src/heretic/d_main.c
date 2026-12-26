@@ -1273,8 +1273,10 @@ void D_DoomMain(void)
     M_LoadDefaults();
 
 #ifdef __LIBRETRO__
-    // [AYCDoom] the core options take precedence over the config file
+    // [AYCDoom] the core options take precedence over the config file,
+    // the Crispness settings included
     LR_ApplyCoreOptions();
+    LR_CrispnessStartup();
 #endif
 
     I_AtExit(M_SaveDefaults, false);

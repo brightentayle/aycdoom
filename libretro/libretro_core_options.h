@@ -310,6 +310,36 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "off"
     },
     {
+        "aycdoom_crosshair_raven",
+        "HUD/Menus > Draw Crosshair",
+        "Draw Crosshair",
+        "Heretic, Hexen: draw a crosshair in the middle of the screen, "
+        "opaque or partly see-through.",
+        NULL,
+        "hud",
+        {
+            { "off", "OFF" },
+            { "opaque", "Opaque" },
+            { "translucent", "Translucent" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_crosshair_strife",
+        "HUD/Menus > Draw Crosshair",
+        "Draw Crosshair",
+        "Strife: draw a crosshair in the middle of the screen.",
+        NULL,
+        "hud",
+        {
+            { "disabled", "OFF" },
+            { "enabled", "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "aycdoom_crosshairtype",
         "HUD/Menus > Crosshair Shape",
         "Crosshair Shape",
@@ -323,6 +353,55 @@ static struct retro_core_option_v2_definition option_defs_us[] =
             { NULL, NULL },
         },
         "cross"
+    },
+    {
+        "aycdoom_crosshairtype_raven",
+        "HUD/Menus > Crosshair Shape",
+        "Crosshair Shape",
+        "Heretic, Hexen: shape of the crosshair.",
+        NULL,
+        "hud",
+        {
+            { "dot", "Dot" },
+            { "cross1", "Cross 1" },
+            { "cross2", "Cross 2" },
+            { NULL, NULL },
+        },
+        "dot"
+    },
+    {
+        "aycdoom_crosshaircolor_heretic",
+        "HUD/Menus > Crosshair Color",
+        "Crosshair Color",
+        "Heretic: color of the crosshair. Gold: as the status bar "
+        "numbers. White: as the messages. Green: as the numbers of the "
+        "fullscreen HUD.",
+        NULL,
+        "hud",
+        {
+            { "gold", "Gold" },
+            { "white", "White" },
+            { "green", "Green" },
+            { NULL, NULL },
+        },
+        "gold"
+    },
+    {
+        "aycdoom_crosshaircolor_hexen",
+        "HUD/Menus > Crosshair Color",
+        "Crosshair Color",
+        "Hexen: color of the crosshair. Gold: as the status bar "
+        "numbers. White: as the messages. Red: as the numbers of the "
+        "fullscreen HUD.",
+        NULL,
+        "hud",
+        {
+            { "gold", "Gold" },
+            { "white", "White" },
+            { "red", "Red" },
+            { NULL, NULL },
+        },
+        "gold"
     },
     {
         "aycdoom_crosshairhealth",
@@ -420,6 +499,61 @@ static struct retro_core_option_v2_definition option_defs_us[] =
             { NULL, NULL },
         },
         "hmp"
+    },
+    {
+        "aycdoom_defaultskill_heretic",
+        "HUD/Menus > Default Difficulty",
+        "Default Difficulty",
+        "Heretic: difficulty selected first in the New Game menu.",
+        NULL,
+        "hud",
+        {
+            { "wetnurse", "Thou Needeth a Wet-Nurse" },
+            { "yellowbellies", "Yellowbellies-R-Us" },
+            { "bringest", "Bringest Them Oneth" },
+            { "smitemeister", "Thou Art a Smite-Meister" },
+            { "blackplague", "Black Plague Possesses Thee" },
+            { NULL, NULL },
+        },
+        "bringest"
+    },
+    {
+        "aycdoom_defaultskill_hexen",
+        "HUD/Menus > Default Difficulty",
+        "Default Difficulty",
+        "Hexen: difficulty selected first in the New Game menu. Each "
+        "class has its own names for them: Squire, Knight, Warrior, "
+        "Berserker and Titan for the Fighter; Altar Boy, Acolyte, "
+        "Priest, Cardinal and Pope for the Cleric; Apprentice, "
+        "Enchanter, Sorcerer, Warlock and Archimage for the Mage.",
+        NULL,
+        "hud",
+        {
+            { "veryeasy", "Very Easy" },
+            { "easy", "Easy" },
+            { "medium", "Medium" },
+            { "hard", "Hard" },
+            { "veryhard", "Very Hard" },
+            { NULL, NULL },
+        },
+        "medium"
+    },
+    {
+        "aycdoom_defaultskill_strife",
+        "HUD/Menus > Default Difficulty",
+        "Default Difficulty",
+        "Strife: difficulty selected first in the New Game menu.",
+        NULL,
+        "hud",
+        {
+            { "training", "Training" },
+            { "rookie", "Rookie" },
+            { "veteran", "Veteran" },
+            { "elite", "Elite" },
+            { "bloodbath", "Bloodbath" },
+            { NULL, NULL },
+        },
+        "rookie"
     },
     {
         "aycdoom_menulayout",
@@ -658,6 +792,38 @@ static struct retro_core_option_v2_definition option_defs_us[] =
             { "projectiles", "Projectiles" },
             { "items",       "Items" },
             { "both",        "Both" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_translucency_raven",
+        "Visuals > Enable Translucency",
+        "Enable Translucency",
+        "Heretic, Hexen: draw projectiles, the flashes of the weapons, "
+        "or both, partly see-through.",
+        NULL,
+        "video",
+        {
+            { "off", "OFF" },
+            { "projectiles", "Projectiles" },
+            { "flashes", "Weapon Flashes" },
+            { "both", "Both" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_translucency_strife",
+        "Visuals > Enable Translucency",
+        "Enable Translucency",
+        "Strife: draw projectiles partly see-through, in addition to "
+        "what the game itself draws see-through.",
+        NULL,
+        "video",
+        {
+            { "off", "OFF" },
+            { "projectiles", "Projectiles" },
             { NULL, NULL },
         },
         "off"
@@ -938,6 +1104,22 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         OPT_OFF_ON,
         "disabled"
     },
+    {
+        "aycdoom_lvlwpnsnd",
+        "Audio > Align Weapon Volumes",
+        "Align Weapon Volumes",
+        "Heretic: the Gauntlets of the Necromancer and the Dragon Claw "
+        "sound quieter when the player uses them, closer to the volume of "
+        "the other weapons.",
+        NULL,
+        "audio",
+        {
+            { "disabled", "OFF" },
+            { "enabled", "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
 
     // -----------------------------------------------------------------
     // Input (bindings live in Quick Menu > Controls)
@@ -995,6 +1177,24 @@ static struct retro_core_option_v2_definition option_defs_us[] =
             { NULL, NULL },
         },
         "off"
+    },
+    {
+        "aycdoom_freelook_hh",
+        "Input > Free Look Mode",
+        "Free Look Mode",
+        "Heretic, Hexen, Strife: how the view behaves after looking up "
+        "and down with the Look Up, Look Down and Center View controls, "
+        "the right stick of the gamepad and the Mouse Look button. "
+        "Lock: it stays where it was left. Spring: it recenters when "
+        "they are released.",
+        NULL,
+        "input",
+        {
+            { "lock", "Lock" },
+            { "spring", "Spring" },
+            { NULL, NULL },
+        },
+        "lock"
     },
     {
         "aycdoom_mouselook",

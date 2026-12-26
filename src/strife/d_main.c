@@ -2080,9 +2080,11 @@ void D_DoomMain (void)
     M_LoadDefaults();
 
 #ifdef __LIBRETRO__
-    // [AYCDoom] the core options take precedence over the config file;
-    // no startup animation nor text mode startup screen
+    // [AYCDoom] the core options take precedence over the config file,
+    // the Crispness settings included; no startup animation nor text mode
+    // startup screen
     LR_ApplyCoreOptions();
+    LR_CrispnessStartup();
     graphical_startup = false;
 #endif
 

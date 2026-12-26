@@ -24,6 +24,7 @@
 #include "r_local.h"
 #include "s_sound.h"
 
+#include "lr_crispness.h"
 #include "lr_game.h"
 #include "lr_private.h"
 #include "lr_skins.h"
@@ -46,14 +47,19 @@ void S_LibretroStop(void);
 extern int SB_state;
 
 // ---------------------------------------------------------------------
-// Video mode (Hi-Res Rendering, Aspect Ratio): applied after the frame,
-// as the Crispness menu's toggles are (mn_menu.c).
+// Video mode (Hi-Res Rendering, Aspect Ratio) and Smooth Diminishing
+// Lighting: applied after the frame, as the Crispness menu's toggles are
+// (mn_menu.c).
 // ---------------------------------------------------------------------
 
-static boolean videomode_pending;
-static int pending_hires, pending_widescreen, pending_aspect;
+void R_InitLightTables(void);
+void P_SegLengths(boolean contrast_only);
 
-static void VideoModeHook(void)
+static boolean videomode_pending, smoothlight_pending;
+static int pending_hires, pending_widescreen, pending_aspect;
+static int pending_smoothlight;
+
+static void ApplyVideoMode(void)
 {
     if (!videomode_pending)
     {
@@ -83,13 +89,48 @@ static void VideoModeHook(void)
     BorderNeedRefresh = true;
 }
 
+static void ApplySmoothLighting(void)
+{
+    if (!smoothlight_pending)
+    {
+        return;
+    }
+
+    smoothlight_pending = false;
+
+    crispy->smoothlight = pending_smoothlight;
+
+#ifdef CRISPY_TRUECOLOR
+    // [crispy] re-calculate amount of colormaps and light tables
+    R_InitColormaps();
+#endif
+    // [crispy] re-calculate the zlight[][] array
+    R_InitLightTables();
+    // [crispy] re-calculate the scalelight[][] array
+    R_ExecuteSetViewSize();
+    // [crispy] re-calculate fake contrast
+    P_SegLengths(true);
+
+    // [AYCDoom] the status bar and the view border again: no menu closes
+    // over them here to redraw them
+    SB_state = -1;
+    BorderNeedRefresh = true;
+}
+
+static void FrameHook(void)
+{
+    ApplyVideoMode();
+    ApplySmoothLighting();
+}
+
 // Every frame: the hook again, if another one (a screenshot) held the
 // slot.
 static void StartFrame(void)
 {
-    if (videomode_pending && crispy->post_rendering_hook == NULL)
+    if ((videomode_pending || smoothlight_pending)
+     && crispy->post_rendering_hook == NULL)
     {
-        crispy->post_rendering_hook = VideoModeHook;
+        crispy->post_rendering_hook = FrameHook;
     }
 }
 
@@ -99,6 +140,15 @@ static void SetVideoMode(int hires, int widescreen, int aspect)
     pending_widescreen = widescreen;
     pending_aspect = aspect;
     videomode_pending = true;
+
+    StartFrame();
+}
+
+// Visuals > Smooth Diminishing Lighting changed (lr_crispness_heretic.c).
+void LR_SetSmoothLighting(int smoothlight)
+{
+    pending_smoothlight = smoothlight;
+    smoothlight_pending = true;
 
     StartFrame();
 }
@@ -154,6 +204,7 @@ static void ReloadConfig(void)
     D_BindVariables();
     M_LoadDefaults();
     LR_ApplyCoreOptions();
+    LR_CrispnessReapply();
 }
 
 // Back from setup: its Level Warp choice (as -warp and the monster
@@ -284,7 +335,7 @@ const lr_game_t lr_game_heretic =
     SetVideoMode,
     S_RestartSoundDevices,
     ApplyOptions,
-    NULL,               // the Crispness menu is the game's own
+    LR_CrispnessUpdate,
     GammaChanged,
 
     SkinWad_List,

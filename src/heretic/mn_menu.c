@@ -350,13 +350,15 @@ static MenuItem_t OptionsItems[] = {
     {ITT_LRFUNC2, "MESSAGES : ", SCMessages, 0, MENU_NONE},
     {ITT_SETMENU, "MOUSE SENSITIVITY...", NULL, 0, MENU_MOUSE},
     {ITT_SETMENU, "MORE...", NULL, 0, MENU_OPTIONS2},
+#ifndef __LIBRETRO__ // [AYCDoom] the Crispness settings are core options
     {ITT_SETMENU, "CRISPNESS...", NULL, 0, MENU_CRISPNESS1}
+#endif
 };
 
 static Menu_t OptionsMenu = {
     88, 30,
     DrawOptionsMenu,
-    5, OptionsItems, // [crispy] + Crispness menu, - Mouse slider
+    arrlen(OptionsItems), OptionsItems, // [crispy] + Crispness menu, - Mouse slider
     0,
     MENU_MAIN
 };
@@ -1985,6 +1987,15 @@ static boolean CrispyDefaultskill(int option)
     SkillMenu.oldItPos = (crispy->defaultskill + SKILL_HMP) % NUM_SKILLS;
     return true;
 }
+
+#ifdef __LIBRETRO__
+// [AYCDoom] Default Difficulty, a core option (lr_crispness_heretic.c), changed:
+// the Skill menu starts on it, as with the Crispness menu's toggle.
+void MN_LibretroSetDefaultSkill(void)
+{
+    SkillMenu.oldItPos = (crispy->defaultskill + SKILL_HMP) % NUM_SKILLS;
+}
+#endif
 
 static boolean CrispyCrosshair(int option)
 {

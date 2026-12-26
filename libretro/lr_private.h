@@ -156,10 +156,12 @@ const char *LR_DemoName(int n);
 int LR_DemoLength(const char *name);
 
 // ---------------------------------------------------------------------
-// lr_crispness.c - the Crispness menu settings, as core options
+// lr_crispness.c - the Crispness menu settings, as core options (built
+// into each game, with its table: lr_crispness_<game>.c)
 // ---------------------------------------------------------------------
 
-// D_DoomMain() hook, once the game version is known.
+// The game's main function, once the configuration file was read (DOOM:
+// once the game version is known).
 void LR_CrispnessStartup(void);
 
 // The core options changed while the game runs.

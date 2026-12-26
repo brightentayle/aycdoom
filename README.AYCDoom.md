@@ -467,9 +467,10 @@ has no such screen and closes at once.
 
 The core runs Heretic, Hexen and Strife with Crispy Heretic, Crispy Hexen
 and Crispy Strife, from the same Crispy Doom 7.2 sources. Load their IWADs
-or PWADs as above. Each game has its own menus, Crispness menu,
-configuration files and savegames; what the core adds to DOOM comes to
-them where it is said below, and the rest of this README is about DOOM.
+or PWADs as above. Each game has its own menus, configuration files and
+savegames (its Crispness settings are core options, as DOOM's are); what
+the core adds to DOOM comes to them where it is said below, and the rest
+of this README is about DOOM.
 
 * Hexen loads Deathkings of the Dark Citadel (`hexdd.wad`) with `hexen.wad`
   when it is in the IWAD's folder, as Crispy Hexen does (its name in any
@@ -596,17 +597,57 @@ While the menu is shown, and once it is gone, Heretic and Hexen draw their
 status bar again whole, so nothing of the menu stays on it (the last item
 of a six-item layout reaches over it).
 
-Each game keeps its own **Crispness** menu (Options > Crispness), as the
-core options of DOOM's Crispness do not apply to these games. Its first
-page leaves out what the core options and the frontend set: hi-res
-rendering, the aspect ratio, the framerate limit and uncapped framerate,
-smooth pixel scaling and VSync; a note there points to Core Options >
-Visuals.
+### Crispness settings
+
+The **Crispness** settings of these games are core options, as DOOM's
+are: the core leaves the Crispness menu out of each game's Options menu,
+which has the original's four items again. Each game shows the settings
+its Crispness menu has, and only those, in the submenu of DOOM's same
+setting:
+
+* DOOM's own core option where the values are the same: Player
+  View/Weapon Bobbing and Weapon Attack Alignment (Gameplay), Show Level
+  Stats, Show Level Time and Report Revealed Secrets (HUD/Menus, Heretic;
+  Show Level Time in Strife too), Color Indicates Health (HUD/Menus,
+  Strife), Smooth Automap Lines (Automap, Strife) and Show Player Coords
+  (Automap), Smooth Diminishing Lighting and Apply Brightmaps to (Visuals;
+  no brightmaps in Strife), Play Sounds in Full Length and Misc. Sound
+  Fixes (Audio, Strife), Sound Channels and Mono SFX (Audio), Permanent
+  Mouse Look (Input).
+* The game's own where they are not:
+  * HUD/Menus > **Draw Crosshair**: OFF, Opaque or Translucent in Heretic
+    and Hexen, OFF or ON in Strife. As in Crispy Heretic and Hexen, there
+    is none with a weapon that takes no ammo or mana (the first weapons of
+    Hexen's classes). **Crosshair Shape** (Dot, Cross 1, Cross 2) and
+    **Crosshair Color** (Gold, White, and Green in Heretic, Red in Hexen:
+    the color of the fullscreen HUD's numbers): Heretic and Hexen.
+  * HUD/Menus > **Default Difficulty**, with the game's names for the
+    skills: Bringest Them Oneth in Heretic, Medium in Hexen (each class
+    names them its own way: Knight, Acolyte, Enchanter...) and Rookie in
+    Strife, by default.
+  * Visuals > **Enable Translucency**: Projectiles, Weapon Flashes (the
+    items of DOOM's) or Both in Heretic and Hexen; Projectiles in Strife,
+    which draws some things translucent itself.
+  * Input > **Free Look Mode** (Lock, Spring): these games always let the
+    player look up and down; Spring recenters the view when the look
+    controls are released, Lock leaves it where it is.
+  * Audio > **Align Weapon Volumes** (Heretic): the Gauntlets of the
+    Necromancer and the Dragon Claw are quieter when the player uses them,
+    closer to the other weapons.
+* Strife's Run Centering is Input > Run Centers View.
+
+The first page of these menus already left out what the core options and
+the frontend set (hi-res rendering, the aspect ratio, the framerate limit
+and uncapped framerate, smooth pixel scaling and VSync). The values a
+game's Crispness menu saved in its configuration file stay there, but the
+core options take precedence over them, as in DOOM: set them again in
+Core Options.
 
 ### Core options
 
 Core Options shows only the options these games use: Boot Into Setup (and
-Graphical Startup in Hexen), Main Menu Layout, the Visuals options Hi-Res Rendering, Aspect Ratio, Aspect
+Graphical Startup in Hexen), Main Menu Layout, the game's Crispness
+settings (see Crispness settings above), the Visuals options Hi-Res Rendering, Aspect Ratio, Aspect
 Ratio Correction, Framerate Limit, Gamma Correction, Graphic Detail,
 Textureless Flats (and Alt. Gauntlet Animation in Hexen) and the accessibility
 options that the game has (see Visuals: accessibility), the Audio options
@@ -728,7 +769,7 @@ local deathmatch (see [Local deathmatch in Strife](#local-deathmatch-in-strife))
 * With five players or more, messages are short as in DOOM: none for
   pickups; a locked door says the key it needs ("BLUE KEY?" in Heretic,
   in the key's color; "STEEL KEY?" in Hexen); in Heretic a secret found
-  (Report Revealed Secrets on, in the game's Crispness menu) is "SECRET
+  (HUD/Menus > Report Revealed Secrets on) is "SECRET
   FOUND", an ordinary message instead of one in the middle of the view. In
   deathmatch, a message takes the place of the frags at the top right
   while it shows.
@@ -817,9 +858,9 @@ its local games, with the game types of crispy-strife-setup.
 * Heretic and Hexen: Deathmatch 2.0 and 3.0; in these games and Strife,
   DOOM's intermission changes.
 * Arrow/D-Pad Turn Sensitivity and Shorttic Turning.
-* DOOM's Crispness core options (the game's own Crispness menu has them),
-  Preserve Original PLAYPAL, Default Difficulty, the Vanilla-Breaking and
-  Demos options.
+* The DOOM Crispness options that the games' own Crispness menus do not
+  have (Colorize HUD Elements, Colored Blood, Extended Automap Colors...),
+  Preserve Original PLAYPAL, the Vanilla-Breaking and Demos options.
 * DOOM's automap additions: zooming with Previous/Next Weapon, Fire for
   follow mode, panning with the stick.
 * Skins drawn in the games' own palettes (only DOOM skins, recolored).
@@ -1205,7 +1246,8 @@ as a new demo in `<system>/aycdoom/demos/` (single-player demos only).
 
 Quick Menu > Core Options holds the settings that `crispy-doom-setup` and
 the Crispness menu of the game handle in Crispy Doom: the core leaves the
-Crispness menu out of the game's Options menu. That menu draws Graphic
+Crispness menu out of the game's Options menu (in Heretic, Hexen and
+Strife too: see [Crispness settings](#crispness-settings)). That menu draws Graphic
 Detail's HIGH / LOW and the "Screen Size" label from the IWAD's own graphics
 (M_GDHIGH, M_GDLOW, M_SCRNSZ) as in Doom, also with the BFG Edition IWADs,
 for which Crispy Doom shows ON / OFF and "Display" instead. With those IWADs
@@ -1224,15 +1266,19 @@ below). All options but "Boot Into Setup" and
 | | Weapon Recoil Pitch | OFF, ON |
 | HUD/Menus | Colorize HUD Elements | OFF, Status Bar, HUD Texts, Both |
 | | Negative Player Health | OFF, ON |
-| | Draw Crosshair | OFF, Static, Projected |
-| | Crosshair Shape | Cross, Chevron, Dot |
+| | Draw Crosshair (DOOM) | OFF, Static, Projected |
+| | Draw Crosshair (Heretic, Hexen) | OFF, Opaque, Translucent |
+| | Draw Crosshair (Strife) | OFF, ON |
+| | Crosshair Shape (DOOM) | Cross, Chevron, Dot |
+| | Crosshair Shape (Heretic, Hexen) | Dot, Cross 1, Cross 2 |
+| | Crosshair Color (Heretic, Hexen) | Gold, White, Green (Hexen: Red) |
 | | Color Indicates Health | OFF, ON |
 | | Highlight on Target | OFF, ON |
 | | Show Level Stats | Never, In Automap, Always, Status Bar |
 | | Level Stats Format | Ratio, Remaining, Percent, Boolean |
 | | Show Level Time | Never, In Automap, Always |
 | | Report Revealed Secrets | OFF, ON, Count |
-| | Default Difficulty | Hurt Me Plenty, the other four skills |
+| | Default Difficulty | The game's third skill (Hurt Me Plenty; Heretic: Bringest Them Oneth; Hexen: Medium), the other four; Strife: Rookie, the other four |
 | | Main Menu Layout | Default (the game's own: "Read This!" in DOOM and The Ultimate DOOM, none in DOOM II and Final DOOM), DOOM (always "Read This!"), DOOM II (never), Heretic/Hexen (Game Files instead of Load Game and Save Game) |
 | | Black HUD Borders | OFF, ON |
 | Automap | Extended Automap Colors | ON, OFF |
@@ -1245,7 +1291,7 @@ below). All options but "Boot Into Setup" and
 | | Gamma Correction | OFF, -4 to -0.8, 0.5 to 4 |
 | | Graphic Detail | High, Low, Potato (Heretic, Hexen and Strife only) |
 | | Textureless Flats | OFF, ON, Fullbright |
-| | Enable Translucency | OFF, Projectiles, Items, Both |
+| | Enable Translucency | OFF, Projectiles, Items, Both; Heretic and Hexen: OFF, Projectiles, Weapon Flashes, Both; Strife: OFF, Projectiles |
 | | Smooth Diminishing Lighting | OFF, ON (ON in the `TRUECOLOR=1` build) |
 | | Apply Brightmaps to | None, Walls, Items, Both |
 | | Colored Blood | OFF, Blood, All |
@@ -1266,9 +1312,11 @@ below). All options but "Boot Into Setup" and
 | | Misc. Sound Fixes | ON, OFF |
 | | Sound Channels | 8, 16, 32 |
 | | Mono SFX | OFF, ON |
+| | Align Weapon Volumes (Heretic) | OFF, ON |
 | Input | Keyboard and Mouse Controls | ON, OFF |
 | | Always Run | OFF, ON, SR50 |
-| | Allow Free Look | OFF, Spring, Lock |
+| | Allow Free Look (DOOM) | OFF, Spring, Lock |
+| | Free Look Mode (Heretic, Hexen, Strife) | Lock, Spring |
 | | Permanent Mouse Look | OFF, ON |
 | | Run Centers View | Enabled, Disabled |
 | | Arrow/D-Pad Turn Sensitivity | 10, 0 to 20 |

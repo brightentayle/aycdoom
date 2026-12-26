@@ -408,7 +408,9 @@ enum
     option_empty1,
     mousesens, // [crispy] mouse sensitivity menu
     soundvol,
+#ifndef __LIBRETRO__ // [AYCDoom] the Crispness settings are core options
     crispness, // [crispy] Crispness menu
+#endif
     opt_end
 } options_e;
 
@@ -420,7 +422,9 @@ menuitem_t OptionsMenu[] =
     {-1, "", 0, '\0'},
     {1, " ", M_Mouse, 'm', "Mouse Sensitivity"}, // [crispy] mouse sensitivity menu
     {1, " ", M_Sound, 's', "Sound Volume"}, // [crispy] no longer "Settings" menu
+#ifndef __LIBRETRO__ // [AYCDoom] the Crispness settings are core options
     {1, " ", M_CrispnessCur, 'c', "Crispness"} // [crispy] Crispness menu
+#endif
 };
 
 menu_t  OptionsDef =
