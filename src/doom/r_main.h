@@ -98,6 +98,10 @@ extern void		(*transcolfunc) (void);
 extern void		(*basecolfunc) (void);
 extern void		(*fuzzcolfunc) (void);
 extern void		(*tlcolfunc) (void);
+#ifdef __LIBRETRO__
+extern void		(*solidcolfunc) (void);
+extern void		(*solidspanfunc) (void);
+#endif
 // No shadow effects on floors.
 extern void		(*spanfunc) (void);
 

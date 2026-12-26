@@ -21,7 +21,7 @@
 #include "m_bbox.h"
 #include "p_mapformat.h"
 #include "r_local.h"
-#include "lr_render.h" // [AYCDoom] Textureless Flats, Low and Potato detail
+#include "lr_render.h" // [AYCDoom] Textureless Visplanes, Walls and Sky, Low and Potato detail
 #include "a11y.h" // [crispy] A11Y
 #ifdef __LIBRETRO__
 #include "lr_split.h" // [AYCDoom] local multiplayer

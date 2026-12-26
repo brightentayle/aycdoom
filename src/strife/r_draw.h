@@ -88,6 +88,13 @@ void SB_Translucent(boolean translucent); // [crispy] on/off status bar transluc
 // Span blitting for rows, floor/ceiling.
 // No Sepctre effect needed.
 void 	R_DrawSpan (void);
+#ifdef __LIBRETRO__
+// [AYCDoom] Visuals > Textureless Visplanes, Walls and Sky: a span of the
+// color ds_source points to, a column of dc_color
+void R_DrawSpanSolid(void);
+extern byte dc_color;
+void R_DrawColumnSolid(void);
+#endif
 
 // Low resolution mode, 160x200?
 void 	R_DrawSpanLow (void);

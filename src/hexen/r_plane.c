@@ -20,7 +20,7 @@
 #include "h2def.h"
 #include "i_system.h"
 #include "r_local.h"
-#include "lr_render.h" // [AYCDoom] Textureless Flats, Low and Potato detail
+#include "lr_render.h" // [AYCDoom] Textureless Visplanes, Walls and Sky, Low and Potato detail
 #include "p_spec.h"
 
 
@@ -198,8 +198,8 @@ void R_MapPlane(int y, int x1, int x2)
             index = MAXLIGHTZ - 1;
         }
 #ifdef __LIBRETRO__
-        // [AYCDoom] Textureless Flats: Fullbright
-        ds_colormap = lr_flat_surfaces == LR_FLATS_FULLBRIGHT
+        // [AYCDoom] Textureless Visplanes: Fullbright
+        ds_colormap = lr_textureless_visplanes == LR_TEXTURELESS_FULLBRIGHT
                     ? colormaps : planezlight[index];
 #else
         ds_colormap = planezlight[index];
@@ -210,6 +210,14 @@ void R_MapPlane(int y, int x1, int x2)
     ds_x1 = x1;
     ds_x2 = x2;
 
+#ifdef __LIBRETRO__
+    // [AYCDoom] Visuals > Textureless Visplanes: a span of one color
+    if (lr_textureless_visplanes)
+    {
+        R_DrawSpanSolid();
+        return;
+    }
+#endif
     spanfunc();                 // High or low detail
 }
 
@@ -497,6 +505,32 @@ void R_DrawPlanes(void)
                     prev_skyTexture2 = skyTexture2;
                 }
 
+#ifdef __LIBRETRO__
+                // [AYCDoom] Visuals > Textureless Sky: the most common color
+                // of both layers
+                if (lr_textureless_sky)
+                {
+#ifndef CRISPY_TRUECOLOR
+                    const pixel_t color = R_DoubleSkyColor(skyTexture, skyTexture2);
+#else
+                    const pixel_t color = pal_color[R_DoubleSkyColor(skyTexture, skyTexture2)];
+#endif
+
+                    for (x = pl->minx; x <= pl->maxx; x++)
+                    {
+                        dc_yl = pl->top[x];
+                        dc_yh = pl->bottom[x];
+
+                        if ((unsigned) dc_yl <= dc_yh)
+                        {
+                            LR_FillColumn(ylookup[dc_yl] + columnofs[x], color,
+                                          dc_yh - dc_yl + 1, SCREENWIDTH);
+                        }
+                    }
+                    continue;
+                }
+#endif
+
                 for (x = pl->minx; x <= pl->maxx; x++)
                 {
                     dc_yl = pl->top[x];
@@ -611,6 +645,32 @@ void R_DrawPlanes(void)
                     skyheight = R_GetPatchHeight(skyTexture, 0);
                     prev_skyTexture = skyTexture;
                 }
+
+#ifdef __LIBRETRO__
+                // [AYCDoom] Visuals > Textureless Sky: the sky texture's
+                // most common color
+                if (lr_textureless_sky)
+                {
+#ifndef CRISPY_TRUECOLOR
+                    const pixel_t color = R_TextureColor(skyTexture);
+#else
+                    const pixel_t color = pal_color[R_TextureColor(skyTexture)];
+#endif
+
+                    for (x = pl->minx; x <= pl->maxx; x++)
+                    {
+                        dc_yl = pl->top[x];
+                        dc_yh = pl->bottom[x];
+
+                        if ((unsigned) dc_yl <= dc_yh)
+                        {
+                            LR_FillColumn(ylookup[dc_yl] + columnofs[x], color,
+                                          dc_yh - dc_yl + 1, SCREENWIDTH);
+                        }
+                    }
+                    continue;
+                }
+#endif
 
                 for (x = pl->minx; x <= pl->maxx; x++)
                 {
@@ -777,10 +837,11 @@ void R_DrawPlanes(void)
                 break;
         }
 #ifdef __LIBRETRO__
-        // [AYCDoom] Visuals > Textureless Flats: the flat's most common color
-        if (lr_flat_surfaces)
+        // [AYCDoom] Visuals > Textureless Visplanes: the flat's most common
+        // color, what the solid span drawer reads
+        if (lr_textureless_visplanes)
         {
-            ds_source = LR_SolidFlat(firstflat + flattranslation[pl->picnum]);
+            ds_source = LR_FlatColor(firstflat + flattranslation[pl->picnum]);
         }
 #endif
         planeheight = abs(pl->height - viewz);

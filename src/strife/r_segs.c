@@ -31,6 +31,9 @@
 
 #include "r_local.h"
 #include "r_sky.h"
+#ifdef __LIBRETRO__
+#include "lr_render.h" // [AYCDoom] Textureless Walls
+#endif
 
 
 // OPTIMIZE: closed two sided lines as single sided
@@ -256,6 +259,17 @@ R_RenderMaskedSegRange
     // villsa [STRIFE] render as transparent (25% or 75%?)
     if(curline->linedef->flags & ML_TRANSPARENT2)
         colfunc = R_DrawMVisTLColumn;
+
+#ifdef __LIBRETRO__
+    // [AYCDoom] Visuals > Textureless Walls: the texture's posts in its
+    // color (a translucent wall's keep their texture)
+    if (lr_textureless_walls
+     && !(curline->linedef->flags & (ML_TRANSPARENT1 | ML_TRANSPARENT2)))
+    {
+        dc_color = R_TextureColor(texnum);
+        colfunc = R_DrawColumnSolid;
+    }
+#endif
     
     // draw the columns
     for (dc_x = x1 ; dc_x <= x2 ; dc_x++)
@@ -271,6 +285,12 @@ R_RenderMaskedSegRange
 		    index = MAXLIGHTSCALE-1;
 
 		dc_colormap = walllights[index];
+#ifdef __LIBRETRO__
+		// [AYCDoom] Textureless Walls: Fullbright
+		if (lr_textureless_walls == LR_TEXTURELESS_FULLBRIGHT
+		 && colfunc == R_DrawColumnSolid)
+		    dc_colormap = colormaps;
+#endif
 	    }
 			
 	    // [crispy] apply Killough's int64 sprtopscreen overflow fix
@@ -329,6 +349,26 @@ R_RenderMaskedSegRange
 //
 #define HEIGHTBITS		12
 #define HEIGHTUNIT		(1<<HEIGHTBITS)
+
+#ifdef __LIBRETRO__
+// [AYCDoom] a column of a wall tier: in the texture's color with Visuals >
+// Textureless Walls
+static void R_DrawWallColumn (int texture, fixed_t texturecolumn)
+{
+    dc_texheight = textureheight[texture]>>FRACBITS; // [crispy] Tutti-Frutti fix
+
+    if (lr_textureless_walls)
+    {
+	dc_color = R_TextureColor(texture);
+	R_DrawColumnSolid ();
+    }
+    else
+    {
+	dc_source = R_GetColumn(texture, texturecolumn);
+	colfunc ();
+    }
+}
+#endif
 
 void R_RenderSegLoop (void)
 {
@@ -397,6 +437,11 @@ void R_RenderSegLoop (void)
 		index = MAXLIGHTSCALE-1;
 
 	    dc_colormap = walllights[index];
+#ifdef __LIBRETRO__
+	    // [AYCDoom] Textureless Walls: Fullbright
+	    if (lr_textureless_walls == LR_TEXTURELESS_FULLBRIGHT && !fixedcolormap)
+		dc_colormap = colormaps;
+#endif
 	    dc_x = rw_x;
 	    dc_iscale = 0xffffffffu / (unsigned)rw_scale;
 	}
@@ -414,9 +459,13 @@ void R_RenderSegLoop (void)
 	    dc_yl = yl;
 	    dc_yh = yh;
 	    dc_texturemid = rw_midtexturemid;
+#ifdef __LIBRETRO__
+	    R_DrawWallColumn(midtexture, texturecolumn);
+#else
 	    dc_source = R_GetColumn(midtexture,texturecolumn);
 	    dc_texheight = textureheight[midtexture]>>FRACBITS; // [crispy] Tutti-Frutti fix
 	    colfunc ();
+#endif
 	    ceilingclip[rw_x] = viewheight;
 	    floorclip[rw_x] = -1;
 	}
@@ -437,9 +486,13 @@ void R_RenderSegLoop (void)
 		    dc_yl = yl;
 		    dc_yh = mid;
 		    dc_texturemid = rw_toptexturemid;
+#ifdef __LIBRETRO__
+		    R_DrawWallColumn(toptexture, texturecolumn);
+#else
 		    dc_source = R_GetColumn(toptexture,texturecolumn);
 		    dc_texheight = textureheight[toptexture]>>FRACBITS; // [crispy] Tutti-Frutti fix
 		    colfunc ();
+#endif
 		    ceilingclip[rw_x] = mid;
 		}
 		else
@@ -467,10 +520,14 @@ void R_RenderSegLoop (void)
 		    dc_yl = mid;
 		    dc_yh = yh;
 		    dc_texturemid = rw_bottomtexturemid;
+#ifdef __LIBRETRO__
+		    R_DrawWallColumn(bottomtexture, texturecolumn);
+#else
 		    dc_source = R_GetColumn(bottomtexture,
 					    texturecolumn);
 		    dc_texheight = textureheight[bottomtexture]>>FRACBITS; // [crispy] Tutti-Frutti fix
 		    colfunc ();
+#endif
 		    floorclip[rw_x] = mid;
 		}
 		else

@@ -21,6 +21,9 @@
 #include "i_video.h"
 #include "v_video.h"
 #include "v_trans.h" // [crispy] blending functions
+#ifdef __LIBRETRO__
+#include "lr_render.h" // [AYCDoom] Textureless Visplanes, Walls and Sky
+#endif
 
 /*
 
@@ -674,3 +677,41 @@ void R_DrawTopBorder(void)
                     W_CacheLumpName(DEH_String("bordtr"), PU_CACHE));
     }
 }
+
+#ifdef __LIBRETRO__
+// [AYCDoom] Visuals > Textureless Visplanes: a span of one color, the one
+// ds_source points to, lit by ds_colormap as R_DrawSpan would light it,
+// in one fill
+void R_DrawSpanSolid(void)
+{
+    const byte source = *ds_source;
+
+#ifdef RANGECHECK
+    if (ds_x2 < ds_x1 || ds_x1 < 0 || ds_x2 >= SCREENWIDTH
+        || (unsigned) ds_y > SCREENHEIGHT)
+        I_Error("R_DrawSpanSolid: %i to %i at %i", ds_x1, ds_x2, ds_y);
+#endif
+
+    LR_FillRow(ylookup[ds_y] + columnofs[ds_x1], ds_colormap[ds_brightmap[source]][source], ds_x2 - ds_x1 + 1);
+}
+
+// [AYCDoom] Visuals > Textureless Walls and Sky: a column in one color,
+// dc_color, lit by dc_colormap as R_DrawColumn would light it
+byte dc_color;
+
+void R_DrawColumnSolid(void)
+{
+    const int count = dc_yh - dc_yl + 1;
+
+#ifdef RANGECHECK
+    if ((unsigned) dc_x >= SCREENWIDTH || dc_yl < 0 || dc_yh >= SCREENHEIGHT)
+        I_Error("R_DrawColumnSolid: %i to %i at %i", dc_yl, dc_yh, dc_x);
+#endif
+
+    if (count > 0)
+    {
+        LR_FillColumn(ylookup[dc_yl] + columnofs[dc_x], dc_colormap[dc_brightmap[dc_color]][dc_color], count,
+                      SCREENWIDTH);
+    }
+}
+#endif

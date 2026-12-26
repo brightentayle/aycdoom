@@ -40,6 +40,12 @@ R_GetColumnMasked
 ( int		tex,
   int		col );
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Visuals > Textureless Walls and Sky: a texture's most common
+// color
+byte R_TextureColor (int tex);
+#endif
+
 // I/O, setting up the stuff.
 void R_InitData (void);
 void R_PrecacheLevel (void);

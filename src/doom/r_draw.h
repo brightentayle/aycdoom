@@ -102,6 +102,14 @@ void 	R_DrawSpanLow (void);
 void 	R_DrawSpanSolid (void);
 void 	R_DrawSpanSolidLow (void);
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Visuals > Textureless Walls and Sky: columns of one color,
+// dc_color
+extern byte		dc_color;
+void 	R_DrawColumnSolid (void);
+void 	R_DrawColumnSolidLow (void);
+#endif
+
 extern boolean goobers_mode;
 void R_SetGoobers (boolean mode);
 

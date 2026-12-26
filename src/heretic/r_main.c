@@ -20,7 +20,7 @@
 #include "doomdef.h"
 #include "m_bbox.h"
 #include "r_local.h"
-#include "lr_render.h" // [AYCDoom] Textureless Flats, Low and Potato detail
+#include "lr_render.h" // [AYCDoom] Textureless Visplanes, Walls and Sky, Low and Potato detail
 #include "tables.h"
 #include "v_video.h" // [crispy] V_DrawFilledBox for HOM detector
 #include "a11y.h" // [crispy] A11Y

@@ -35,7 +35,7 @@
 
 #include "p_mapformat.h"
 #include "r_local.h"
-#include "lr_render.h" // [AYCDoom] Textureless Flats, Low and Potato detail
+#include "lr_render.h" // [AYCDoom] Textureless Visplanes, Walls and Sky, Low and Potato detail
 #include "r_sky.h"
 #include "st_stuff.h" // [crispy]
 #ifdef __LIBRETRO__

@@ -649,7 +649,7 @@ Core Options shows only the options these games use: Boot Into Setup (and
 Graphical Startup in Hexen), Main Menu Layout, the game's Crispness
 settings (see Crispness settings above), the Visuals options Hi-Res Rendering, Aspect Ratio, Aspect
 Ratio Correction, Framerate Limit, Gamma Correction, Graphic Detail,
-Textureless Flats (and Alt. Gauntlet Animation in Hexen) and the accessibility
+Textureless Visplanes, Walls and Sky (and Alt. Gauntlet Animation in Hexen) and the accessibility
 options that the game has (see Visuals: accessibility), the Audio options
 Sound Effects, Music and Sample Rate (and Pitch-Shifted Sounds in Heretic
 and Hexen), the Input options for the keyboard, mouse and gamepad sticks,
@@ -1290,7 +1290,9 @@ below). All options but "Boot Into Setup" and
 | | Framerate Limit | 60 fps, 35 fps (original), 70 to 240 fps |
 | | Gamma Correction | OFF, -4 to -0.8, 0.5 to 4 |
 | | Graphic Detail | High, Low, Potato (Heretic, Hexen and Strife only) |
-| | Textureless Flats | OFF, ON, Fullbright |
+| | Textureless Visplanes | OFF, ON, Fullbright |
+| | Textureless Walls | OFF, ON, Fullbright |
+| | Textureless Sky | OFF, ON |
 | | Enable Translucency | OFF, Projectiles, Items, Both; Heretic and Hexen: OFF, Projectiles, Weapon Flashes, Both; Strife: OFF, Projectiles |
 | | Smooth Diminishing Lighting | OFF, ON (ON in the `TRUECOLOR=1` build) |
 | | Apply Brightmaps to | None, Walls, Items, Both |
@@ -1408,15 +1410,42 @@ have no such menu item (Strife has no low detail at all), it is the core
 option Visuals > Graphic Detail. There, Low and Potato draw the view
 narrower with the high detail drawers and widen it once it is drawn, so
 that the translucent and translated sprites, which have no low detail
-drawers in Heretic and Hexen, are as blocky as the rest.
+drawers in Heretic and Hexen, are as blocky as the rest. The widening
+copies each pixel two or four times with one write (in the 8-bit
+build), not pixel by pixel.
 
-Visuals > **Textureless Flats** draws floors and ceilings without their
-textures, each in the most common color of its flat (of the frame shown,
-for an animated flat), as FastDoom does. ON lights them as the flat would
-be lit, darker in dark places and with distance (FastDoom's Flat
-visplanes); Fullbright draws them at full brightness (its Flatter
-visplanes), though light amplification and invulnerability still color
-them. Walls, sprites and the sky keep their textures. In every game.
+Visuals > **Textureless Visplanes**, **Textureless Walls** and
+**Textureless Sky** draw the view without some of its textures, as
+FastDoom does, each surface in one color, the most common color of what
+would be drawn there, and much faster (a span or column of one color is
+one fill, with no texture to read or light pixel by pixel).
+
+- **Textureless Visplanes**: floors and ceilings (the visplanes), each in
+  the most common color of its flat (of the frame shown, for an animated
+  flat).
+- **Textureless Walls**: walls, each in the most common color of its
+  texture, as its patches compose it (of the frame shown, for an
+  animated texture). See-through middle textures (fences, grates and
+  the like) keep their outline: their pixels are of one color, their
+  holes show what is behind them. Strife's translucent walls (windows,
+  force fields) keep their textures.
+- For both, ON lights them as they would be lit, darker in dark places
+  and with distance (FastDoom's Flat visplanes and walls); Fullbright
+  draws them at full brightness (its Flatter ones), though light
+  amplification and invulnerability still color them.
+- **Textureless Sky**: the sky in the most common color of the sky
+  texture in use, so that each sky keeps a color of its own (FastDoom
+  draws every sky in one color whatever its texture). In Hexen, a sky of
+  two layers is in the most common color of the two as they are drawn,
+  the front one over the back one where the front one is see-through;
+  the color changes with the sky in a lightning flash. The sky is drawn
+  at full brightness, as it is with its texture.
+
+Sprites (monsters, items, weapons) keep their textures. In every game.
+Only the drawing changes: demos, saved games and netplay are the same
+with them on or off. The option Textureless Flats of earlier versions is
+Textureless Visplanes now (set it again, as its old setting is not
+read).
 
 Visuals > **Alt. Gauntlet Animation** (Hexen): the Fighter's one-two-three
 punch with the Spiked Gauntlets, the third of three hits in a row being

@@ -513,6 +513,11 @@ extern int columnofs[MAXWIDTH];
 
 
 byte *R_GetColumn(int tex, int col);
+#ifdef __LIBRETRO__
+// [AYCDoom] Visuals > Textureless Walls and Sky: a texture's most common
+// color
+byte R_TextureColor (int tex);
+#endif
 void R_InitData(void);
 void R_PrecacheLevel(void);
 
@@ -598,6 +603,13 @@ extern byte *translationtables;
 extern byte *dc_translation;
 
 void R_DrawSpan(void);
+#ifdef __LIBRETRO__
+// [AYCDoom] Visuals > Textureless Visplanes, Walls and Sky: a span of the
+// color ds_source points to, a column of dc_color
+void R_DrawSpanSolid(void);
+extern byte dc_color;
+void R_DrawColumnSolid(void);
+#endif
 void R_DrawSpanLow(void);
 
 void R_InitBuffer(int width, int height);

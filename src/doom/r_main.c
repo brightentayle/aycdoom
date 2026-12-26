@@ -36,7 +36,7 @@
 #include "i_system.h" // [crispy] I_Realloc()
 #include "p_local.h" // [crispy] MLOOKUNIT
 #include "r_local.h"
-#include "lr_render.h" // [AYCDoom] Textureless Flats, Low and Potato detail
+#include "lr_render.h" // [AYCDoom] Textureless Visplanes, Walls and Sky, Low and Potato detail
 #include "r_sky.h"
 #include "st_stuff.h" // [crispy] ST_refreshBackground()
 #include "a11y.h" // [crispy] A11Y
@@ -132,6 +132,12 @@ void (*fuzzcolfunc) (void);
 void (*transcolfunc) (void);
 void (*tlcolfunc) (void);
 void (*spanfunc) (void);
+#ifdef __LIBRETRO__
+// [AYCDoom] Visuals > Textureless Visplanes, Walls and Sky: the drawers of
+// one color for the detail level
+void (*solidcolfunc) (void);
+void (*solidspanfunc) (void);
+#endif
 
 
 
@@ -985,6 +991,10 @@ static void R_SetViewTables (void)
 	transcolfunc = R_DrawTranslatedColumn;
 	tlcolfunc = R_DrawTLColumn;
 	spanfunc = goobers_mode ? R_DrawSpanSolid : R_DrawSpan;
+#ifdef __LIBRETRO__
+	solidcolfunc = R_DrawColumnSolid;
+	solidspanfunc = R_DrawSpanSolid;
+#endif
     }
     else
     {
@@ -993,6 +1003,10 @@ static void R_SetViewTables (void)
 	transcolfunc = R_DrawTranslatedColumnLow;
 	tlcolfunc = R_DrawTLColumnLow;
 	spanfunc = goobers_mode ? R_DrawSpanSolidLow : R_DrawSpanLow;
+#ifdef __LIBRETRO__
+	solidcolfunc = R_DrawColumnSolidLow;
+	solidspanfunc = R_DrawSpanSolidLow;
+#endif
     }
 
     R_InitBuffer (scaledviewwidth, viewheight);

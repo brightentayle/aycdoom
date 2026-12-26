@@ -24,6 +24,11 @@
 #include "r_local.h"
 #include "p_local.h"
 #include "v_trans.h" // [crispy] color translation and color string tables
+#ifdef __LIBRETRO__
+#include <stdlib.h>
+#include <string.h>
+#include "lr_render.h" // [AYCDoom] Textureless Walls and Sky
+#endif
 
 typedef struct
 {
@@ -476,6 +481,121 @@ byte *R_GetColumn(int tex, int col)
 ==================
 */
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Visuals > Textureless Walls and Sky: the most common color of
+// each texture, its patches drawn as they compose it; -1 until the
+// texture is first drawn so
+static short *texturecolor;
+
+byte R_TextureColor (int tex)
+{
+    if (texturecolor == NULL || tex < 0 || tex >= numtextures)
+    {
+        return 0;
+    }
+
+    if (texturecolor[tex] < 0)
+    {
+        const texture_t *const texture = textures[tex];
+        short *const picture = LR_NewPicture(texture->width, texture->height);
+        int i;
+
+        for (i = 0; i < texture->patchcount; i++)
+        {
+            LR_DrawPatchInPicture(picture, texture->width, texture->height,
+                                  texture->patches[i].patch,
+                                  texture->patches[i].originx,
+                                  texture->patches[i].originy);
+        }
+
+        texturecolor[tex] = LR_MostCommonColor(picture,
+                                    texture->width * texture->height);
+        free(picture);
+    }
+
+    return texturecolor[tex];
+}
+
+// [AYCDoom] Visuals > Textureless Sky: the most common color of a sky of
+// two layers, front over back, as R_DrawPlanes draws it (where the
+// front's pixels are of color 0, the back's are seen); the last few skies
+// are kept, as lightning swaps the front for a while
+static struct
+{
+    int front, back, color;
+} doubleskies[4];
+static int nextdoublesky;
+
+byte R_DoubleSkyColor (int front, int back)
+{
+    const texture_t *frontt, *backt;
+    short *frontp, *backp;
+    int i, x, y;
+
+    if (front < 0 || front >= numtextures || back < 0 || back >= numtextures)
+    {
+        return 0;
+    }
+
+    for (i = 0; i < arrlen(doubleskies); i++)
+    {
+        if (doubleskies[i].front == front && doubleskies[i].back == back)
+        {
+            return doubleskies[i].color;
+        }
+    }
+
+    frontt = textures[front];
+    backt = textures[back];
+    frontp = LR_NewPicture(frontt->width, frontt->height);
+    backp = LR_NewPicture(backt->width, backt->height);
+
+    for (i = 0; i < frontt->patchcount; i++)
+    {
+        LR_DrawPatchInPicture(frontp, frontt->width, frontt->height,
+                              frontt->patches[i].patch,
+                              frontt->patches[i].originx,
+                              frontt->patches[i].originy);
+    }
+
+    for (i = 0; i < backt->patchcount; i++)
+    {
+        LR_DrawPatchInPicture(backp, backt->width, backt->height,
+                              backt->patches[i].patch,
+                              backt->patches[i].originx,
+                              backt->patches[i].originy);
+    }
+
+    if (frontp != NULL && backp != NULL)
+    {
+        for (x = 0; x < frontt->width; x++)
+        {
+            for (y = 0; y < frontt->height; y++)
+            {
+                short *const pixel = &frontp[x * frontt->height + y];
+
+                if (*pixel <= 0)
+                {
+                    *pixel = backp[(x % backt->width) * backt->height
+                                   + y % backt->height];
+                }
+            }
+        }
+    }
+
+    doubleskies[nextdoublesky].front = front;
+    doubleskies[nextdoublesky].back = back;
+    doubleskies[nextdoublesky].color = LR_MostCommonColor(frontp,
+                                           frontt->width * frontt->height);
+    i = nextdoublesky;
+    nextdoublesky = (nextdoublesky + 1) % arrlen(doubleskies);
+    free(frontp);
+    free(backp);
+
+    return doubleskies[i].color;
+}
+#endif
+
 void R_InitTextures(void)
 {
     maptexture_t *mtexture;
@@ -535,6 +655,15 @@ void R_InitTextures(void)
     texturewidthmask = Z_Malloc(numtextures * sizeof(int), PU_STATIC, 0);
     texturewidth = Z_Malloc (numtextures * sizeof(*texturewidth), PU_STATIC, 0);
     textureheight = Z_Malloc(numtextures * sizeof(fixed_t), PU_STATIC, 0);
+#ifdef __LIBRETRO__
+    // [AYCDoom] Textureless Walls and Sky: no color known yet (-1)
+    texturecolor = Z_Malloc(numtextures * sizeof(*texturecolor), PU_STATIC, 0);
+    memset(texturecolor, 0xff, numtextures * sizeof(*texturecolor));
+    for (i = 0; i < arrlen(doubleskies); i++)
+    {
+        doubleskies[i].front = doubleskies[i].back = -1;
+    }
+#endif
     texturebrightmap = Z_Malloc (numtextures * sizeof(*texturebrightmap), PU_STATIC, 0);
 
     for (i = 0; i < numtextures; i++, directory++)

@@ -41,6 +41,11 @@
 #include "r_data.h"
 #include "v_trans.h" // [crispy] tranmap, CRMAX
 #include "r_bmaps.h" // [crispy] R_BrightmapForTexName()
+#ifdef __LIBRETRO__
+#include <stdlib.h>
+#include <string.h>
+#include "lr_render.h" // [AYCDoom] Textureless Walls and Sky
+#endif
 
 //
 // Graphics.
@@ -706,6 +711,42 @@ static void GenerateTextureHashTable(void)
 }
 
 
+#ifdef __LIBRETRO__
+// [AYCDoom] Visuals > Textureless Walls and Sky: the most common color of
+// each texture, its patches drawn as they compose it; -1 until the
+// texture is first drawn so
+static short *texturecolor;
+
+byte R_TextureColor (int tex)
+{
+    if (texturecolor == NULL || tex < 0 || tex >= numtextures)
+    {
+        return 0;
+    }
+
+    if (texturecolor[tex] < 0)
+    {
+        const texture_t *const texture = textures[tex];
+        short *const picture = LR_NewPicture(texture->width, texture->height);
+        int i;
+
+        for (i = 0; i < texture->patchcount; i++)
+        {
+            LR_DrawPatchInPicture(picture, texture->width, texture->height,
+                                  texture->patches[i].patch,
+                                  texture->patches[i].originx,
+                                  texture->patches[i].originy);
+        }
+
+        texturecolor[tex] = LR_MostCommonColor(picture,
+                                    texture->width * texture->height);
+        free(picture);
+    }
+
+    return texturecolor[tex];
+}
+#endif
+
 //
 // R_InitTextures
 // Initializes the texture list
@@ -899,6 +940,11 @@ void R_InitTextures (void)
     texturewidthmask = Z_Malloc (numtextures * sizeof(*texturewidthmask), PU_STATIC, 0);
     texturewidth = Z_Malloc (numtextures * sizeof(*texturewidth), PU_STATIC, 0);
     textureheight = Z_Malloc (numtextures * sizeof(*textureheight), PU_STATIC, 0);
+#ifdef __LIBRETRO__
+    // [AYCDoom] Textureless Walls and Sky: no color known yet (-1)
+    texturecolor = Z_Malloc(numtextures * sizeof(*texturecolor), PU_STATIC, 0);
+    memset(texturecolor, 0xff, numtextures * sizeof(*texturecolor));
+#endif
     texturebrightmap = Z_Malloc (numtextures * sizeof(*texturebrightmap), PU_STATIC, 0);
 
     //	Really complex printing shit...

@@ -30,7 +30,7 @@
 #include "doomstat.h"
 
 #include "r_local.h"
-#include "lr_render.h" // [AYCDoom] Textureless Flats, Low and Potato detail
+#include "lr_render.h" // [AYCDoom] Textureless Visplanes, Walls and Sky, Low and Potato detail
 #include "r_sky.h"
 #include "r_bmaps.h" // [crispy] R_BrightmapForTexName()
 #include "r_swirl.h" // [crispy] R_DistortedFlat()
@@ -181,8 +181,8 @@ R_MapPlane
 	    index = MAXLIGHTZ-1;
 
 #ifdef __LIBRETRO__
-	// [AYCDoom] Textureless Flats: Fullbright
-	ds_colormap[0] = lr_flat_surfaces == LR_FLATS_FULLBRIGHT
+	// [AYCDoom] Textureless Visplanes: Fullbright
+	ds_colormap[0] = lr_textureless_visplanes == LR_TEXTURELESS_FULLBRIGHT
 	               ? colormaps : planezlight[index];
 #else
 	ds_colormap[0] = planezlight[index];
@@ -195,6 +195,14 @@ R_MapPlane
     ds_x2 = x2;
 
     // high or low detail
+#ifdef __LIBRETRO__
+    // [AYCDoom] Visuals > Textureless Visplanes: a span of one color
+    if (lr_textureless_visplanes)
+    {
+	solidspanfunc ();
+	return;
+    }
+#endif
     spanfunc ();	
 }
 
@@ -504,6 +512,28 @@ void R_DrawPlanes (void)
 	        dc_texturemid = dc_texturemid * dc_texheight / SKYSTRETCH_HEIGHT;
 	    }
 
+#ifdef __LIBRETRO__
+	    // [AYCDoom] Visuals > Textureless Sky: the sky texture's most
+	    // common color
+	    if (lr_textureless_sky)
+	    {
+		dc_color = R_TextureColor(texture);
+
+		for (x=pl->minx ; x <= pl->maxx ; x++)
+		{
+		    dc_yl = pl->top[x];
+		    dc_yh = pl->bottom[x];
+
+		    if ((unsigned) dc_yl <= dc_yh)
+		    {
+			dc_x = x;
+			solidcolfunc ();
+		    }
+		}
+		continue;
+	    }
+#endif
+
 	    for (x=pl->minx ; x <= pl->maxx ; x++)
 	    {
 		dc_yl = pl->top[x];
@@ -527,9 +557,10 @@ void R_DrawPlanes (void)
 	ds_source = swirling ? R_DistortedFlat(lumpnum) : W_CacheLumpNum(lumpnum, PU_STATIC);
 	ds_brightmap = R_BrightmapForFlatNum(lumpnum-firstflat);
 #ifdef __LIBRETRO__
-	// [AYCDoom] Visuals > Textureless Flats: the flat's most common color
-	if (lr_flat_surfaces)
-	    ds_source = LR_SolidFlat(lumpnum);
+	// [AYCDoom] Visuals > Textureless Visplanes: the flat's most common
+	// color, what the solid span drawers read
+	if (lr_textureless_visplanes)
+	    ds_source = LR_FlatColor(lumpnum);
 #endif
 	
 	planeheight = abs(pl->height-viewz);

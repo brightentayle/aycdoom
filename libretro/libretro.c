@@ -345,7 +345,9 @@ typedef struct
     int aspect_correction;
     unsigned fps;
     int gamma;              // crispy->gamma: 0 to 17, 9 off
-    int flat_surfaces;      // LR_FLATS_*: Textureless Flats
+    int textureless_visplanes; // LR_TEXTURELESS_*: Textureless Visplanes
+    int textureless_walls;  // LR_TEXTURELESS_*: Textureless Walls
+    boolean textureless_sky; // Textureless Sky
     int detail;             // Heretic, Hexen, Strife: Graphic Detail
     int alt_gauntlet;       // Hexen: Alt. Gauntlet Animation
 
@@ -491,6 +493,16 @@ static boolean OptionEnabled(const char *key)
     return !strcmp(OptionValue(key), "enabled");
 }
 
+// Visuals > Textureless Visplanes and Walls: OFF, ON (lit) or Fullbright
+static int TexturelessLevel(const char *key)
+{
+    const char *value = OptionValue(key);
+
+    return !strcmp(value, "fullbright") ? LR_TEXTURELESS_FULLBRIGHT
+         : !strcmp(value, "lit") ? LR_TEXTURELESS_LIT
+         : LR_TEXTURELESS_OFF;
+}
+
 static int OptionInt(const char *key)
 {
     return atoi(OptionValue(key));
@@ -557,10 +569,9 @@ static void ReadCoreOptions(core_options_t *o)
     }
 
     o->gamma = GammaLevel(OptionValue("aycdoom_gamma"));
-    value = OptionValue("aycdoom_flat_surfaces");
-    o->flat_surfaces = !strcmp(value, "fullbright") ? LR_FLATS_FULLBRIGHT
-                     : !strcmp(value, "lit") ? LR_FLATS_LIT
-                     : LR_FLATS_TEXTURED;
+    o->textureless_visplanes = TexturelessLevel("aycdoom_textureless_visplanes");
+    o->textureless_walls = TexturelessLevel("aycdoom_textureless_walls");
+    o->textureless_sky = !strcmp(OptionValue("aycdoom_textureless_sky"), "on");
     value = OptionValue("aycdoom_detail");
     o->detail = !strcmp(value, "potato") ? LR_DETAIL_POTATO
               : !strcmp(value, "low") ? 1 : 0;
@@ -741,7 +752,9 @@ static void ApplySimpleOptions(const core_options_t *o)
     a11y_invul_colormap = o->invul_colormap;
     a11y_weapon_palette = o->weapon_palette;
     a11y_extra_lighting = o->extra_lighting;
-    lr_flat_surfaces = o->flat_surfaces;
+    lr_textureless_visplanes = o->textureless_visplanes;
+    lr_textureless_walls = o->textureless_walls;
+    lr_textureless_sky = o->textureless_sky;
 
     runcentering = o->run_centers_view;
     arrowturn_sensitivity = o->arrow_turn_speed;
@@ -1398,7 +1411,9 @@ static const struct
     { "aycdoom_gamma",                  IN_ALL },
     // (DOOM's Graphic Detail is in its Options menu)
     { "aycdoom_detail",                 IN_HERETIC | IN_HEXEN | IN_STRIFE },
-    { "aycdoom_flat_surfaces",          IN_ALL },
+    { "aycdoom_textureless_visplanes",  IN_ALL },
+    { "aycdoom_textureless_walls",      IN_ALL },
+    { "aycdoom_textureless_sky",        IN_ALL },
     { "aycdoom_translucency_raven",     IN_RAVEN },
     { "aycdoom_translucency_strife",    IN_STRIFE },
     { "aycdoom_smoothlight",            IN_ALL },

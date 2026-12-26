@@ -760,21 +760,59 @@ static struct retro_core_option_v2_definition option_defs_us[] =
         "high"
     },
     {
-        "aycdoom_flat_surfaces",
-        "Visuals > Textureless Flats",
-        "Textureless Flats",
-        "Draw floors and ceilings without their textures, each in the "
-        "most common color of its flat, as FastDoom does. ON keeps their "
-        "lighting (darker in dark places and with distance), as FastDoom's "
-        "Flat visplanes; Fullbright draws them at full brightness, as its "
-        "Flatter visplanes, though light amplification and invulnerability "
-        "still color them. The sky keeps its texture.",
+        "aycdoom_textureless_visplanes",
+        "Visuals > Textureless Visplanes",
+        "Textureless Visplanes",
+        "Draw floors and ceilings (visplanes) without their textures, each "
+        "in one color, the most common color of its flat, as FastDoom does. "
+        "ON keeps their lighting (darker in dark places and with distance), "
+        "as FastDoom's Flat visplanes; Fullbright draws them at full "
+        "brightness, as its Flatter visplanes, though light amplification "
+        "and invulnerability still color them. Faster to draw.",
         NULL,
         "video",
         {
             { "off",        "OFF" },
             { "lit",        "ON" },
             { "fullbright", "Fullbright" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_textureless_walls",
+        "Visuals > Textureless Walls",
+        "Textureless Walls",
+        "Draw walls without their textures, each in one color, the most "
+        "common color of its texture, as FastDoom does; see-through middle "
+        "textures (such as fences and grates) keep their outline. ON keeps "
+        "their lighting, as FastDoom's Flat walls; Fullbright draws them at "
+        "full brightness, as its Flatter walls, though light amplification "
+        "and invulnerability still color them. Strife's translucent walls "
+        "keep their textures. Faster to draw.",
+        NULL,
+        "video",
+        {
+            { "off",        "OFF" },
+            { "lit",        "ON" },
+            { "fullbright", "Fullbright" },
+            { NULL, NULL },
+        },
+        "off"
+    },
+    {
+        "aycdoom_textureless_sky",
+        "Visuals > Textureless Sky",
+        "Textureless Sky",
+        "Draw the sky without its texture, in one color: the most common "
+        "color of the sky texture in use, so that each level's sky keeps "
+        "its own color (in Hexen, of both layers of a sky of two, and the "
+        "color changes with the sky in a lightning flash).",
+        NULL,
+        "video",
+        {
+            { "off", "OFF" },
+            { "on",  "ON" },
             { NULL, NULL },
         },
         "off"

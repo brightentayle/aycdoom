@@ -42,6 +42,7 @@
 #include "i_video.h" // [AYCDoom] I_MapRGB()
 #include "i_swap.h" // [AYCDoom] SHORT(), LONG()
 #include "st_stuff.h" // [AYCDoom] ST_Refresh()
+#include "lr_render.h" // [AYCDoom] Textureless Visplanes, Walls and Sky
 #endif
 
 
@@ -1138,6 +1139,121 @@ void R_DrawSpanLow (void)
     } while (count--);
 }
 
+#ifdef __LIBRETRO__
+// [AYCDoom] the solid span drawers, for Visuals > Textureless Visplanes
+// too: the span in one fill (a flipped level's is as many pixels, from
+// its other end), not pixel by pixel
+void R_DrawSpanSolid (void)
+{
+    const byte source = *ds_source;
+    int x1 = flipviewwidth[ds_x1];
+    int x2 = flipviewwidth[ds_x2];
+
+#ifdef RANGECHECK
+    if (ds_x2 < ds_x1
+	|| ds_x1<0
+	|| ds_x2>=SCREENWIDTH
+	|| (unsigned)ds_y>SCREENHEIGHT)
+    {
+	I_Error( "R_DrawSpanSolid: %i to %i at %i",
+		 ds_x1,ds_x2,ds_y);
+    }
+#endif
+
+    if (x1 > x2)
+    {
+	const int x = x1;
+	x1 = x2;
+	x2 = x;
+    }
+
+    LR_FillRow(ylookup[ds_y] + columnofs[x1],
+               ds_colormap[ds_brightmap[source]][source], x2 - x1 + 1);
+}
+
+void R_DrawSpanSolidLow (void)
+{
+    const byte source = *ds_source;
+    int x1 = flipviewwidth[ds_x1 << 1];
+    int x2 = flipviewwidth[(ds_x2 << 1) + 1];
+
+#ifdef RANGECHECK
+    if (ds_x2 < ds_x1
+	|| ds_x1<0
+	|| ds_x2>=SCREENWIDTH
+	|| (unsigned)ds_y>SCREENHEIGHT)
+    {
+	I_Error( "R_DrawSpanSolidLow: %i to %i at %i",
+		 ds_x1,ds_x2,ds_y);
+    }
+#endif
+
+    if (x1 > x2)
+    {
+	const int x = x1;
+	x1 = x2;
+	x2 = x;
+    }
+
+    LR_FillRow(ylookup[ds_y] + columnofs[x1],
+               ds_colormap[ds_brightmap[source]][source], x2 - x1 + 1);
+}
+
+// [AYCDoom] Visuals > Textureless Walls and Sky: a column in one color,
+// dc_color, lit by dc_colormap as R_DrawColumn would light it
+byte dc_color;
+
+void R_DrawColumnSolid (void)
+{
+    const int count = dc_yh - dc_yl + 1;
+
+#ifdef RANGECHECK
+    if ((unsigned)dc_x >= SCREENWIDTH
+	|| dc_yl < 0
+	|| dc_yh >= SCREENHEIGHT)
+	I_Error ("R_DrawColumnSolid: %i to %i at %i", dc_yl, dc_yh, dc_x);
+#endif
+
+    if (count > 0)
+    {
+	LR_FillColumn(ylookup[dc_yl] + columnofs[flipviewwidth[dc_x]],
+	              dc_colormap[dc_brightmap[dc_color]][dc_color],
+	              count, SCREENWIDTH);
+    }
+}
+
+void R_DrawColumnSolidLow (void)
+{
+    const int count = dc_yh - dc_yl + 1;
+    const int x = dc_x << 1;
+    pixel_t *dest, *dest2;
+    pixel_t color;
+    int i;
+
+#ifdef RANGECHECK
+    if ((unsigned)dc_x >= SCREENWIDTH
+	|| dc_yl < 0
+	|| dc_yh >= SCREENHEIGHT)
+	I_Error ("R_DrawColumnSolidLow: %i to %i at %i", dc_yl, dc_yh, dc_x);
+#endif
+
+    if (count <= 0)
+    {
+	return;
+    }
+
+    dest = ylookup[dc_yl] + columnofs[flipviewwidth[x]];
+    dest2 = ylookup[dc_yl] + columnofs[flipviewwidth[x + 1]];
+    color = dc_colormap[dc_brightmap[dc_color]][dc_color];
+
+    for (i = 0; i < count; i++)
+    {
+	*dest2 = *dest = color;
+	dest += SCREENWIDTH;
+	dest2 += SCREENWIDTH;
+    }
+}
+#else
 void R_DrawSpanSolid (void)
 {
     const byte source = *ds_source;
@@ -1195,6 +1311,8 @@ void R_DrawSpanSolidLow (void)
 	*dest = ds_colormap[ds_brightmap[source]][source];
     } while (count--);
 }
+
+#endif
 
 //
 // R_InitBuffer 
