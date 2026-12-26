@@ -894,16 +894,20 @@ static void DrawKeys(int x, int y, align_t align, boolean big,
 #define FACESTRIPH 10
 
 // The smallest scale of the weapon sprites of a view (R_SetSplitViewSize).
-// In the smallest views, sixteen players' and those five across (in rows
-// of five, as fifteen players have them), the weapon sprites are as large
-// as half their size on the whole screen (a pixel of the 320x200 screen
-// to a pixel, in hi-res), so that the strip of the face, in the middle of
-// the bottom or at its left, does not hide them.
-static fixed_t WeaponMinScale(const lr_splitgrid_t *grid, hudstyle_t style)
+// In the smallest views, those of fifteen and sixteen players, the weapon
+// sprites are larger than the view's width and height would have them, so
+// that the strip of the face does not hide them: as large as the view's
+// height over 150 (the 200 rows of the screen at 4/3 of the view's
+// height). The shotgun then shows above the strip, its muzzle somewhat
+// below the middle of the view (the crosshair), as tall views of fifteen
+// players and short ones of sixteen alike have it.
+#define WEAPONSCALE_ROWS 150
+
+static fixed_t WeaponMinScale(int numviews, int viewheight)
 {
-    if (style == HUD_TINYNARROW || (style == HUD_TINY && grid->rows >= 4))
+    if (numviews >= 15)
     {
-        return (FRACUNIT / 2) << crispy->hires;
+        return (fixed_t) ((int64_t) FRACUNIT * viewheight / WEAPONSCALE_ROWS);
     }
 
     return 0;
@@ -1312,7 +1316,7 @@ void D_SplitDrawer(void)
         player_t *const p = playernum >= 0 ? &players[playernum] : NULL;
         const splitview_t *const view = &views[i];
         const hudstyle_t style = HUDStyle(&grid, numviews, i);
-        const fixed_t minscale = WeaponMinScale(&grid, style);
+        const fixed_t minscale = WeaponMinScale(numviews, view->h);
 
         palettes[i].x = view->x;
         palettes[i].y = view->y;

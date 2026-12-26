@@ -956,11 +956,12 @@ players, whatever Setup says.
     right; in rows of five, the keys above the strip of the face at the
     bottom left, the ammo above the health at the bottom right.
   * The weapon stands on the bottom of its view, as large as the view
-    allows; in the smallest views of all, those of sixteen players and the
-    rows of five (all of fifteen players', the bottom rows of thirteen and
-    fourteen), it is larger than that, half its size on the whole screen
-    (a pixel of the 320x200 screen to a pixel, with Hi-Res Rendering on),
-    so that the strip of the face does not hide it.
+    allows; in the smallest views of all, those of fifteen and sixteen
+    players, it is larger than that, the 200 rows of the screen at 4/3 of
+    the view's height, so that the strip of the face does not hide it: the
+    shotgun shows above the strip, its muzzle somewhat below the middle of
+    the view (the crosshair), in the taller views of fifteen players and
+    the shorter ones of sixteen alike.
   * Four players head-to-head: each face in the corner at the middle of
     the screen, with the player's frags on it in the status bar's small
     yellow digits (STYSNUM, those of the weapons owned) and the status
